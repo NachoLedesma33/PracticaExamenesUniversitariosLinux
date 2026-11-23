@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTerminalStore } from '../store/useTerminalStore';
 import { validateCommand } from '../engine/validation';
-import { getHint, categoryHints } from '../engine/hint-system';
+import { getHint, getHintCount } from '../engine/hint-system';
 import { ChevronUp, ChevronDown, Lightbulb, Check, BookOpen, Send, X } from 'lucide-react';
 import { Badge } from './ui/badge';
 
@@ -101,7 +101,7 @@ export function ChallengeBanner() {
                   <Lightbulb size={10} />
                   {showHint ? 'Ocultar pista' : 'Ver pista'}
                   {attempts > 0 && showHint && (
-                    <span className="text-[9px] sidebar-dim ml-1">({attempts + 1}/{categoryHints?.[challenge.category]?.length ?? 3})</span>
+                    <span className="text-[9px] sidebar-dim ml-1">({attempts + 1}/{getHintCount(challenge)})</span>
                   )}
                 </button>
                 {showHint && (

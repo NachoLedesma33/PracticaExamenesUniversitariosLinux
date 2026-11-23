@@ -38,7 +38,7 @@ export const PARCIAL_1_CHALLENGES: Challenge[] = [
 12
 56`, initialState: goGrupo, validationType: 'state', validateState: fileContains('../num10', '12\n56'), commands: ['cat'], difficulty: 'medio' },
 
-  { id: 'p1-07', category: 'PARCIAL 1 - Filtros', instruction: 'Contar desde tu posición actual el número de caracteres y líneas del archivo "numeros" (ubicado en el home).', hint: 'wc -cl ../../numeros', solutionHint: 'wc -cl ../../numeros', initialState: goGrupo, validationType: 'command', expectedCommandRegex: /wc\s+-[cl]{1,2}\s+/, commands: ['wc'], difficulty: 'fácil' },
+  { id: 'p1-07', category: 'PARCIAL 1 - Filtros', instruction: 'Contar desde tu posición actual el número de caracteres y líneas del archivo "numeros" (ubicado en el home).', hint: 'wc -cl ../../numeros', hints: ['El comando "wc" cuenta líneas, palabras y caracteres. No necesitás pipes.', 'Combiná los flags -c (caracteres) y -l (líneas): wc -cl.', 'Estás en dire/grupo: el home está a ../../ y el archivo es ../../numeros.'], solutionHint: 'wc -cl ../../numeros', initialState: goGrupo, validationType: 'command', expectedCommandRegex: /wc\s+-[cl]{1,2}\s+/, commands: ['wc'], difficulty: 'fácil' },
 
   { id: 'p1-08', category: 'PARCIAL 1 - FileSystem', instruction: 'Visualizar el contenido de "dire" mostrando únicamente los nombres de los archivos de cualquier tipo que hay en él.', hint: 'ls ..', solutionHint: 'ls ..', initialState: goGrupo, validationType: 'command', expectedCommandRegex: /^ls\s+\.\./, commands: ['ls'], difficulty: 'fácil' },
 
@@ -52,7 +52,7 @@ export const PARCIAL_1_CHALLENGES: Challenge[] = [
 
   { id: 'p1-13', category: 'PARCIAL 1 - Navegación', instruction: 'Cambiarse de regreso al directorio padre "dire".', hint: 'cd ..', solutionHint: 'cd ..', initialState: goGrupo, validationType: 'state', validateState: cwdIs(DIRE), commands: ['cd'], difficulty: 'fácil' },
 
-  { id: 'p1-14', category: 'PARCIAL 1 - Filtros', instruction: 'Visualizar las últimas dos líneas del archivo "numeros".', hint: 'tail -2 ../numeros', solutionHint: 'tail -2 ../numeros', initialState: goDire, validationType: 'command', expectedCommandRegex: /tail\s+-2/, commands: ['tail'], difficulty: 'fácil' },
+  { id: 'p1-14', category: 'PARCIAL 1 - Filtros', instruction: 'Visualizar las últimas dos líneas del archivo "numeros".', hint: 'tail -2 ../numeros', hints: ['El comando "tail" muestra las últimas líneas. No necesitás pipes.', 'Indicá la cantidad con -2: tail -2.', 'Estás en dire: el archivo está en el padre, ../numeros.'], solutionHint: 'tail -2 ../numeros', initialState: goDire, validationType: 'command', expectedCommandRegex: /tail\s+-2/, commands: ['tail'], difficulty: 'fácil' },
 
   { id: 'p1-15', category: 'PARCIAL 1 - FileSystem', instruction: 'Renombrar el archivo "numeros" con el nombre "nuevonum".', hint: 'mv ../numeros ../nuevonum', solutionHint: 'mv ../numeros ../nuevonum', initialState: goDire, validationType: 'state', validateState: allOf(fileExists('../nuevonum'), (s) => s.getNode(resolvePath(s.cwd, '../numeros')) ? 'El archivo original numeros no debería existir.' : null), commands: ['mv'], difficulty: 'fácil' },
 

@@ -62,9 +62,9 @@ export const categoryHints: Record<string, string[]> = {
     'Recordá que podés concatenar comandos con > (redirigir) o >> (agregar).',
   ],
   'PARCIAL 1 - Filtros': [
-    'Usá pipes (|) para encadenar comandos: ls | grep | wc.',
-    'grep busca patrones, sort ordena, cut extrae columnas, wc cuenta.',
-    'Combiná flags para afinar la búsqueda.',
+    'Pensá en qué comando específico pide el enunciado (wc, grep, sort, cut, tail...). No siempre hace falta un pipe.',
+    'Usá la ruta correcta desde tu posición actual y los flags que indique el enunciado.',
+    'Los pipes (|) encadenan comandos: ls | grep | wc. Usalos solo si el ejercicio lo pide.',
   ],
   'PARCIAL 1 - Enlaces': [
     'Usá "ln" para crear enlaces. Sin flags crea enlace duro, con -s crea simbólico.',
@@ -99,8 +99,15 @@ const defaultHints = [
   'Pensá paso a paso qué necesitás hacer para resolver el ejercicio.',
 ]
 
+/** Cantidad de pistas que se muestran en el banner (progresivas por intento). */
+export function getHintCount(challenge: Challenge): number {
+  return challenge.hints?.length ?? categoryHints[challenge.category]?.length ?? defaultHints.length
+}
+
 export function getHint(challenge: Challenge, attempts: number): string {
-  const hints = categoryHints[challenge.category]
+  const hints = challenge.hints?.length
+    ? challenge.hints
+    : categoryHints[challenge.category] ?? defaultHints
 
   if (!hints || hints.length === 0) {
     const idx = Math.min(attempts, defaultHints.length - 1)

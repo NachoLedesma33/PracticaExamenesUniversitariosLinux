@@ -2,6 +2,8 @@ export interface Challenge {
   id: string;
   instruction: string;
   hint?: string;
+  /** Pistas progresivas específicas del ejercicio (una por intento). */
+  hints?: string[];
   solutionHint: string;
   executionCommand?: string;
   expectedOutput?: string;

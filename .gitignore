@@ -13,6 +13,9 @@ dist-ssr
 *.local
 graphify-out
 
+# Tool/IDE state
+.serena/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

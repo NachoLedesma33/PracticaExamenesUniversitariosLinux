@@ -108,6 +108,18 @@ describe('Parcial 1 — Exercise Integration', () => {
     expect(validation.passed).toBe(true);
   });
 
+  it('p1-07 hints do not mention pipes (exercise is wc, not a pipe)', () => {
+    const c = PARCIAL_1_CHALLENGES.find((x) => x.id === 'p1-07')!;
+    expect(c.hints).toBeDefined();
+    for (const h of c.hints!) expect(h.toLowerCase()).not.toMatch(/usá pipe|usar pipe|con pipe|\|/);
+  });
+
+  it('p1-14 hints do not mention pipes (exercise is tail, not a pipe)', () => {
+    const c = PARCIAL_1_CHALLENGES.find((x) => x.id === 'p1-14')!;
+    expect(c.hints).toBeDefined();
+    for (const h of c.hints!) expect(h.toLowerCase()).not.toMatch(/usá pipe|usar pipe|con pipe|\|/);
+  });
+
   it('p1-08 (ls ..) — command regex matches', async () => {
     const { validation } = await solveAndValidate('p1-08', 'ls ..');
     expect(validation.passed).toBe(true);

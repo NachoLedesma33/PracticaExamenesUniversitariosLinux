@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getHint, categoryHints } from './hint-system'
+import { getHint, getHintCount, categoryHints } from './hint-system'
 import type { Challenge } from '../types'
 
 const makeChallenge = (overrides?: Partial<Challenge>): Challenge => ({
@@ -63,6 +63,16 @@ describe('hint-system', () => {
         const hint = getHint(makeChallenge({ category: cat }), i)
         expect(typeof hint).toBe('string')
       }
+    })
+
+    it('prefers exercise-specific hints over category hints', () => {
+      const challenge = makeChallenge({
+        category: 'PARCIAL 1 - Filtros',
+        hints: ['pista propia 1', 'pista propia 2'],
+      })
+      expect(getHint(challenge, 0)).toBe('pista propia 1')
+      expect(getHint(challenge, 1)).toBe('pista propia 2')
+      expect(getHintCount(challenge)).toBe(2)
     })
   })
 })
