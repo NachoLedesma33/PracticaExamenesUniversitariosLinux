@@ -138,6 +138,17 @@ describe('Parcial 1 — Exercise Integration', () => {
     expect(store.readFile('/home/usuario/dire/notaorder')).toContain('perez 55 libre');
   });
 
+  it('p1-56 (chmod u=rw,g=rx,o=x) — absolute symbolic multi-clause', async () => {
+    const { validation } = await solveAndValidate('p1-56', 'chmod u=rw,g=rx,o=x archi100');
+    expect(validation.passed).toBe(true);
+    expect(useTerminalStore.getState().getNode('/home/usuario/archi100')?.permissions.mode).toBe('rw-r-x--x');
+  });
+
+  it('p1-60 (chmod u+rwx,g+r,o-x) — relative multi-clause', async () => {
+    const { validation } = await solveAndValidate('p1-60', 'chmod u+rwx,g+r,o-x archi10');
+    expect(validation.passed).toBe(true);
+  });
+
   it('p1-32 hints do not suggest pipes', () => {
     const c = PARCIAL_1_CHALLENGES.find((x) => x.id === 'p1-32')!;
     expect(c.hints).toBeDefined();

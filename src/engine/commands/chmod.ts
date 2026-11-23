@@ -2,6 +2,57 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, parseMode, missingFileNoOutput } from '../../utils';
 
+const GROUP_START: Record<string, number> = { u: 0, g: 3, o: 6 };
+const PERM_OFFSET: Record<string, number> = { r: 0, w: 1, x: 2, X: 2, s: 2, t: 2 };
+
+/**
+ * Aplica una cláusula simbólica (ug+rx, u=rw, o-x, g+s) sobre los 9 bits de modo.
+ * `=` fija el grupo indicado (los bits no mencionados quedan en '-'); '+'/'-'
+ * suman o quitan permisos conservando el resto.
+ */
+function applyClause(current: string, clause: string): string {
+  const match = clause.match(/^([ugoa]*)([+\-=])([rwxstX]*)$/);
+  if (!match) return current;
+
+  const [, whoRaw, op, what] = match;
+  const who = whoRaw || 'a';
+  const groups = new Set<string>(
+    (who === 'a' ? ['u', 'g', 'o'] : who.split('')).filter((w) => w in GROUP_START)
+  );
+
+  const newMode = current.split('');
+  const explicit = new Set<number>();
+
+  for (const ch of what) {
+    for (const g of groups) {
+      const idx = GROUP_START[g] + (PERM_OFFSET[ch] ?? 0);
+      explicit.add(idx);
+      if (op === '+') {
+        if (ch === 's') newMode[idx] = newMode[idx] === 'x' ? 's' : 'S';
+        else if (ch === 't') newMode[idx] = newMode[idx] === 'x' ? 't' : 'T';
+        else newMode[idx] = ch === 'X' ? 'x' : ch;
+      } else if (op === '-') {
+        if (newMode[idx] === ch || newMode[idx] === ch.toUpperCase()) newMode[idx] = '-';
+      } else {
+        if (ch === 's') newMode[idx] = what.includes('x') ? 's' : 'S';
+        else if (ch === 't') newMode[idx] = what.includes('x') ? 't' : 'T';
+        else newMode[idx] = ch === 'X' ? 'x' : ch;
+      }
+    }
+  }
+
+  if (op === '=') {
+    for (const g of groups) {
+      for (let offset = 0; offset < 3; offset++) {
+        const idx = GROUP_START[g] + offset;
+        if (!explicit.has(idx)) newMode[idx] = '-';
+      }
+    }
+  }
+
+  return newMode.join('');
+}
+
 export const chmod: CommandHandler = {
   name: 'chmod',
   execute: (args) => {
@@ -23,46 +74,18 @@ export const chmod: CommandHandler = {
       }
 
       const newNode = { ...node, permissions: { ...node.permissions } };
+      let current = newNode.permissions.mode;
 
       if (/^\d{3,4}$/.test(mode)) {
         const oct = mode.length === 4 ? mode : '0' + mode;
-        const modeStr = parseMode(oct.slice(1));
-        newNode.permissions.mode = modeStr;
-      } else if (mode.includes('+') || mode.includes('-') || mode.includes('=')) {
-        const who = mode.replace(/[+\-=].*$/, '') || 'a';
-        const op = mode.includes('+') ? '+' : mode.includes('-') ? '-' : '=';
-        const what = mode.split(op)[1] || '';
-        const current = newNode.permissions.mode;
-        const applyTo = who.includes('u') || who === 'a';
-        const applyG = who.includes('g') || who === 'a';
-        const applyO = who.includes('o') || who === 'a';
-
-        let newMode = current.split('');
-
-        const setPerm = (idx: number, perm: string) => {
-          if (op === '+') { newMode[idx] = perm; }
-          else if (op === '-') { if (newMode[idx] === perm) newMode[idx] = '-'; }
-          else { newMode[idx] = newMode[idx] === perm ? '-' : perm; }
-        };
-
-        for (const ch of what) {
-          if (ch === 'r') { if (applyTo) setPerm(0, 'r'); if (applyG) setPerm(3, 'r'); if (applyO) setPerm(6, 'r'); }
-          if (ch === 'w') { if (applyTo) setPerm(1, 'w'); if (applyG) setPerm(4, 'w'); if (applyO) setPerm(7, 'w'); }
-          if (ch === 'x') { if (applyTo) setPerm(2, 'x'); if (applyG) setPerm(5, 'x'); if (applyO) setPerm(8, 'x'); }
-          if (ch === 's') {
-            if (op === '+') {
-              if (who.includes('u') || who === 'a') newMode[2] = newMode[2] === 'x' ? 's' : 'S';
-              if (who.includes('g') || who === 'a') newMode[5] = newMode[5] === 'x' ? 's' : 'S';
-            } else if (op === '-') {
-              if (who.includes('u') || who === 'a') newMode[2] = newMode[2] === 's' || newMode[2] === 'S' ? '-' : newMode[2];
-              if (who.includes('g') || who === 'a') newMode[5] = newMode[5] === 's' || newMode[5] === 'S' ? '-' : newMode[5];
-            }
-          }
+        current = parseMode(oct.slice(1));
+      } else if (/[+\-=]/.test(mode)) {
+        for (const clause of mode.split(',')) {
+          current = applyClause(current, clause.trim());
         }
-
-        newNode.permissions.mode = newMode.join('');
       }
 
+      newNode.permissions.mode = current;
       store.setNode(resolved, newNode);
     }
 
