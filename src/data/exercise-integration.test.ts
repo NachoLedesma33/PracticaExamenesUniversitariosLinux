@@ -55,12 +55,23 @@ describe('Parcial 1 — Exercise Integration', () => {
     expect(validation.passed).toBe(true);
   });
 
-  it('E7.8: p1-09 (ln) — state validates link exists after running solution', async () => {
+  it('E7.8: p1-09 (ln) — link works without prior touch and shares inode', async () => {
     loadChallenge('p1-09');
-    executeCommand('touch ../num10');
+    const store = useTerminalStore.getState();
+    expect(store.getNode('/home/usuario/dire/num10')).toBeTruthy();
     const result = executeCommand('ln ../num10 ../enlanum');
+    expect(result.exitCode).toBe(0);
     const validation = await validateCommand('ln ../num10 ../enlanum', result.exitCode);
     expect(validation.passed).toBe(true);
+    expect(store.getNode('/home/usuario/dire/enlanum')?.inode).toBe(
+      store.getNode('/home/usuario/dire/num10')?.inode
+    );
+  });
+
+  it('p1-09 hints do not mention filesystem boundaries (hard link is intra-FS)', () => {
+    const c = PARCIAL_1_CHALLENGES.find((x) => x.id === 'p1-09')!;
+    expect(c.hints).toBeDefined();
+    for (const h of c.hints!) expect(h.toLowerCase()).not.toContain('sistema de archivos');
   });
 
   it('E7.9: p1-10 (ls -i) — command regex matches', async () => {

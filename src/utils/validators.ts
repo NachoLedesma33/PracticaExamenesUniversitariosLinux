@@ -33,6 +33,18 @@ export function fileContains(path: string, content: string): (store: Store) => s
   };
 }
 
+/** Verifica que dos rutas sean el mismo i-nodo (enlace duro). */
+export function sameInode(pathA: string, pathB: string): (store: Store) => string | null {
+  return (store: Store) => {
+    const a = store.getNode(resolvePath(store.cwd, pathA));
+    const b = store.getNode(resolvePath(store.cwd, pathB));
+    if (!a) return `El archivo '${pathA}' no existe.`;
+    if (!b) return `El enlace '${pathB}' no existe.`;
+    if (a.inode !== b.inode) return `'${pathB}' no es un enlace duro de '${pathA}' (distinto i-nodo).`;
+    return null;
+  };
+}
+
 export function fileMode(path: string, expectedMode: string): (store: Store) => string | null {
   return (store: Store) => {
     const resolved = resolvePath(store.cwd, path);

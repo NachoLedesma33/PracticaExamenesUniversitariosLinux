@@ -1,6 +1,6 @@
 import type { Challenge } from '../types';
 import {
-  fileExists, dirExists, fileContains, fileMode, cwdIs, allOf,
+  fileExists, dirExists, fileContains, fileMode, cwdIs, allOf, sameInode,
 } from '../utils/validators';
 import { resolvePath } from '../utils';
 
@@ -42,7 +42,7 @@ export const PARCIAL_1_CHALLENGES: Challenge[] = [
 
   { id: 'p1-08', category: 'PARCIAL 1 - FileSystem', instruction: 'Visualizar el contenido de "dire" mostrando únicamente los nombres de los archivos de cualquier tipo que hay en él.', hint: 'ls ..', solutionHint: 'ls ..', initialState: goGrupo, validationType: 'command', expectedCommandRegex: /^ls\s+\.\./, commands: ['ls'], difficulty: 'fácil' },
 
-  { id: 'p1-09', category: 'PARCIAL 1 - Enlaces', instruction: 'Crear un enlace físico del archivo "num10" en su mismo directorio con el nombre "enlanum".', hint: 'ln ../num10 ../enlanum', solutionHint: 'ln ../num10 ../enlanum', initialState: goGrupo, validationType: 'state', validateState: fileExists('../enlanum'), commands: ['ln'], difficulty: 'medio' },
+  { id: 'p1-09', category: 'PARCIAL 1 - Enlaces', instruction: 'Crear un enlace físico del archivo "num10" en su mismo directorio con el nombre "enlanum".', hint: 'ln ../num10 ../enlanum', hints: ['El comando "ln" crea enlaces. Sin -s crea un enlace duro (físico).', 'Estás en dire/grupo: "num10" está en el padre (../num10) y el enlace va en el mismo lugar (../enlanum).', 'Un enlace duro NO copia el contenido: comparte el mismo i-nodo que ../num10.'], solutionHint: 'ln ../num10 ../enlanum', initialState: (s) => { goGrupo(s); s.removeNode('/home/usuario/dire/enlanum'); if (!s.getNode('/home/usuario/dire/num10')) s.createFile('/home/usuario/dire/num10', '12\n56\n'); }, validationType: 'state', validateState: allOf(fileExists('../enlanum'), sameInode('../num10', '../enlanum')), commands: ['ln'], difficulty: 'medio' },
 
   { id: 'p1-10', category: 'PARCIAL 1 - FileSystem', instruction: 'Visualizar el contenido de "lista" de modo que muestre los nombres y los números de nodo-i (i-nodos) de los archivos.', hint: 'ls -i ../lista', solutionHint: 'ls -i ../lista', initialState: goGrupo, validationType: 'command', expectedCommandRegex: /ls\s+-i/, commands: ['ls'], difficulty: 'fácil' },
 
