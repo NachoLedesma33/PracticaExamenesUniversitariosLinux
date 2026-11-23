@@ -120,6 +120,19 @@ describe('Parcial 1 — Exercise Integration', () => {
     for (const h of c.hints!) expect(h.toLowerCase()).not.toMatch(/usá pipe|usar pipe|con pipe|\|/);
   });
 
+  it('p1-32 (sort > notaorder) — creates file in cwd with sorted content', async () => {
+    const { validation } = await solveAndValidate('p1-32', 'sort -k1r ../notas > notaorder');
+    expect(validation.passed).toBe(true);
+    const store = useTerminalStore.getState();
+    expect(store.readFile('/home/usuario/dire/notaorder')).toContain('perez 55 libre');
+  });
+
+  it('p1-32 hints do not suggest pipes', () => {
+    const c = PARCIAL_1_CHALLENGES.find((x) => x.id === 'p1-32')!;
+    expect(c.hints).toBeDefined();
+    for (const h of c.hints!) expect(h.toLowerCase()).not.toMatch(/usá pipe|usar pipe|con pipe|\|/);
+  });
+
   it('p1-08 (ls ..) — command regex matches', async () => {
     const { validation } = await solveAndValidate('p1-08', 'ls ..');
     expect(validation.passed).toBe(true);

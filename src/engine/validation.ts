@@ -124,6 +124,17 @@ function validateByState(store: any, challenge: Challenge): string | null {
   return challenge.validateState(store);
 }
 
+function getLastErrorDetail(): string | null {
+  const history = useTerminalStore.getState().history;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const entry = history[i];
+    if (entry.exitCode === 0) break;
+    const detail = (entry.output || '').trim();
+    if (detail) return detail;
+  }
+  return null;
+}
+
 export async function validateCommand(input: string, exitCode?: number): Promise<ValidationResult> {
   const store = useTerminalStore.getState();
   const challenge = store.getCurrentChallenge();
@@ -154,7 +165,10 @@ export async function validateCommand(input: string, exitCode?: number): Promise
 
   if (challenge.validationType === 'state' || challenge.validationType === 'both') {
     if (exitCode !== undefined && exitCode !== 0) {
-      result.reason = 'El comando falló. Revisá la salida de la terminal.';
+      const detail = getLastErrorDetail();
+      result.reason = detail
+        ? `El comando falló: ${detail}`
+        : 'El comando falló. Revisá la salida de la terminal.';
       return result;
     }
 

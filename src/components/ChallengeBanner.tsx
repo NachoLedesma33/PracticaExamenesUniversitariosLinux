@@ -30,6 +30,8 @@ export function ChallengeBanner() {
   const completed = result?.completed;
 
   const attempts = result?.attempts ?? 0;
+  const hintCount = getHintCount(challenge);
+  const hintNumber = Math.min(attempts + 1, hintCount);
   const progressiveHint = getHint(challenge, attempts);
 
   const diffColor = challenge.difficulty === 'fácil' ? 'success'
@@ -101,13 +103,13 @@ export function ChallengeBanner() {
                   <Lightbulb size={10} />
                   {showHint ? 'Ocultar pista' : 'Ver pista'}
                   {attempts > 0 && showHint && (
-                    <span className="text-[9px] sidebar-dim ml-1">({attempts + 1}/{getHintCount(challenge)})</span>
+                    <span className="text-[9px] sidebar-dim ml-1">({hintNumber}/{hintCount})</span>
                   )}
                 </button>
                 {showHint && (
                   <div className="mt-1 text-[11px] sidebar-secondary leading-relaxed bg-yellow-900/8 dark:bg-yellow-900/8 rounded px-2 py-1.5 border border-yellow-800/15 whitespace-pre-wrap font-mono">
                     <p className="mb-1.5 text-[10px] uppercase tracking-wider text-terminal-yellow/60">
-                      {attempts > 0 ? `Pista (intento ${attempts + 1}):` : 'Pista:'}
+                      {attempts > 0 ? `Pista (nivel ${hintNumber} de ${hintCount}):` : 'Pista:'}
                     </p>
                     <p className="text-[11px]">{progressiveHint}</p>
                     {challenge.solutionHint && (
