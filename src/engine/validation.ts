@@ -1,5 +1,5 @@
 import type { ValidationResult, Challenge } from '../types';
-import { useTerminalStore } from '../store/useTerminalStore';
+import { useTerminalStore, type StoreType } from '../store/useTerminalStore';
 import { executeCommand } from './executor';
 import { validateSemantically } from './semantic-validator';
 import { semanticTextMatch } from './semantic-text';
@@ -13,7 +13,9 @@ function getAIConfig() {
   try {
     const stored = localStorage.getItem('ai-validator-config');
     if (stored) return JSON.parse(stored);
-  } catch {}
+  } catch {
+    return { enabled: false, provider: 'openai', apiKey: '', model: 'gpt-4o-mini' };
+  }
   return { enabled: false, provider: 'openai', apiKey: '', model: 'gpt-4o-mini' };
 }
 
@@ -119,7 +121,7 @@ async function validateByCommand(input: string, challenge: Challenge, exitCode?:
   return 'El comando no produce la salida esperada.';
 }
 
-function validateByState(store: any, challenge: Challenge): string | null {
+function validateByState(store: StoreType, challenge: Challenge): string | null {
   if (!challenge.validateState) return null;
   return challenge.validateState(store);
 }
@@ -153,6 +155,11 @@ export async function validateCommand(input: string, exitCode?: number): Promise
   }
 
   if (challenge.validationType === 'command' || challenge.validationType === 'both') {
+    if (exitCode === undefined) {
+      result.reason = 'Ejecutá el comando en la terminal antes de validar.';
+      return result;
+    }
+
     const cmdErr = await validateByCommand(cmd, challenge, exitCode);
     if (cmdErr === 'ignore') {
       return { passed: false, ignored: true };

@@ -126,19 +126,18 @@ async function callAnthropic(
   return parseAIResponse(content)
 }
 
-function parseAIResponse(content: string): { match: boolean; confidence: number; feedback: string } {
+export function parseAIResponse(content: string): { match: boolean; confidence: number; feedback: string } {
   try {
     const json = JSON.parse(content)
     return {
-      match: Boolean(json.match),
+      match: json.match === true,
       confidence: typeof json.confidence === 'number' ? json.confidence : 0.5,
       feedback: json.feedback || '',
     }
   } catch {
-    const match = /true/i.test(content)
     return {
-      match,
-      confidence: match ? 0.8 : 0.3,
+      match: false,
+      confidence: 0,
       feedback: content,
     }
   }

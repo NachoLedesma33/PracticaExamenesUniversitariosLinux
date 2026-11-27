@@ -24,6 +24,24 @@ describe('parseCommand', () => {
     expect(result!.args).toEqual(['-5', 'file.txt']);
   });
 
+  it('keeps flags with attached values intact', () => {
+    expect(parseCommand('cut -f1 -d: file')!.flags).toEqual(['-f1', '-d:']);
+    expect(parseCommand('head -n5 file')!.flags).toEqual(['-n5']);
+    expect(parseCommand('sort -k1nr file')!.flags).toEqual(['-k1nr']);
+    expect(parseCommand('grep --color=always x')!.flags).toEqual(['--color=always']);
+  });
+
+  it('honors end-of-options marker', () => {
+    const result = parseCommand('rm -- -archivo');
+    expect(result!.flags).toEqual([]);
+    expect(result!.args).toEqual(['-archivo']);
+  });
+
+  it('handles escaped spaces and tabs', () => {
+    expect(parseCommand('echo hola\\ mundo')!.args).toEqual(['hola mundo']);
+    expect(parseCommand('ls\t-l')!.flags).toEqual(['-l']);
+  });
+
   it('parses redirect >', () => {
     const result = parseCommand('echo hola > saludo.txt');
     expect(result!.redirect).toEqual({ type: '>', target: 'saludo.txt' });

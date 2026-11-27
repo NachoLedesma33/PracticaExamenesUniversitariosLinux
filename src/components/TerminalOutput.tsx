@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { useTerminalStore } from '../store/useTerminalStore';
+import type { HistoryEntry } from '../store/slices/historySlice';
 
-export function TerminalOutput() {
-  const history = useTerminalStore((s) => s.history);
-  const initialRender = useRef(true);
+export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
+  const storeHistory = useTerminalStore((s) => s.history);
+  const history = entries ?? storeHistory;
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [history]);
 
-  if (history.length === 0 && initialRender.current) {
-    initialRender.current = false;
+  if (history.length === 0) {
     return (
       <div className="p-3 text-sm font-mono leading-relaxed whitespace-pre">
         <span className="text-terminal-cyan">Bienvenido al simulador de terminal Linux.</span>
@@ -34,6 +34,11 @@ export function TerminalOutput() {
           )}
           {entry.simulatedOutput && (
             <div className="text-yellow-400" style={{ whiteSpace: 'pre-wrap' }}>{entry.simulatedOutput}</div>
+          )}
+          {entry.command && !entry.output && !entry.simulatedOutput && (
+            <div className="text-terminal-dim">
+              {entry.command.includes('>') ? '[redirigido a archivo]' : '[sin salida]'}
+            </div>
           )}
         </div>
       ))}

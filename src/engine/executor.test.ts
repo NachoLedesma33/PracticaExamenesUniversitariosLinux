@@ -109,6 +109,40 @@ describe('executeCommand', () => {
     expect(content).toContain('linea 2');
   });
 
+  it('rejects redirect overwrite of read-only file', () => {
+    const store = useTerminalStore.getState();
+    const file = `${HOME}/readonly.txt`;
+    store.createFile(file, 'original');
+    store.getNode(file)!.permissions.mode = 'r--r--r--';
+
+    const result = executeCommand(`echo x > ${file}`);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('Permission denied');
+    expect(store.readFile(file)).toBe('original');
+  });
+
+  it('does not write redirect target when command fails', () => {
+    const store = useTerminalStore.getState();
+    const file = `${HOME}/no-creado.txt`;
+
+    const result = executeCommand(`cat /noexiste.txt > ${file}`);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('No existe');
+    expect(store.readFile(file)).toBeNull();
+  });
+
+  it('applies redirect after sudo prefix', () => {
+    const store = useTerminalStore.getState();
+    const file = `${HOME}/sudo-redirect.txt`;
+
+    const result = executeCommand(`sudo echo hola > ${file}`);
+
+    expect(result.exitCode).toBe(0);
+    expect(store.readFile(file)).toBe('hola\n');
+  });
+
   it('handles chained pipeline with grep', () => {
     const store = useTerminalStore.getState();
     store.createFile('/home/usuario/datos.csv', 'nombre,edad\nAna,25\nLuis,30\n');

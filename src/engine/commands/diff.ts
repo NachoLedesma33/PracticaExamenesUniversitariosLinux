@@ -17,18 +17,31 @@ export const diff: CommandHandler = {
     if (c2 === null) return { stdout: '', stderr: `diff: ${args[1]}: No existe`, exitCode: 1 };
     if (c1 === c2) return { stdout: '', stderr: '', exitCode: 0 };
 
-    const l1 = c1.split('\n');
-    const l2 = c2.split('\n');
+    const linesOf = (content: string) => {
+      const lines = content.split('\n');
+      if (lines[lines.length - 1] === '') lines.pop();
+      return lines;
+    };
+    const l1 = linesOf(c1);
+    const l2 = linesOf(c2);
     const out: string[] = [];
-    let i = 0;
-    while (i < Math.max(l1.length, l2.length)) {
-      if (l1[i] !== l2[i]) {
+
+    for (let i = 0; i < Math.max(l1.length, l2.length); i++) {
+      const oldLine = l1[i];
+      const newLine = l2[i];
+      if (oldLine === newLine) continue;
+      if (oldLine === undefined) {
+        out.push(`${i}a${i + 1}`);
+        out.push(`> ${newLine}`);
+      } else if (newLine === undefined) {
+        out.push(`${i + 1}d${i}`);
+        out.push(`< ${oldLine}`);
+      } else {
         out.push(`${i + 1}c${i + 1}`);
-        out.push(`< ${l1[i] || ''}`);
+        out.push(`< ${oldLine}`);
         out.push('---');
-        out.push(`> ${l2[i] || ''}`);
+        out.push(`> ${newLine}`);
       }
-      i++;
     }
     return { stdout: out.join('\n') + '\n', stderr: '', exitCode: 1 };
   },

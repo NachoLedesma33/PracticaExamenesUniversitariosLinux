@@ -2,7 +2,7 @@ import type { CommandOutput } from '../types';
 import { parsePipeline } from './parser';
 import { commandRegistry } from './commands';
 import { useTerminalStore } from '../store/useTerminalStore';
-import { resolvePath } from '../utils';
+import { resolvePath, canWrite } from '../utils';
 
 function splitSmart(input: string): { cmd: string; op: '&&' | '||' | null }[] {
   const result: { cmd: string; op: '&&' | '||' | null }[] = [];
@@ -149,17 +149,23 @@ function applyRedirect(
   cmd: { redirect?: { type: '>' | '>>'; target: string } },
   result: CommandOutput
 ): CommandOutput {
-  if (!cmd.redirect) return result;
+  if (!cmd.redirect || result.exitCode !== 0) return result;
 
   const store = useTerminalStore.getState();
   const resolved = resolvePath(store.cwd, cmd.redirect.target);
+  const target = store.getNode(resolved);
 
-  if (cmd.redirect.type === '>>') {
-    const existing = store.readFile(resolved);
-    store.createFile(resolved, (existing || '') + result.stdout);
-  } else {
-    store.createFile(resolved, result.stdout);
+  if (target && !canWrite(target.permissions, store.user)) {
+    return { ...result, stdout: '', stderr: `${cmd.redirect.target}: Permission denied`, exitCode: 1 };
   }
 
-  return { stdout: '', stderr: '', exitCode: 0, simulatedOutput: result.simulatedOutput };
+  const ok = cmd.redirect.type === '>>'
+    ? store.createFile(resolved, (store.readFile(resolved) || '') + result.stdout)
+    : store.createFile(resolved, result.stdout);
+
+  if (!ok) {
+    return { ...result, stdout: '', stderr: `${cmd.redirect.target}: No such file or directory`, exitCode: 1 };
+  }
+
+  return { ...result, stdout: '' };
 }

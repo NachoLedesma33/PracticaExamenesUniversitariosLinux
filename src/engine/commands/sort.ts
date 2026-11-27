@@ -18,13 +18,22 @@ export const sortCmd: CommandHandler = {
     const reverse = flags.includes('-r');
     const keySpecs: { field: number; numeric: boolean; reverse: boolean }[] = [];
 
-    for (let i = 0; i < args.length; i++) {
-      if (args[i] === '-k' && i + 1 < args.length) {
-        keySpecs.push(parseKeySpec(args[++i]));
-      }
+    for (const flag of flags) {
+      if (/^-k.+$/.test(flag)) keySpecs.push(parseKeySpec(flag.slice(2)));
     }
 
-    const fileArgs = args.filter(a => a !== '-k');
+    const fileArgs: string[] = [];
+    let pendingKey = flags.includes('-k');
+    for (let i = 0; i < args.length; i++) {
+      if (pendingKey && /^\d+[nr]*$/.test(args[i])) {
+        keySpecs.push(parseKeySpec(args[i]));
+        pendingKey = false;
+      } else if (args[i] === '-k' && i + 1 < args.length) {
+        keySpecs.push(parseKeySpec(args[++i]));
+      } else {
+        fileArgs.push(args[i]);
+      }
+    }
     const filePaths = fileArgs.filter(a => !a.startsWith('-'));
 
     let content: string | null = null;

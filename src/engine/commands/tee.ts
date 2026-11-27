@@ -1,6 +1,6 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
-import { resolvePath } from '../../utils';
+import { resolvePath, canWrite } from '../../utils';
 
 export const tee: CommandHandler = {
   name: 'tee',
@@ -14,11 +14,13 @@ export const tee: CommandHandler = {
     const store = useTerminalStore.getState();
     for (const arg of args) {
       const resolved = resolvePath(store.cwd, arg);
-      if (append) {
-        const existing = store.readFile(resolved) || '';
-        store.createFile(resolved, existing + (stdin || ''));
-      } else {
-        store.createFile(resolved, stdin || '');
+      const target = store.getNode(resolved);
+      if (target && !canWrite(target.permissions, store.user)) {
+        return { stdout: '', stderr: `tee: ${arg}: Permission denied`, exitCode: 1 };
+      }
+      const content = append ? (target?.content || '') + (stdin || '') : (stdin || '');
+      if (!store.createFile(resolved, content)) {
+        return { stdout: '', stderr: `tee: ${arg}: No such file or directory`, exitCode: 1 };
       }
     }
 

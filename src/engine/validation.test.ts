@@ -125,8 +125,20 @@ describe('validateCommand', () => {
         expectedCommandRegex: /ls\s+-la/,
         solutionHint: 'ls -la',
       }));
-      const result = await validateCommand('ls -la /home');
+      const result = await validateCommand('ls -la /home', 0);
       expect(result.passed).toBe(true);
+    });
+
+    it('rejects regex match when command was not executed', async () => {
+      setupChallenge(makeChallenge({
+        id: 'c-not-executed-regex',
+        validationType: 'command',
+        expectedCommandRegex: /ls\s+-la/,
+        solutionHint: 'ls -la',
+      }));
+      const result = await validateCommand('ls -la /home');
+      expect(result.passed).toBe(false);
+      expect(result.reason).toContain('Ejecutá el comando');
     });
 
     it('E4.5: ignores when regex no match and exitCode is 0', async () => {
@@ -160,8 +172,19 @@ describe('validateCommand', () => {
         validationType: 'command',
         solutionHint: 'echo hola mundo',
       }));
-      const result = await validateCommand('echo hola mundo');
+      const result = await validateCommand('echo hola mundo', 0);
       expect(result.passed).toBe(true);
+    });
+
+    it('rejects output match when command was not executed', async () => {
+      setupChallenge(makeChallenge({
+        id: 'c-not-executed-output',
+        validationType: 'command',
+        solutionHint: 'echo hola mundo',
+      }));
+      const result = await validateCommand('echo hola mundo');
+      expect(result.passed).toBe(false);
+      expect(result.reason).toContain('Ejecutá el comando');
     });
 
     it('E4.15: passes when regex matches despite exitCode 1 (cmp case)', async () => {
@@ -324,6 +347,19 @@ describe('validateCommand', () => {
       const result = await validateCommand('invalid_command', 127);
       expect(result.passed).toBe(false);
       expect(result.reason).toContain('El comando no coincide con el patrón esperado.');
+    });
+
+    it('rejects both validation when command was not executed', async () => {
+      setupChallenge(makeChallenge({
+        id: 'b-not-executed',
+        validationType: 'both',
+        expectedCommandRegex: /echo/,
+        solutionHint: 'echo test',
+        validateState: () => null,
+      }));
+      const result = await validateCommand('echo test');
+      expect(result.passed).toBe(false);
+      expect(result.reason).toContain('Ejecutá el comando');
     });
 
     it('both with real store: creates file then validates', async () => {

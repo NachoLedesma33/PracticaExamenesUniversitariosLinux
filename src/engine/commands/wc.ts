@@ -4,14 +4,23 @@ import { resolvePath, missingFileOutput } from '../../utils';
 
 export const wc: CommandHandler = {
   name: 'wc',
-  execute: (args, _flags, stdin) => {
+  execute: (args, flags, stdin) => {
     const store = useTerminalStore.getState();
+    const showLines = flags.includes('-l') || flags.includes('--lines');
+    const showWords = flags.includes('-w') || flags.includes('--words');
+    const showChars = flags.includes('-c') || flags.includes('--chars');
+    const anyFlag = showLines || showWords || showChars;
+    const format = (l: number, w: number, c: number) => [
+      ...(!anyFlag || showLines ? [l.toString().padStart(7)] : []),
+      ...(!anyFlag || showWords ? [w.toString().padStart(7)] : []),
+      ...(!anyFlag || showChars ? [c.toString().padStart(7)] : []),
+    ].join(' ');
 
     if (args.length === 0 && stdin !== undefined) {
       const l = stdin.split('\n').length - 1;
       const w = stdin.split(/\s+/).filter(Boolean).length;
       const c = stdin.length;
-      return { stdout: `${l.toString().padStart(7)} ${w.toString().padStart(7)} ${c.toString().padStart(7)}\n`, stderr: '', exitCode: 0 };
+      return { stdout: `${format(l, w, c)}\n`, stderr: '', exitCode: 0 };
     }
 
     const files = args.length > 0 ? args : [store.cwd];
@@ -37,14 +46,14 @@ export const wc: CommandHandler = {
       const c = content.length;
       totalLines += l; totalWords += w; totalChars += c;
       if (args.length > 1) {
-        lines.push(`${l.toString().padStart(7)} ${w.toString().padStart(7)} ${c.toString().padStart(7)} ${arg}`);
+        lines.push(`${format(l, w, c)} ${arg}`);
       } else {
-        lines.push(`${l.toString().padStart(7)} ${w.toString().padStart(7)} ${c.toString().padStart(7)}`);
+        lines.push(format(l, w, c));
       }
     }
 
     if (files.length > 1) {
-      lines.push(`${totalLines.toString().padStart(7)} ${totalWords.toString().padStart(7)} ${totalChars.toString().padStart(7)} total`);
+      lines.push(`${format(totalLines, totalWords, totalChars)} total`);
     }
 
     return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };

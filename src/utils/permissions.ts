@@ -34,19 +34,16 @@ export function formatModeLine(perms: VFSPermissions): string {
 }
 
 export function canRead(perms: VFSPermissions, user: string): boolean {
-  if (user === perms.owner && perms.mode[0] === 'r') return true;
-  if (perms.mode[3] === 'r' || perms.mode[6] === 'r') return true;
-  return false;
+  if (user === perms.owner) return perms.mode[0] === 'r';
+  return perms.mode[3] === 'r' || perms.mode[6] === 'r';
 }
 
 export function canWrite(perms: VFSPermissions, user: string): boolean {
-  if (user === perms.owner && perms.mode[1] === 'w') return true;
-  if (perms.mode[4] === 'w' || perms.mode[7] === 'w') return true;
-  return false;
+  if (user === perms.owner) return perms.mode[1] === 'w';
+  return perms.mode[4] === 'w' || perms.mode[7] === 'w';
 }
 
 export function canExecute(perms: VFSPermissions, user: string): boolean {
-  if (user === perms.owner && perms.mode[2] === 'x') return true;
-  if (perms.mode[5] === 'x' || perms.mode[8] === 'x') return true;
-  return false;
+  if (user === perms.owner) return perms.mode[2] === 'x';
+  return perms.mode[5] === 'x' || perms.mode[8] === 'x';
 }

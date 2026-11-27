@@ -1,10 +1,31 @@
 import type { CommandHandler } from '../../types';
+
+const MIN_NI = -20;
+const MAX_NI = 19;
+
 export const renice: CommandHandler = {
   name: 'renice',
   execute: (args) => {
-    const pid = args[1] || '0';
-    const oldPrio = args[2] || '10';
-    const newPrio = args[0] || '0';
-    return { stdout: `${pid} (process ID) old priority ${oldPrio}, new priority ${newPrio}\n`, stderr: '', exitCode: 0 };
+    const niRaw = args[0];
+    const pid = args[1];
+
+    if (!niRaw || !/^[+-]?\d+$/.test(niRaw)) {
+      return { stdout: '', stderr: `renice: NI inválido '${niRaw ?? ''}'`, exitCode: 1 };
+    }
+
+    const ni = parseInt(niRaw, 10);
+    if (ni < MIN_NI || ni > MAX_NI) {
+      return { stdout: '', stderr: `renice: NI fuera de rango (${MIN_NI}..${MAX_NI}): '${ni}'`, exitCode: 1 };
+    }
+
+    if (!pid || !/^\d+$/.test(pid) || Number(pid) <= 0) {
+      return { stdout: '', stderr: `renice: PID inválido '${pid ?? ''}'`, exitCode: 1 };
+    }
+
+    return {
+      stdout: `${pid} (process ID) old priority 10, new priority ${ni}\n`,
+      stderr: '',
+      exitCode: 0,
+    };
   },
 };

@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  engine:
+    name: engine
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Changed files
+        id: changes
+        run: |
+          BASE="$BASE_SHA"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          FILES=$(git diff --name-only --diff-filter=ACMR "$BASE" "$GITHUB_SHA" -- src/engine | tr '\n' ' ')
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
+      - name: Diff check
+        if: steps.changes.outputs.files != ''
+        run: git diff --check "${{ steps.changes.outputs.base }}" "$GITHUB_SHA" -- ${{ steps.changes.outputs.files }}
+      - name: ESLint
+        if: steps.changes.outputs.files != ''
+        run: npx eslint ${{ steps.changes.outputs.files }}
+      - run: npx vitest run
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  store:
+    name: store
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Changed files
+        id: changes
+        run: |
+          BASE="$BASE_SHA"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          FILES=$(git diff --name-only --diff-filter=ACMR "$BASE" "$GITHUB_SHA" -- src/store | tr '\n' ' ')
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
+      - name: Diff check
+        if: steps.changes.outputs.files != ''
+        run: git diff --check "${{ steps.changes.outputs.base }}" "$GITHUB_SHA" -- ${{ steps.changes.outputs.files }}
+      - name: ESLint
+        if: steps.changes.outputs.files != ''
+        run: npx eslint ${{ steps.changes.outputs.files }}
+      - run: npx vitest run
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  components:
+    name: components
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Changed files
+        id: changes
+        run: |
+          BASE="$BASE_SHA"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          FILES=$(git diff --name-only --diff-filter=ACMR "$BASE" "$GITHUB_SHA" -- src/components | tr '\n' ' ')
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
+      - name: Diff check
+        if: steps.changes.outputs.files != ''
+        run: git diff --check "${{ steps.changes.outputs.base }}" "$GITHUB_SHA" -- ${{ steps.changes.outputs.files }}
+      - name: ESLint
+        if: steps.changes.outputs.files != ''
+        run: npx eslint ${{ steps.changes.outputs.files }}
+      - run: npx vitest run
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  data:
+    name: data
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Changed files
+        id: changes
+        run: |
+          BASE="$BASE_SHA"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          FILES=$(git diff --name-only --diff-filter=ACMR "$BASE" "$GITHUB_SHA" -- src/data | tr '\n' ' ')
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
+      - name: Diff check
+        if: steps.changes.outputs.files != ''
+        run: git diff --check "${{ steps.changes.outputs.base }}" "$GITHUB_SHA" -- ${{ steps.changes.outputs.files }}
+      - name: ESLint
+        if: steps.changes.outputs.files != ''
+        run: npx eslint ${{ steps.changes.outputs.files }}
+      - run: npx vitest run
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Changed files
+        id: changes
+        run: |
+          BASE="$BASE_SHA"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE="HEAD~1"; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          FILES=$(git diff --name-only --diff-filter=ACMR "$BASE" "$GITHUB_SHA" -- docs | tr '\n' ' ')
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
+      - name: Diff check
+        if: steps.changes.outputs.files != ''
+        run: git diff --check "${{ steps.changes.outputs.base }}" "$GITHUB_SHA" -- ${{ steps.changes.outputs.files }}
+      - name: ESLint
+        run: npx eslint src/engine/commands/man.ts
+      - run: npx vitest run
+      - run: npx tsc --noEmit
+      - run: npm run build

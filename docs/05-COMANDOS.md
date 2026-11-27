@@ -1,7 +1,7 @@
 # 05 — Catálogo de Comandos
 
 > Catálogo completo de los comandos simulados en el motor de terminal.
-> Cifras verificadas el 2026-08-06 contra `src/engine/commands/` (74 módulos, 75 comandos registrados).
+> Cifras verificadas el 2026-11-27 contra `src/engine/commands/` (80 módulos, 81 comandos registrados).
 
 ---
 
@@ -9,11 +9,11 @@
 
 | Métrica | Valor |
 |---|---|
-| Módulos en `src/engine/commands/` | 74 |
-| Comandos registrados en `index.ts` | 75 (el módulo `gzip.ts` exporta `gzip` y `gunzip`) |
+| Módulos en `src/engine/commands/` | 80 |
+| Comandos registrados en `index.ts` | 81 (el módulo `gzip.ts` exporta `gzip` y `gunzip`) |
 | Aliases extra | `login:` (para `login`), `?explica` y `?` (para `man`) |
-| Páginas `man` embebidas | 67 (definidas en `commands/man.ts`) |
-| Comandos sin página `man` | `login`, `man`, `lpstat`, `jobs`, `bg`, `fg`, `nice`, `renice` |
+| Páginas `man` embebidas | 65 (definidas en `commands/man.ts`) |
+| Comandos sin página `man` | `login`, `man`, `zip`, `unzip`, `uptime`, `jobs`, `bg`, `fg`, `nice`, `renice`, `read`, `awk`, `atq`, `atrm`, `swapoff`, `lpstat` |
 
 Todos los comandos comparten la misma firma:
 
@@ -507,4 +507,4 @@ man ls         # página del manual de ls
 
 ## 4. Comandos sin página `man`
 
-Estos 8 comandos no tienen entrada en `man.ts` (la ayuda los lista pero no tienen página propia): `login`, `man`, `lpstat`, `jobs`, `bg`, `fg`, `nice`, `renice`. Su comportamiento está documentado en las secciones 3.7, 3.10 y 3.15.
+Estos 16 comandos no tienen entrada en `man.ts` (la ayuda los lista pero no tienen página propia): `login`, `man`, `zip`, `unzip`, `uptime`, `jobs`, `bg`, `fg`, `nice`, `renice`, `read`, `awk`, `atq`, `atrm`, `swapoff`, `lpstat`. Su comportamiento está documentado en las secciones anteriores.

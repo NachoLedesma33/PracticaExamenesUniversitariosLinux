@@ -5,6 +5,7 @@ import { normalizePath, basename } from '../../utils';
 
 const STORAGE_KEY_VFS = 'so-ejercitacion:vfs';
 const STORAGE_KEY_INODE = 'so-ejercitacion:inode';
+const UNSAFE_SEGMENTS = ['__proto__', 'constructor', 'prototype'];
 
 function persistVFS(vfs: VFS): void {
   try {
@@ -56,11 +57,12 @@ function findNode(vfs: VFS, path: string): VFSNode | null {
   const normalized = normalizePath(path);
   if (normalized === '/') return vfs['/'] || null;
   const parts = normalized.split('/').filter(Boolean);
-  let current = vfs['/'];
+  const current = vfs['/'];
   if (!current?.children) return null;
   let node = current;
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
+    if (UNSAFE_SEGMENTS.includes(part)) return null;
     if (!node.children || !node.children[part]) return null;
     node = node.children[part];
   }
@@ -72,6 +74,7 @@ function setNodeInTree(vfs: VFS, path: string, node: VFSNode): boolean {
   if (normalized === '/') { vfs['/'] = node; return true; }
   const parts = normalized.split('/').filter(Boolean);
   const name = parts.pop()!;
+  if (UNSAFE_SEGMENTS.includes(name)) return false;
   const parentPath = '/' + parts.join('/');
   const parent = findNode(vfs, parentPath);
   if (!parent || parent.type !== 'd' || !parent.children) return false;
@@ -84,6 +87,7 @@ function removeNodeFromTree(vfs: VFS, path: string): boolean {
   if (normalized === '/') return false;
   const parts = normalized.split('/').filter(Boolean);
   const name = parts.pop()!;
+  if (UNSAFE_SEGMENTS.includes(name)) return false;
   const parentPath = '/' + parts.join('/');
   const parent = findNode(vfs, parentPath);
   if (!parent || parent.type !== 'd' || !parent.children) return false;

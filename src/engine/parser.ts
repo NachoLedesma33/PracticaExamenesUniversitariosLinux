@@ -13,10 +13,16 @@ function tokenize(input: string): string[] {
   const tokens: string[] = [];
   let current = '';
   let inQuote: string | null = null;
+  let escaped = false;
 
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
-    if (inQuote) {
+    if (escaped) {
+      current += c;
+      escaped = false;
+    } else if (c === '\\') {
+      escaped = true;
+    } else if (inQuote) {
       if (c === inQuote) {
         inQuote = null;
       } else {
@@ -24,7 +30,7 @@ function tokenize(input: string): string[] {
       }
     } else if (c === '"' || c === "'") {
       inQuote = c;
-    } else if (c === ' ') {
+    } else if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
       if (current) {
         tokens.push(current);
         current = '';
@@ -33,6 +39,7 @@ function tokenize(input: string): string[] {
       current += c;
     }
   }
+  if (escaped) current += '\\';
   if (current) tokens.push(current);
   return tokens;
 }
@@ -73,10 +80,19 @@ function parseSingleCommand(input: string): ParsedCommand | null {
   const flags: string[] = [];
   let redirect: { type: '>' | '>>'; target: string } | undefined;
 
+  let optionsEnded = false;
+
   for (let i = 1; i < tokens.length; i++) {
     const t = tokens[i];
 
-    if (t === '>') {
+    if (optionsEnded) {
+      args.push(t);
+      continue;
+    }
+
+    if (t === '--') {
+      optionsEnded = true;
+    } else if (t === '>') {
       if (i + 1 < tokens.length) {
         redirect = { type: '>', target: tokens[++i] };
       }
@@ -86,9 +102,13 @@ function parseSingleCommand(input: string): ParsedCommand | null {
       }
     } else if (t.startsWith('--')) {
       flags.push(t);
-    } else if (t.startsWith('-') && t.length > 1 && isNaN(Number(t))) {
-      for (let j = 1; j < t.length; j++) {
-        flags.push('-' + t[j]);
+    } else if (t.startsWith('-') && t.length > 1 && !/^-\d+$/.test(t)) {
+      if (/[0-9:=]/.test(t)) {
+        flags.push(t);
+      } else {
+        for (let j = 1; j < t.length; j++) {
+          flags.push('-' + t[j]);
+        }
       }
     } else {
       args.push(t);

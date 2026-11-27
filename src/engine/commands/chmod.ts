@@ -1,4 +1,4 @@
-import type { CommandHandler } from '../../types';
+import type { CommandHandler, VFSNode } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, parseMode, missingFileNoOutput } from '../../utils';
 
@@ -53,40 +53,72 @@ function applyClause(current: string, clause: string): string {
   return newMode.join('');
 }
 
+function isValidMode(mode: string): boolean {
+  if (/^[0-7]{3,4}$/.test(mode)) return true;
+  return mode.split(',').every(clause => {
+    const match = clause.trim().match(/^([ugoa]*)([+\-=])([rwxstX]*)$/);
+    return !!match && (match[2] === '=' || match[3].length > 0);
+  });
+}
+
 export const chmod: CommandHandler = {
   name: 'chmod',
-  execute: (args) => {
+  execute: (args, flags) => {
     if (args.length < 2) {
       return { stdout: '', stderr: 'chmod: faltan operandos', exitCode: 1 };
     }
 
     const store = useTerminalStore.getState();
-    const mode = args[0];
-    const files = args.slice(1);
+    const recursive = flags.includes('-R') || flags.includes('--recursive')
+      || args.includes('-R') || args.includes('--recursive');
+    const operands = args.filter(a => a !== '-R' && a !== '--recursive');
+    const mode = operands[0];
+    const files = operands.slice(1);
+    if (!mode || files.length === 0) {
+      return { stdout: '', stderr: 'chmod: faltan operandos', exitCode: 1 };
+    }
+    if (!isValidMode(mode)) {
+      return { stdout: '', stderr: `chmod: modo inválido '${mode}'`, exitCode: 1 };
+    }
+
+    const targets: { path: string; node: VFSNode }[] = [];
+    const collect = (path: string, display: string): string | null => {
+      const node = store.getNode(path);
+      if (!node) {
+        return `chmod: no se puede acceder a '${display}': No existe el archivo`;
+      }
+      if (node.permissions.owner === 'root' && store.user !== 'root') {
+        return `chmod: cambiando permisos de '${display}': Operación no permitida`;
+      }
+      targets.push({ path, node });
+      if (recursive && node.type === 'd') {
+        for (const entry of store.listDir(path) ?? []) {
+          const err = collect(`${path}/${entry}`, `${display}/${entry}`);
+          if (err) return err;
+        }
+      }
+      return null;
+    };
 
     for (const file of files) {
-      const resolved = resolvePath(store.cwd, file);
-      const node = store.getNode(resolved);
-      if (!node) {
-        return missingFileNoOutput('chmod',
-          `chmod: no se puede acceder a '${file}': No existe el archivo`,
-          `Creá el archivo primero: touch ${file}`);
+      const err = collect(resolvePath(store.cwd, file), file);
+      if (err) {
+        return missingFileNoOutput('chmod', err,
+          err.includes('No existe') ? `Creá el archivo primero: touch ${file}` : 'Solo el dueño o root puede cambiar permisos');
       }
+    }
 
-      const newNode = { ...node, permissions: { ...node.permissions } };
-      let current = newNode.permissions.mode;
-
-      if (/^\d{3,4}$/.test(mode)) {
+    for (const { path, node } of targets) {
+      let current = node.permissions.mode;
+      if (/^[0-7]{3,4}$/.test(mode)) {
         const oct = mode.length === 4 ? mode : '0' + mode;
         current = parseMode(oct.slice(1));
-      } else if (/[+\-=]/.test(mode)) {
+      } else {
         for (const clause of mode.split(',')) {
           current = applyClause(current, clause.trim());
         }
       }
-
-      newNode.permissions.mode = current;
-      store.setNode(resolved, newNode);
+      store.setNode(path, { ...node, permissions: { ...node.permissions, mode: current } });
     }
 
     return { stdout: '', stderr: '', exitCode: 0 };

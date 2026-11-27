@@ -50,10 +50,16 @@ export const ls: CommandHandler = {
 
     let display = entries.filter(e => showAll || !e.startsWith('.'));
 
+    const inodeOf = (name: string) => store.getNode(`${targetDir}/${name}`)?.inode ?? 0;
+    const sizeOf = (name: string) => {
+      const child = store.getNode(`${targetDir}/${name}`);
+      return child?.type === 'd' ? 4096 : (child?.content?.length ?? 0);
+    };
+
     if (sortByTime) {
-      display = [...display].sort();
+      display = [...display].sort((a, b) => inodeOf(b) - inodeOf(a) || a.localeCompare(b));
     } else if (sortBySize) {
-      display = [...display].sort();
+      display = [...display].sort((a, b) => sizeOf(b) - sizeOf(a) || a.localeCompare(b));
     } else {
       display = [...display].sort((a, b) => a.localeCompare(b));
     }

@@ -5,28 +5,37 @@ import { resolvePath } from '../../utils';
 export const head: CommandHandler = {
   name: 'head',
   execute: (args, flags, stdin) => {
-    const nFlag = flags.find(f => f.startsWith('-n'));
+    const store = useTerminalStore.getState();
+    const fileArgs = [...args];
+    const nAttached = flags.find(f => /^-n\d+$/.test(f));
+    const nSeparated = flags.includes('-n') || flags.includes('--lines');
     const dashNum = flags.find(f => /^-\d+$/.test(f));
-    const argNum = args.length > 0 && /^-\d+$/.test(args[0]) ? args.shift() : undefined;
-    const lines = nFlag ? parseInt(nFlag.slice(2)) || 10
-      : dashNum ? parseInt(dashNum.slice(1))
-      : argNum ? parseInt(argNum.slice(1))
-      : 10;
+    let count: number | undefined;
 
-    if (args.length === 0 && stdin !== undefined) {
+    if (nAttached) {
+      count = parseInt(nAttached.slice(2), 10);
+    } else if (nSeparated && /^\d+$/.test(fileArgs[0] || '')) {
+      count = parseInt(fileArgs.shift()!, 10);
+    } else if (/^-\d+$/.test(fileArgs[0] || '')) {
+      count = parseInt(fileArgs.shift()!.slice(1), 10);
+    } else if (dashNum) {
+      count = parseInt(dashNum.slice(1), 10);
+    }
+    const lines = count && count > 0 ? count : 10;
+
+    if (fileArgs.length === 0 && stdin !== undefined) {
       const headLines = stdin.split('\n').slice(0, lines).join('\n');
       return { stdout: headLines + (headLines ? '\n' : ''), stderr: '', exitCode: 0 };
     }
 
-    if (args.length === 0) {
+    if (fileArgs.length === 0) {
       return { stdout: '', stderr: '', exitCode: 0 };
     }
 
-    const store = useTerminalStore.getState();
-    const resolved = resolvePath(store.cwd, args[0]);
+    const resolved = resolvePath(store.cwd, fileArgs[0]);
     const content = store.readFile(resolved);
     if (content === null) {
-      return { stdout: '', stderr: `head: no se puede abrir '${args[0]}'`, exitCode: 1 };
+      return { stdout: '', stderr: `head: no se puede abrir '${fileArgs[0]}'`, exitCode: 1 };
     }
 
     const headLines = content.split('\n').slice(0, lines).join('\n');

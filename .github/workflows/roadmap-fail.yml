@@ -1,0 +1,22 @@
+name: Roadmap fail
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+jobs:
+  fail:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report fail
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          {
+            echo 'ROADMAP_FAIL'
+            echo "run_id: $RUN_ID"
+            echo "html_url: $RUN_URL"
+          } >> "$GITHUB_STEP_SUMMARY"

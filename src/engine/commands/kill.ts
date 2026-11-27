@@ -1,5 +1,63 @@
 import type { CommandHandler } from '../../types';
+
+const SIGNALS: Record<number, string> = {
+  1: 'SIGHUP',
+  2: 'SIGINT',
+  9: 'SIGKILL',
+  15: 'SIGTERM',
+  18: 'SIGCONT',
+  19: 'SIGSTOP',
+};
+
+const EFFECTS: Record<number, string> = {
+  1: 'terminado',
+  2: 'interrumpido',
+  9: 'terminado forzosamente',
+  15: 'terminado suavemente',
+  18: 'reanudado',
+  19: 'suspendido temporalmente',
+};
+
 export const kill: CommandHandler = {
   name: 'kill',
-  execute: () => ({ stdout: '', stderr: '', exitCode: 0 }),
+  execute: (args, flags = []) => {
+    if (flags.includes('-l')) {
+      const list = Object.entries(SIGNALS)
+        .map(([number, name]) => `${number}) ${name}`)
+        .join('\n');
+      return { stdout: `${list}\n`, stderr: '', exitCode: 0 };
+    }
+
+    const invalidFlag = flags.find(flag => !/^-\d+$/.test(flag));
+    if (invalidFlag) {
+      return { stdout: '', stderr: `kill: señal desconocida '${invalidFlag}'`, exitCode: 1 };
+    }
+
+    const operands = [...args];
+    let signal = 15;
+    const signalArg = operands[0];
+    const signalFlag = flags.find(flag => /^-\d+$/.test(flag));
+    if (signalArg && /^-\d+$/.test(signalArg)) {
+      signal = parseInt(signalArg.slice(1), 10);
+      operands.shift();
+    } else if (signalFlag) {
+      signal = parseInt(signalFlag.slice(1), 10);
+    }
+
+    const signalName = SIGNALS[signal];
+    if (!signalName) {
+      return { stdout: '', stderr: `kill: señal desconocida '${signal}'`, exitCode: 1 };
+    }
+
+    const pid = operands.shift();
+    if (!pid || !/^\d+$/.test(pid) || Number(pid) <= 0) {
+      return { stdout: '', stderr: `kill: PID inválido '${pid ?? ''}'`, exitCode: 1 };
+    }
+
+    return {
+      stdout: `Se envía ${signalName} (${signal}) al proceso PID ${pid}.\nEl proceso ${pid} es ${EFFECTS[signal]}.\n`,
+      stderr: '',
+      exitCode: 0,
+    };
+  },
 };

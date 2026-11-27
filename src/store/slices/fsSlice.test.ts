@@ -357,4 +357,29 @@ describe('FSSlice', () => {
       expect(ok).toBe(false);
     });
   });
+
+  describe('prototype pollution', () => {
+    it('rejects dangerous final segment in file and dir paths', () => {
+      const store = useTerminalStore.getState();
+      expect(store.createFile(HOME + '/__proto__', 'x')).toBe(false);
+      expect(store.createDir(HOME + '/constructor')).toBe(false);
+      expect(store.getNode(HOME + '/__proto__')).toBeNull();
+      expect(store.listDir(HOME)).not.toContain('__proto__');
+    });
+
+    it('rejects dangerous parent segment without polluting Object.prototype', () => {
+      const store = useTerminalStore.getState();
+      const node = { ...store.getNode(HOME + '/notas.txt')!, name: 'polluted', content: 'x' };
+      expect(store.setNode('/__proto__/polluted', node)).toBe(false);
+      expect(store.setNode('/constructor/polluted', node)).toBe(false);
+      expect(store.setNode('/prototype/polluted', node)).toBe(false);
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    });
+
+    it('rejects removal of dangerous keys', () => {
+      const store = useTerminalStore.getState();
+      expect(store.removeNode(HOME + '/__proto__')).toBe(false);
+      expect(store.removeNode(HOME + '/prototype')).toBe(false);
+    });
+  });
 });
