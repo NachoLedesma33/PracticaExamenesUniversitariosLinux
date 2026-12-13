@@ -23,8 +23,10 @@ const manPages: Record<string, ManPage> = {
       { flag: '-t', desc: 'Ordena por fecha de modificación (más reciente primero)' },
       { flag: '-S', desc: 'Ordena por tamaño (mayor primero)' },
       { flag: '-r', desc: 'Invierte el orden' },
+      { flag: '-d', desc: 'Muestra el directorio mismo, no su contenido (ls -ld DIR)' },
+      { flag: '-p / -F', desc: 'Agrega / a los directorios (y * a ejecutables con -F)' },
     ],
-    examples: ['ls -l', 'ls -la /home', 'ls -i', 'ls -R /etc'],
+    examples: ['ls -l', 'ls -la /home', 'ls -i', 'ls -R /etc', 'ls -ld /home/usuario', 'ls -p'],
   },
   cd: {
     name: 'cd', section: '1', synopsis: 'cd [DIRECTORIO]',
@@ -70,13 +72,17 @@ const manPages: Record<string, ManPage> = {
     options: [
       { flag: '-r', desc: 'Copia recursivamente directorios' },
       { flag: '-R', desc: 'Ídem -r' },
+      { flag: '-i', desc: 'Pide confirmación antes de sobrescribir el destino' },
     ],
-    examples: ['cp a.txt b.txt', 'cp -r dir1 dir2', 'cp /etc/passwd .'],
+    examples: ['cp a.txt b.txt', 'cp -r dir1 dir2', 'cp /etc/passwd .', 'cp *.txt documentos/'],
   },
   mv: {
     name: 'mv', section: '1', synopsis: 'mv [OPCIONES] ORIGEN DESTINO',
     description: 'Mueve o renombra archivos y directorios.',
-    options: [],
+    options: [
+      { flag: '-i', desc: 'Pide confirmación antes de sobrescribir el destino' },
+      { flag: '-f', desc: 'Fuerza sin preguntar' },
+    ],
     examples: ['mv a.txt b.txt', 'mv archivo /tmp/'],
   },
   rm: {
@@ -86,8 +92,9 @@ const manPages: Record<string, ManPage> = {
       { flag: '-r', desc: 'Elimina recursivamente directorios y su contenido' },
       { flag: '-f', desc: 'Fuerza la eliminación sin preguntar' },
       { flag: '-d', desc: 'Elimina directorios vacíos' },
+      { flag: '-i', desc: 'Pide confirmación antes de borrar (responder s/n en la terminal)' },
     ],
-    examples: ['rm archivo.txt', 'rm -r directorio/', 'rm -rf dir/'],
+    examples: ['rm archivo.txt', 'rm -r directorio/', 'rm -rf dir/', 'rm -i viejo.txt'],
   },
   echo: {
     name: 'echo', section: '1', synopsis: 'echo [CADENA]...',
@@ -103,8 +110,15 @@ const manPages: Record<string, ManPage> = {
       { flag: '-c', desc: 'Cuenta las coincidencias en lugar de mostrarlas' },
       { flag: '-v', desc: 'Muestra las líneas que NO coinciden' },
       { flag: '-r', desc: 'Busca recursivamente en directorios' },
+      { flag: '-n', desc: 'Antepone el número de línea a cada coincidencia' },
+      { flag: '-E', desc: 'Expresiones regulares extendidas: (a|b), +, *, ? sin escapar' },
+      { flag: '-q', desc: 'Modo silencioso: no imprime nada, solo fija el código de salida (0 si encuentra)' },
+      { flag: '-F', desc: 'Patrón de texto fijo (sin interpretar regex)' },
+      { flag: '-f ARCHIVO', desc: 'Lee los patrones desde ARCHIVO (uno por línea)' },
+      { flag: '-l', desc: 'Muestra solo los nombres de archivo con coincidencias' },
+      { flag: '^ $ [0-9]', desc: 'Anclajes y rangos: ^inicio, fin$, [a-z], [0-9]' },
     ],
-    examples: ['grep "root" /etc/passwd', 'grep -i "error" log.txt', 'ls -l | grep "^-"'],
+    examples: ['grep "root" /etc/passwd', 'grep -i "error" log.txt', 'ls -l | grep "^-"', 'grep -n -i linux /var/log/syslog', "grep -q '^root:' /etc/passwd && echo OK"],
   },
   head: {
     name: 'head', section: '1', synopsis: 'head [OPCIONES] [ARCHIVO]...',
@@ -119,8 +133,9 @@ const manPages: Record<string, ManPage> = {
     description: 'Muestra las últimas líneas de un archivo (por defecto 10).',
     options: [
       { flag: '-n N', desc: 'Muestra las últimas N líneas' },
+      { flag: '-n +N', desc: 'Muestra desde la línea N hasta el final (saltea el encabezado con +2)' },
     ],
-    examples: ['tail archivo.txt', 'tail -20 /etc/passwd'],
+    examples: ['tail archivo.txt', 'tail -20 /etc/passwd', 'tail -n +2 /var/log/syslog | tail -n 3'],
   },
   wc: {
     name: 'wc', section: '1', synopsis: 'wc [OPCIONES] [ARCHIVO]...',
@@ -139,14 +154,23 @@ const manPages: Record<string, ManPage> = {
       { flag: '-r', desc: 'Orden inverso' },
       { flag: '-k N', desc: 'Ordena por el campo N' },
       { flag: '-k Nn', desc: 'Ordena numéricamente por el campo N' },
+      { flag: '-n', desc: 'Orden numérico (útil con uniq -c: sort -nr)' },
+      { flag: '-t SEP', desc: 'Usa SEP como separador de campos (ej: -t:)' },
+      { flag: '-f', desc: 'Ignora mayúsculas/minúsculas al comparar' },
+      { flag: '-u', desc: 'Elimina líneas duplicadas' },
+      { flag: '-o ARCHIVO', desc: 'Escribe el resultado en ARCHIVO en lugar de la salida estándar' },
     ],
-    examples: ['sort archivo.txt', 'sort -r archivo.txt', 'sort -k2n datos.txt', 'du | sort -k1nr'],
+    examples: ['sort archivo.txt', 'sort -r archivo.txt', 'sort -k2n datos.txt', 'du | sort -k1nr', 'sort -t: -k3 -n /etc/passwd | tail -n 3'],
   },
   uniq: {
-    name: 'uniq', section: '1', synopsis: 'uniq [ARCHIVO]',
+    name: 'uniq', section: '1', synopsis: 'uniq [OPCIONES] [ARCHIVO]',
     description: 'Elimina líneas repetidas adyacentes. Normalmente se usa después de sort.',
-    options: [],
-    examples: ['sort archivo.txt | uniq'],
+    options: [
+      { flag: '-c', desc: 'Antepone la cantidad de repeticiones de cada línea' },
+      { flag: '-d', desc: 'Muestra solo las líneas repetidas' },
+      { flag: '-u', desc: 'Muestra solo las líneas únicas' },
+    ],
+    examples: ['sort archivo.txt | uniq', 'ps -ef | tail -n +2 | cut -c1-8 | sort | uniq -c | sort -nr | head -n 5'],
   },
   cut: {
     name: 'cut', section: '1', synopsis: 'cut [OPCIONES] [ARCHIVO]...',
@@ -154,8 +178,10 @@ const manPages: Record<string, ManPage> = {
     options: [
       { flag: '-d DELIM', desc: 'Usa DELIM como separador de campos' },
       { flag: '-f N[,M]', desc: 'Selecciona los campos N, M, etc.' },
+      { flag: '-c LISTA', desc: 'Selecciona caracteres (ej: -c1-8, -c1,3-5)' },
+      { flag: '-b LISTA', desc: 'Selecciona bytes (en este simulador equivale a -c)' },
     ],
-    examples: ['cut -d: -f1 /etc/passwd', 'cut -d: -f1,3 /etc/passwd'],
+    examples: ['cut -d: -f1 /etc/passwd', 'cut -d: -f1,3 /etc/passwd', 'cut -c1-8'],
   },
   chmod: {
     name: 'chmod', section: '1', synopsis: 'chmod [OPCIONES] MODO ARCHIVO...',
@@ -172,14 +198,21 @@ const manPages: Record<string, ManPage> = {
     name: 'find', section: '1', synopsis: 'find [RUTA]... [EXPRESIÓN]',
     description: 'Busca archivos en la jerarquía de directorios. Soporta filtros por nombre, tipo, permisos, tamaño, etc.',
     options: [
-      { flag: '-name PATRON', desc: 'Busca archivos cuyo nombre coincide' },
-      { flag: '-type f/d', desc: 'Filtra por tipo: f (archivo), d (directorio)' },
+      { flag: '-name PATRON', desc: 'Busca por nombre (comodines entre comillas: "*.txt")' },
+      { flag: '-iname PATRON', desc: 'Igual que -name, sin distinguir mayúsculas' },
+      { flag: '-type TIPO', desc: 'Filtra por tipo: f regular, d directorio, b bloque, c carácter, l enlace, p FIFO, s socket' },
       { flag: '-perm MODO', desc: 'Filtra por permisos' },
-      { flag: '-size N', desc: 'Filtra por tamaño' },
-      { flag: '-exec COMANDO', desc: 'Ejecuta un comando por cada resultado' },
-      { flag: '-user USUARIO', desc: 'Filtra por dueño' },
+      { flag: '-size N[c|k|M]', desc: 'Filtra por tamaño (ej: -size +1k)' },
+      { flag: '-exec COMANDO \\;', desc: 'Ejecuta un comando por cada resultado ({} = ruta encontrada)' },
+      { flag: '-user USUARIO / -group GRUPO', desc: 'Filtra por dueño o grupo' },
+      { flag: '-inum N', desc: 'Filtra por número de i-nodo' },
+      { flag: '-mtime -N / -atime/-ctime', desc: 'Filtra por antigüedad en días (modificado, accedido, cambio de estado)' },
+      { flag: '-newer ARCHIVO', desc: 'Más nuevo que ARCHIVO' },
+      { flag: '-maxdepth/-mindepth N', desc: 'Limita la profundidad de búsqueda' },
+      { flag: '-empty', desc: 'Archivos regulares vacíos o directorios sin entradas' },
+      { flag: '-o', desc: 'Operador OR: segunda condición (ej: -type p -o -type s)' },
     ],
-    examples: ['find . -name "*.txt"', 'find / -type f -perm 755', 'find . -exec ls -l {} \\;'],
+    examples: ['find . -name "*.txt"', 'find / -type f -perm 755', 'find . -exec ls -l {} \\;', 'find /dev -type c -name "tty*"', 'find /tmp -type p -o -type s', 'find /home -maxdepth 2 -type f -mtime -7'],
   },
   which: {
     name: 'which', section: '1', synopsis: 'which COMANDO...',
@@ -258,10 +291,13 @@ const manPages: Record<string, ManPage> = {
     examples: ['ln archivo.txt enlace-duro', 'ln -s archivo.txt enlace-simbolico'],
   },
   cmp: {
-    name: 'cmp', section: '1', synopsis: 'cmp ARCHIVO1 ARCHIVO2',
-    description: 'Compara dos archivos byte a byte. Muestra la primera diferencia si la hay.',
-    options: [],
-    examples: ['cmp a.txt b.txt'],
+    name: 'cmp', section: '1', synopsis: 'cmp [OPCIONES] ARCHIVO1 ARCHIVO2',
+    description: 'Compara dos archivos byte a byte. Sin opciones muestra la primera diferencia; con -l lista todos los bytes distintos.',
+    options: [
+      { flag: '-l', desc: 'Lista byte por byte: número de byte (decimal) y valores octales de ambos archivos' },
+    ],
+    examples: ['cmp a.txt b.txt', 'cmp -l a.bin b.bin'],
+    seeAlso: ['diff'],
   },
   diff: {
     name: 'diff', section: '1', synopsis: 'diff ARCHIVO1 ARCHIVO2',
@@ -282,10 +318,15 @@ const manPages: Record<string, ManPage> = {
     examples: ['cal'],
   },
   shutdown: {
-    name: 'shutdown', section: '8', synopsis: 'shutdown [OPCIONES] [TIEMPO]',
-    description: 'Apaga o reinicia el sistema simulado.',
-    options: [],
-    examples: ['shutdown', 'shutdown -r'],
+    name: 'shutdown', section: '8', synopsis: 'shutdown [OPCIONES] [TIEMPO] [MENSAJE]',
+    description: 'Apaga o reinicia el sistema simulado. TIEMPO puede ser now, +n (minutos) o HH:MM.',
+    options: [
+      { flag: '-h', desc: 'Apagar (halt)' },
+      { flag: '-r', desc: 'Reiniciar (reboot)' },
+      { flag: '-c', desc: 'Cancela un apagado/reinicio programado' },
+      { flag: 'now / +n / HH:MM', desc: 'Momento: ahora, en n minutos, o a una hora' },
+    ],
+    examples: ['shutdown now', 'shutdown -r +10 "mantenimiento"', 'shutdown -c'],
   },
   exit: {
     name: 'exit', section: '1', synopsis: 'exit',
@@ -300,30 +341,47 @@ const manPages: Record<string, ManPage> = {
       { flag: 'c', desc: 'Crear un nuevo archivo tar' },
       { flag: 'x', desc: 'Extraer archivos del tar' },
       { flag: 't', desc: 'Listar contenido del tar' },
+      { flag: 'r', desc: 'Agregar archivos al final de un tar existente' },
       { flag: 'v', desc: 'Modo verbose (muestra los archivos)' },
       { flag: 'f', desc: 'Especifica el nombre del archivo tar' },
+      { flag: 'z', desc: 'Comprime/descomprime con gzip (.tar.gz)' },
+      { flag: 'j', desc: 'Comprime/descomprime con bzip2 (.tar.bz2)' },
+      { flag: '-C DIR', desc: 'Extrae (o crea) entrando primero en DIR' },
     ],
-    examples: ['tar cvf respaldo.tar dir1 dir2', 'tar tvf respaldo.tar', 'tar xvf respaldo.tar'],
+    examples: ['tar cvf respaldo.tar dir1 dir2', 'tar czvf backup.tar.gz documentos/', 'tar tvf respaldo.tar', 'tar xvf respaldo.tar -C /tmp/restore', 'tar -rvf backup.tar nuevo.txt'],
   },
   gzip: {
-    name: 'gzip', section: '1', synopsis: 'gzip ARCHIVO...',
-    description: 'Comprime archivos usando el algoritmo Lempel-Ziv (extensión .gz).',
-    options: [],
-    examples: ['gzip archivo.txt'],
+    name: 'gzip', section: '1', synopsis: 'gzip [OPCIONES] ARCHIVO...',
+    description: 'Comprime archivos (extensión .gz) y elimina el original, salvo con -k o -c.',
+    options: [
+      { flag: '-1 a -9', desc: 'Nivel de compresión (1 = más rápido, 9 = mayor compresión)' },
+      { flag: '-k', desc: 'Conserva el archivo original' },
+      { flag: '-c', desc: 'Escribe a la salida estándar sin crear archivo' },
+      { flag: '-d', desc: 'Descomprime (equivale a gunzip)' },
+    ],
+    examples: ['gzip archivo.txt', 'gzip -9 notas.txt', 'gzip -dc notas.txt.gz'],
+    seeAlso: ['gunzip', 'zcat', 'compress'],
   },
   gunzip: {
-    name: 'gunzip', section: '1', synopsis: 'gunzip ARCHIVO.gz...',
-    description: 'Descomprime archivos comprimidos con gzip (extensión .gz).',
-    options: [],
+    name: 'gunzip', section: '1', synopsis: 'gunzip [OPCIONES] ARCHIVO.gz...',
+    description: 'Descomprime archivos comprimidos con gzip (extensión .gz) y elimina el .gz.',
+    options: [
+      { flag: '-k', desc: 'Conserva el archivo .gz' },
+      { flag: '-c', desc: 'Escribe el contenido descomprimido a la salida estándar' },
+    ],
     examples: ['gunzip archivo.txt.gz'],
+    seeAlso: ['gzip', 'zcat'],
   },
   df: {
     name: 'df', section: '1', synopsis: 'df [OPCIONES]',
     description: 'Muestra un informe del espacio de disco utilizado y disponible en cada sistema de archivos montado.',
     options: [
       { flag: '-h', desc: 'Muestra los tamaños en formato legible (human-readable)' },
+      { flag: '-m', desc: 'Tamaños en megabytes' },
+      { flag: '-k', desc: 'Tamaños en kilobytes (por defecto, bloques de 1K)' },
+      { flag: '-i', desc: 'Uso de i-nodos en lugar de bloques' },
     ],
-    examples: ['df', 'df -h'],
+    examples: ['df', 'df -h', 'df -i && df -m', 'df -h /home'],
   },
   du: {
     name: 'du', section: '1', synopsis: 'du [OPCIONES] [ARCHIVO]...',
@@ -331,27 +389,40 @@ const manPages: Record<string, ManPage> = {
     options: [
       { flag: '-h', desc: 'Formato legible' },
       { flag: '-s', desc: 'Muestra solo el total' },
+      { flag: '-k / -m / -b', desc: 'Tamaño en KB, MB o bytes (con -s, -sb = bytes exactos)' },
+      { flag: '--max-depth=N', desc: 'Limita la profundidad de los subdirectorios mostrados' },
     ],
-    examples: ['du -h', 'du /home/usuario', 'du | sort -k1nr'],
+    examples: ['du -h', 'du /home/usuario', 'du | sort -k1nr', 'du -sh proyectos', 'du --max-depth=1 /home/usuario'],
   },
   free: {
     name: 'free', section: '1', synopsis: 'free [OPCIONES]',
     description: 'Muestra la cantidad de memoria libre y usada en el sistema.',
     options: [
       { flag: '-m', desc: 'Muestra en megabytes' },
+      { flag: '-k', desc: 'Muestra en kilobytes' },
+      { flag: '-b', desc: 'Muestra en bytes' },
+      { flag: '-g', desc: 'Muestra en gigabytes' },
       { flag: '-h', desc: 'Formato legible' },
-      { flag: '-s N', desc: 'Actualiza cada N segundos' },
+      { flag: '-s N', desc: 'Actualiza cada N segundos (N muestras idénticas en el simulador)' },
       { flag: '-t', desc: 'Muestra totales' },
+      { flag: '-w', desc: 'Muestra buffers/caché en dos columnas' },
     ],
-    examples: ['free', 'free -m', 'free -s 5 -m -t'],
+    examples: ['free', 'free -m', 'free -m -s 2', 'free -s 5 -m -t'],
   },
   ps: {
     name: 'ps', section: '1', synopsis: 'ps [OPCIONES]',
     description: 'Muestra una lista de los procesos activos en el sistema.',
     options: [
       { flag: '-l', desc: 'Formato largo (muestra PRI, NI, SZ, etc.)' },
+      { flag: '-e / -f / -ef', desc: 'Todos los procesos, formato completo con PPID y comando' },
+      { flag: '-aux', desc: 'Todos los procesos, formato BSD (%CPU, %MEM, VSZ, RSS, STAT...)' },
+      { flag: '-u USUARIO', desc: 'Solo procesos del usuario indicado' },
+      { flag: '-p PID', desc: 'Solo el proceso indicado' },
+      { flag: '-t TTY', desc: 'Solo procesos de la terminal indicada' },
+      { flag: '-r', desc: 'Solo procesos en ejecución' },
+      { flag: '--no-headers', desc: 'Omite la línea de encabezado (útil para contar con wc -l)' },
     ],
-    examples: ['ps', 'ps -l'],
+    examples: ['ps', 'ps -l', 'ps -ef', 'ps -aux', 'ps -u usuario', 'ps -ef --no-headers | wc -l'],
   },
   kill: {
     name: 'kill', section: '1', synopsis: 'kill [SEÑAL] PID',
@@ -382,8 +453,11 @@ const manPages: Record<string, ManPage> = {
   umount: {
     name: 'umount', section: '8', synopsis: 'umount DISPOSITIVO|PUNTO_MONTAJE',
     description: 'Desmonta un sistema de archivos montado. No debe estar en uso (no estar en el punto de montaje ni tener archivos abiertos).',
-    options: [],
-    examples: ['umount /media/usb', 'umount /dev/sdc1'],
+    options: [
+      { flag: '-a', desc: 'Desmonta todos los sistemas de archivos desmontables (según fstab)' },
+      { flag: '-r', desc: 'Remonta en solo lectura si no puede desmontar' },
+    ],
+    examples: ['umount /media/usb', 'umount /dev/sdc1', 'umount -a'],
     seeAlso: ['mount', 'fstab'],
   },
   env: {
@@ -410,9 +484,14 @@ const manPages: Record<string, ManPage> = {
     options: [
       { flag: '-u UID', desc: 'Asigna un número de usuario específico' },
       { flag: '-g GRUPO', desc: 'Grupo primario del usuario' },
-      { flag: '-G GRUPOS', desc: 'Grupos secundarios' },
+      { flag: '-G GRUPOS', desc: 'Grupos secundarios (separados por coma)' },
+      { flag: '-d HOME', desc: 'Directorio home (por defecto /home/USUARIO)' },
+      { flag: '-m', desc: 'Crea el directorio home si no existe' },
+      { flag: '-c COMENTARIO', desc: 'Comentario GECOS (5.º campo de /etc/passwd)' },
+      { flag: '-s SHELL', desc: 'Shell de inicio (por defecto /bin/bash)' },
+      { flag: '-e FECHA', desc: 'Fecha de expiración de la cuenta (AAAA-MM-DD, en /etc/shadow)' },
     ],
-    examples: ['useradd usuario20', 'useradd -u 710 -g gru50 usuario20'],
+    examples: ['useradd usuario20', 'useradd -u 710 -g gru50 usuario20', 'useradd -u 1010 -g curso -d /home/ana -m -c "Ana Perez" -s /bin/bash -e 2027-12-31 ana'],
   },
   userdel: {
     name: 'userdel', section: '8', synopsis: 'userdel [OPCIONES] USUARIO',
@@ -428,8 +507,12 @@ const manPages: Record<string, ManPage> = {
     options: [
       { flag: '-l NOMBRE', desc: 'Cambia el nombre de login del usuario' },
       { flag: '-u UID', desc: 'Cambia el UID del usuario' },
+      { flag: '-aG GRUPOS', desc: 'Agrega el usuario a los grupos secundarios indicados (sin quitarlo de los anteriores)' },
+      { flag: '-G GRUPOS', desc: 'Reemplaza los grupos secundarios del usuario' },
+      { flag: '-d HOME', desc: 'Cambia el directorio home' },
+      { flag: '-s SHELL', desc: 'Cambia la shell de inicio' },
     ],
-    examples: ['usermod -l pepe usuario20'],
+    examples: ['usermod -l pepe usuario20', 'usermod -aG curso usuario'],
   },
   groupadd: {
     name: 'groupadd', section: '8', synopsis: 'groupadd [OPCIONES] GRUPO',
@@ -444,14 +527,15 @@ const manPages: Record<string, ManPage> = {
     description: 'Modifica la información de un grupo existente.',
     options: [
       { flag: '-n NOMBRE', desc: 'Cambia el nombre del grupo' },
+      { flag: '-g GID', desc: 'Cambia el GID del grupo' },
     ],
-    examples: ['groupmod -n curso alumnos'],
+    examples: ['groupmod -n curso alumnos', 'groupmod -g 510 curso'],
   },
   at: {
     name: 'at', section: '1', synopsis: 'at HORA [FECHA]',
-    description: 'Ejecuta comandos en un momento determinado (una sola vez). Los comandos se leen de la entrada estándar.',
+    description: 'Ejecuta comandos en un momento determinado (una sola vez). Los comandos se leen de la entrada estándar o como argumentos finales. Formatos: HH:MM, now + N minutes/hours/days, tomorrow, midnight, noon.',
     options: [],
-    examples: ['at 12:00', 'at now + 5 minutes'],
+    examples: ['at 12:00', 'at now + 5 minutes', 'echo "ps -ef > /tmp/procesos.txt" | at now + 30 minutes'],
     seeAlso: ['batch', 'cron', 'crontab'],
   },
   batch: {
@@ -508,17 +592,22 @@ const manPages: Record<string, ManPage> = {
     seeAlso: ['swapon', 'dd'],
   },
   swapon: {
-    name: 'swapon', section: '8', synopsis: 'swapon DISPOSITIVO',
+    name: 'swapon', section: '8', synopsis: 'swapon [OPCIONES] DISPOSITIVO',
     description: 'Activa un área de intercambio (swap) en el sistema.',
-    options: [],
-    examples: ['swapon filesw'],
-    seeAlso: ['mkswap', 'dd'],
+    options: [
+      { flag: '-s', desc: 'Muestra un resumen de las áreas de swap activas' },
+    ],
+    examples: ['swapon filesw', 'swapon -s'],
+    seeAlso: ['mkswap', 'dd', 'swapoff'],
   },
   quota: {
-    name: 'quota', section: '1', synopsis: 'quota [USUARIO]',
+    name: 'quota', section: '1', synopsis: 'quota [OPCIONES] [USUARIO]',
     description: 'Muestra el uso de disco y los límites (cuotas) asignados a un usuario.',
-    options: [],
-    examples: ['quota'],
+    options: [
+      { flag: '-u', desc: 'Cuota de disco del usuario (por defecto)' },
+      { flag: '-v', desc: 'Muestra información detallada aunque sea cero' },
+    ],
+    examples: ['quota', 'quota -u usuario', 'quota -v'],
   },
   vi: {
     name: 'vi', section: '1', synopsis: 'vi [OPCIONES] [ARCHIVO]',
@@ -529,52 +618,459 @@ const manPages: Record<string, ManPage> = {
     ],
     examples: ['vi archivo.txt', 'vi +5 archivo.txt', 'vi + archivo.txt'],
   },
+  egrep: {
+    name: 'egrep', section: '1', synopsis: 'egrep [OPCIONES] PATRÓN [ARCHIVO]...',
+    description: 'Igual que grep -E: expresiones regulares extendidas ((a|b), +, *, ? sin escapar).',
+    options: [
+      { flag: '-n / -i / -v / -q / -c / -l', desc: 'Mismas opciones que grep' },
+    ],
+    examples: ["egrep '^(root|usuario):' /etc/passwd"],
+    seeAlso: ['grep', 'fgrep'],
+  },
+  fgrep: {
+    name: 'fgrep', section: '1', synopsis: 'fgrep [OPCIONES] PATRÓN [ARCHIVO]...',
+    description: 'Igual que grep -F: patrones de texto fijo. Con -f lee los patrones desde un archivo.',
+    options: [
+      { flag: '-f ARCHIVO_PATRONES', desc: 'Patrones desde archivo, uno por línea (ej: fgrep -f patrones.txt notas.txt)' },
+      { flag: '-n / -i / -v / -q / -c / -l', desc: 'Mismas opciones que grep' },
+    ],
+    examples: ['fgrep -f patrones.txt notas.txt'],
+    seeAlso: ['grep', 'egrep'],
+  },
+  tr: {
+    name: 'tr', section: '1', synopsis: 'tr [OPCIONES] SET1 [SET2]',
+    description: 'Traduce, elimina o reemplaza caracteres leyendo de la entrada estándar. Soporta rangos a-z.',
+    options: [
+      { flag: '-s', desc: "Reemplaza secuencias repetidas por una sola (tr -s ' ')" },
+      { flag: '-d', desc: 'Elimina los caracteres de SET1' },
+      { flag: "'a-z' 'A-Z'", desc: 'Convierte minúsculas en mayúsculas (y viceversa)' },
+    ],
+    examples: ["tr 'a-z' 'A-Z' < notas.txt", "tr -s ' ' < ps.txt", "tr -d '0-9'"],
+    seeAlso: ['grep', 'cut'],
+  },
+  split: {
+    name: 'split', section: '1', synopsis: 'split [OPCIONES] ARCHIVO [PREFIJO]',
+    description: 'Divide un archivo en piezas (por defecto prefijo xaa, xab...). Se reunifican con cat prefijo* > original.',
+    options: [
+      { flag: '-l N', desc: 'N líneas por pieza' },
+      { flag: '-b N', desc: 'N bytes por pieza (ej: -b 1024)' },
+      { flag: '-C N', desc: 'N bytes por pieza sin cortar líneas' },
+      { flag: '-a N', desc: 'Largo del sufijo (por defecto 2: aa, ab...)' },
+    ],
+    examples: ['split -l 5 letras parte_', 'split -b 1024 backup.tar.gz parte_', 'cat parte_* > reunido'],
+    seeAlso: ['cat', 'tar'],
+  },
+  zcat: {
+    name: 'zcat', section: '1', synopsis: 'zcat ARCHIVO.gz|.Z',
+    description: 'Muestra el contenido descomprimido de un archivo gzip (.gz) o compress (.Z) sin descomprimirlo en disco.',
+    options: [],
+    examples: ['zcat notas.txt.gz | head -n 2', 'zcat informe.txt.Z'],
+    seeAlso: ['gzip', 'gunzip', 'compress'],
+  },
+  compress: {
+    name: 'compress', section: '1', synopsis: 'compress [OPCIONES] ARCHIVO...',
+    description: 'Comprime archivos al formato Unix .Z (deja el original con sufijo .Z y elimina el sin comprimir, salvo -k).',
+    options: [
+      { flag: '-k', desc: 'Conserva el archivo original' },
+      { flag: '-c', desc: 'Escribe a la salida estándar' },
+      { flag: '-d', desc: 'Descomprime (equivale a uncompress)' },
+    ],
+    examples: ['compress informe.txt', 'zcat informe.txt.Z'],
+    seeAlso: ['uncompress', 'zcat', 'gzip'],
+  },
+  uncompress: {
+    name: 'uncompress', section: '1', synopsis: 'uncompress [OPCIONES] ARCHIVO.Z...',
+    description: 'Descomprime archivos .Z creados con compress y elimina el .Z.',
+    options: [
+      { flag: '-k', desc: 'Conserva el archivo .Z' },
+      { flag: '-c', desc: 'Escribe el contenido a la salida estándar' },
+    ],
+    examples: ['uncompress informe.txt.Z'],
+    seeAlso: ['compress', 'zcat'],
+  },
+  zip: {
+    name: 'zip', section: '1', synopsis: 'zip ARCHIVO.zip ARCHIVO...',
+    description: 'Empaqueta y comprime archivos en un .zip.',
+    options: [],
+    examples: ['zip respaldo.zip dir1'],
+    seeAlso: ['unzip', 'tar'],
+  },
+  unzip: {
+    name: 'unzip', section: '1', synopsis: 'unzip ARCHIVO.zip',
+    description: 'Extrae el contenido de un archivo .zip.',
+    options: [],
+    examples: ['unzip respaldo.zip'],
+    seeAlso: ['zip'],
+  },
+  uptime: {
+    name: 'uptime', section: '1', synopsis: 'uptime',
+    description: 'Muestra cuánto tiempo lleva encendido el sistema, cuántos usuarios hay conectados y la carga.',
+    options: [],
+    examples: ['uptime'],
+    seeAlso: ['who', 'ps'],
+  },
+  nice: {
+    name: 'nice', section: '1', synopsis: 'nice [-n N] COMANDO',
+    description: 'Ejecuta un comando con prioridad (nice) N: rango -20 (máxima) a 19 (mínima), por defecto 10.',
+    options: [
+      { flag: '-n N', desc: 'Valor de prioridad: -20 a 19' },
+    ],
+    examples: ['nice -n 5 ps', 'nice -n -10 top'],
+    seeAlso: ['renice', 'ps'],
+  },
+  renice: {
+    name: 'renice', section: '8', synopsis: 'renice PRIORIDAD PID...',
+    description: 'Cambia la prioridad (nice) de procesos en ejecución.',
+    options: [],
+    examples: ['renice 5 1234'],
+    seeAlso: ['nice', 'ps'],
+  },
+  jobs: {
+    name: 'jobs', section: '1', synopsis: 'jobs',
+    description: 'Muestra los trabajos del shell (procesos en segundo plano o suspendidos) con su estado.',
+    options: [],
+    examples: ['jobs'],
+    seeAlso: ['bg', 'fg', 'ps'],
+  },
+  bg: {
+    name: 'bg', section: '1', synopsis: 'bg [%N]',
+    description: 'Continúa un trabajo suspendido en segundo plano.',
+    options: [],
+    examples: ['bg %1'],
+    seeAlso: ['fg', 'jobs'],
+  },
+  fg: {
+    name: 'fg', section: '1', synopsis: 'fg [%N]',
+    description: 'Trae un trabajo en segundo plano al primer plano.',
+    options: [],
+    examples: ['fg %1'],
+    seeAlso: ['bg', 'jobs'],
+  },
+  read: {
+    name: 'read', section: '1', synopsis: 'read [-p PROMPT] VARIABLE',
+    description: 'Lee una línea de la entrada estándar y la guarda en VARIABLE. En scripts consume la entrada programada.',
+    options: [
+      { flag: '-p PROMPT', desc: 'Muestra PROMPT antes de leer' },
+    ],
+    examples: ['read -p "Nombre: " nom', 'read op'],
+    seeAlso: ['echo'],
+  },
+  awk: {
+    name: 'awk', section: '1', synopsis: "awk 'PATRON {ACCIONES}' [ARCHIVO]",
+    description: 'Procesa texto por campos: imprime columnas ($1, $2...), filtra y calcula. Soporta patrones simples y $0.',
+    options: [],
+    examples: ["awk '{print $1}' /etc/passwd", "awk '$3 > 1000' /etc/passwd"],
+    seeAlso: ['cut', 'grep'],
+  },
+  adduser: {
+    name: 'adduser', section: '8', synopsis: 'adduser [OPCIONES] USUARIO',
+    description: 'Alias amigable de useradd: crea el usuario con home y shell /bin/bash por defecto.',
+    options: [
+      { flag: '-m', desc: 'Crea el directorio home' },
+      { flag: '-u/-g/-G/-d/-c/-s/-e', desc: 'Mismas opciones que useradd' },
+    ],
+    examples: ['adduser ana'],
+    seeAlso: ['useradd', 'userdel'],
+  },
+  chsh: {
+    name: 'chsh', section: '1', synopsis: 'chsh [OPCIONES] [USUARIO]',
+    description: 'Cambia la shell de inicio de un usuario (último campo de /etc/passwd).',
+    options: [
+      { flag: '-s SHELL', desc: 'Nueva shell (ej: /bin/sh)' },
+      { flag: '-l', desc: 'Lista las shells válidas' },
+    ],
+    examples: ['chsh -s /bin/sh ana', 'chsh -l'],
+    seeAlso: ['useradd', 'passwd'],
+  },
+  groupdel: {
+    name: 'groupdel', section: '8', synopsis: 'groupdel GRUPO',
+    description: 'Elimina un grupo de /etc/group. Falla si es el grupo primario de algún usuario.',
+    options: [],
+    examples: ['groupdel ventas'],
+    seeAlso: ['groupadd', 'groupmod'],
+  },
+  newgrp: {
+    name: 'newgrp', section: '1', synopsis: 'newgrp [GRUPO]',
+    description: 'Cambia el grupo efectivo de la shell actual al GRUPO indicado (debe pertenecer a él).',
+    options: [],
+    examples: ['newgrp curso'],
+    seeAlso: ['groups', 'id', 'usermod'],
+  },
+  groups: {
+    name: 'groups', section: '1', synopsis: 'groups [USUARIO]',
+    description: 'Muestra los grupos a los que pertenece el usuario (primario y secundarios).',
+    options: [],
+    examples: ['groups usuario', 'groups ana'],
+    seeAlso: ['id', 'newgrp'],
+  },
+  id: {
+    name: 'id', section: '1', synopsis: 'id [USUARIO]',
+    description: 'Muestra uid, gid y grupos del usuario.',
+    options: [],
+    examples: ['id', 'id usuario'],
+    seeAlso: ['groups', 'whoami'],
+  },
+  passwd: {
+    name: 'passwd', section: '1', synopsis: 'passwd [USUARIO]',
+    description: 'Cambia la contraseña del usuario (o del indicado). En este simulador actualiza /etc/shadow con un hash simulado.',
+    options: [],
+    examples: ['passwd', 'passwd ana'],
+    seeAlso: ['useradd', 'chsh'],
+  },
+  wall: {
+    name: 'wall', section: '1', synopsis: 'wall MENSAJE',
+    description: 'Envía un mensaje a todos los usuarios conectados (deja registro en el sistema).',
+    options: [],
+    examples: ['wall "Aviso importante"'],
+    seeAlso: ['rwall', 'write', 'mail'],
+  },
+  rwall: {
+    name: 'rwall', section: '1', synopsis: 'rwall MENSAJE',
+    description: 'Como wall, pero pensado para broadcasting en red a todas las máquinas/usuarios.',
+    options: [],
+    examples: ['rwall "Mantenimiento a las 22hs"'],
+    seeAlso: ['wall', 'write'],
+  },
+  write: {
+    name: 'write', section: '1', synopsis: 'write USUARIO',
+    description: 'Envía líneas a la terminal de otro usuario. Falla si está deshabilitado con mesg n.',
+    options: [],
+    examples: ['write usuario "hola"'],
+    seeAlso: ['mesg', 'mail', 'wall'],
+  },
+  mesg: {
+    name: 'mesg', section: '1', synopsis: 'mesg [y|n]',
+    description: 'Permite (y) o bloquea (n) los mensajes write/wall hacia tu terminal. Sin argumentos muestra el estado.',
+    options: [
+      { flag: 'y', desc: 'Habilita los mensajes' },
+      { flag: 'n', desc: 'Bloquea los mensajes' },
+    ],
+    examples: ['mesg n', 'mesg y', 'mesg'],
+    seeAlso: ['write', 'wall'],
+  },
+  mail: {
+    name: 'mail', section: '1', synopsis: 'mail [-s ASUNTO] DESTINATARIO',
+    description: 'Envía correo al buzón local del destinatario. El cuerpo puede venir por stdin/< archivo.',
+    options: [
+      { flag: '-s ASUNTO', desc: 'Asunto (subject) del mensaje' },
+    ],
+    examples: ['mail -s "Aviso" ana < aviso.txt', 'mail ana'],
+    seeAlso: ['wall', 'write'],
+  },
+  sync: {
+    name: 'sync', section: '8', synopsis: 'sync',
+    description: 'Fuerza el volcado de los buffers del sistema a disco. No imprime nada.',
+    options: [],
+    examples: ['sync'],
+    seeAlso: ['df', 'du'],
+  },
+  fdisk: {
+    name: 'fdisk', section: '8', synopsis: 'fdisk -l [DISCO]',
+    description: 'Muestra la tabla de particiones de los discos (con -l).',
+    options: [
+      { flag: '-l', desc: 'Listar las particiones' },
+    ],
+    examples: ['fdisk -l', 'fdisk -l /dev/sdb'],
+    seeAlso: ['mke2fs', 'mount'],
+  },
+  mke2fs: {
+    name: 'mke2fs', section: '8', synopsis: 'mke2fs -t TIPO DISPOSITIVO',
+    description: 'Crea un sistema de archivos (ext2/ext3/ext4) sobre un dispositivo o partición.',
+    options: [
+      { flag: '-t TIPO', desc: 'Tipo de sistema de archivos (ej: ext4)' },
+    ],
+    examples: ['mke2fs -t ext4 /dev/sdb1'],
+    seeAlso: ['fdisk', 'mount', 'mkswap'],
+  },
+  lpr: {
+    name: 'lpr', section: '1', synopsis: 'lpr [-P IMPRESORA] ARCHIVO',
+    description: 'Envía un archivo a la cola de impresión (por defecto la impresora predeterminada).',
+    options: [
+      { flag: '-P IMPRESORA', desc: 'Impresora destino (ej: laser)' },
+    ],
+    examples: ['lpr -P laser informe.txt'],
+    seeAlso: ['lpq', 'lprm', 'lpc'],
+  },
+  lpq: {
+    name: 'lpq', section: '1', synopsis: 'lpq [-P IMPRESORA]',
+    description: 'Muestra el estado de la cola de impresión y los trabajos en espera.',
+    options: [
+      { flag: '-P IMPRESORA', desc: 'Impresora a consultar' },
+    ],
+    examples: ['lpq', 'lpq -P laser'],
+    seeAlso: ['lpr', 'lprm'],
+  },
+  lprm: {
+    name: 'lprm', section: '1', synopsis: 'lprm [TRABAJO|-]',
+    description: 'Cancela un trabajo de impresión por número de id, o toda la cola con -.',
+    options: [
+      { flag: '-', desc: 'Cancela todos los trabajos' },
+    ],
+    examples: ['lprm 1', 'lprm -'],
+    seeAlso: ['lpq', 'lpr'],
+  },
+  lpc: {
+    name: 'lpc', section: '8', synopsis: 'lpc [COMANDO]',
+    description: 'Control de impresoras: status, start, stop, restart sobre la cola.',
+    options: [],
+    examples: ['lpc status', 'lpc restart laser'],
+    seeAlso: ['lpr', 'lpq', 'lpstat'],
+  },
+  lpstat: {
+    name: 'lpstat', section: '1', synopsis: 'lpstat [OPCIONES]',
+    description: 'Muestra impresoras, trabajos y estado del servicio de impresión.',
+    options: [
+      { flag: '-p', desc: 'Lista las impresoras' },
+      { flag: '-o', desc: 'Lista los trabajos en cola' },
+    ],
+    examples: ['lpstat -p', 'lpstat -o'],
+    seeAlso: ['lpr', 'lpq'],
+  },
+  atq: {
+    name: 'atq', section: '1', synopsis: 'atq',
+    description: 'Lista los trabajos pendientes programados con at (id, hora y letra de cola).',
+    options: [],
+    examples: ['atq'],
+    seeAlso: ['at', 'atrm'],
+  },
+  atrm: {
+    name: 'atrm', section: '1', synopsis: 'atrm ID',
+    description: 'Elimina un trabajo pendiente de la cola de at por su número de id.',
+    options: [],
+    examples: ['atrm 3'],
+    seeAlso: ['at', 'atq'],
+  },
+  swapoff: {
+    name: 'swapoff', section: '8', synopsis: 'swapoff DISPOSITIVO',
+    description: 'Desactiva un área de swap previamente activada con swapon.',
+    options: [],
+    examples: ['swapoff filesw'],
+    seeAlso: ['swapon', 'mkswap'],
+  },
+  umask: {
+    name: 'umask', section: '1', synopsis: 'umask [MODO]',
+    description: 'Muestra (sin argumentos) o fija la máscara de permisos de los archivos nuevos. La máscara se resta a 666/777.',
+    options: [
+      { flag: '022', desc: 'Por defecto: archivos 644, directorios 755' },
+      { flag: '027', desc: 'Sin permisos para otros: archivos 640' },
+      { flag: '077', desc: 'Solo para el dueño: archivos 600' },
+    ],
+    examples: ['umask', 'umask 027 && touch privado.txt'],
+    seeAlso: ['chmod', 'lsattr', 'chattr'],
+  },
+  lsattr: {
+    name: 'lsattr', section: '1', synopsis: 'lsattr [OPCIONES] ARCHIVO...',
+    description: 'Muestra los atributos extendidos (chattr) de archivos: i=inmutable, a=solo-append, e=extents.',
+    options: [
+      { flag: '-d', desc: 'Muestra también directorios de la ruta' },
+      { flag: '-R', desc: 'Recursivo' },
+    ],
+    examples: ['lsattr notas.txt', 'lsattr -d dir'],
+    seeAlso: ['chattr', 'umask'],
+  },
+  chattr: {
+    name: 'chattr', section: '1', synopsis: 'chattr [OPCIONES] [+/-]ATRIBUTOS ARCHIVO...',
+    description: 'Modifica atributos extendidos: +i inmutable (sin borrar ni modificar), +a solo-append (solo se agrega con >>).',
+    options: [
+      { flag: '+i / -i', desc: 'Activa/desactiva inmutable: rm y la modificación fallan' },
+      { flag: '+a / -a', desc: 'Activa/desactiva solo-append: > falla, >> funciona' },
+      { flag: '-R', desc: 'Recursivo sobre directorios' },
+    ],
+    examples: ['chattr +i importante.txt', 'chattr +a log.txt && echo "linea" >> log.txt', 'chattr -i importante.txt'],
+    seeAlso: ['lsattr', 'chmod'],
+  },
+  who: {
+    name: 'who', section: '1', synopsis: 'who [-q] [USUARIO]',
+    description: 'Muestra quién está conectado al sistema (usuario, terminal y hora de inicio).',
+    options: [
+      { flag: '-q', desc: 'Formato rápido: solo nombres y cantidad' },
+    ],
+    examples: ['who', 'who -q'],
+    seeAlso: ['finger', 'whoami', 'uptime'],
+  },
+  finger: {
+    name: 'finger', section: '1', synopsis: 'finger [USUARIO]',
+    description: 'Muestra información detallada de un usuario: home, shell, último acceso y actividad.',
+    options: [],
+    examples: ['finger usuario', 'finger root'],
+    seeAlso: ['who', 'id'],
+  },
+  logout: {
+    name: 'logout', section: '1', synopsis: 'logout',
+    description: 'Cierra la sesión actual del usuario.',
+    options: [],
+    examples: ['logout'],
+    seeAlso: ['login', 'who', 'exit'],
+  },
+  login: {
+    name: 'login', section: '1', synopsis: 'login [USUARIO]',
+    description: 'Inicia sesión en el sistema (equivalente a la pantalla de acceso).',
+    options: [],
+    examples: ['login', 'login root'],
+    seeAlso: ['logout', 'who'],
+  },
+  man: {
+    name: 'man', section: '1', synopsis: 'man [COMANDO]',
+    description: 'Muestra el manual de un comando. Sin argumentos lista todos los comandos disponibles.',
+    options: [],
+    examples: ['man', 'man ls', 'man grep'],
+    seeAlso: ['whoami'],
+  },
 };
 
 const generalHelp = `
 COMANDOS DISPONIBLES
 
-Navegación:
-  cd, pwd
+U2 - Inicio, cierre y sesión:
+  shutdown, logout, login, who, finger, exit
 
-Listado y búsqueda:
-  ls, find, which
+Navegación y listado:
+  cd, pwd, ls, find, which
 
-Archivos y directorios:
-  touch, mkdir, cp, mv, rm, rmdir
+Archivos, directorios y enlaces:
+  touch, mkdir, cp, mv, rm, rmdir, ln
 
 Visualización:
   cat, head, tail, less, more, wc
 
 Filtros y procesamiento:
-  grep, sort, uniq, cut, tee, echo
+  grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, awk
 
-Permisos y usuarios:
-  chmod, chown, chgrp, useradd, userdel, usermod, groupadd, groupmod
+Comparación de archivos:
+  diff, cmp
+
+Seguridad, permisos y usuarios:
+  chmod, chown, chgrp, umask, lsattr, chattr, passwd
+  useradd, adduser, userdel, usermod, chsh
+  groupadd, groupmod, groupdel, groups, newgrp, id
 
 Sistema:
-  whoami, date, cal, clear, history, exit, shutdown
+  whoami, date, cal, clear, history, uptime
 
-Compresión y empaquetado:
-  tar, gzip, gunzip
+Compresión, empaquetado y división:
+  tar, gzip, gunzip, zcat, compress, uncompress, zip, unzip, split
 
-Discos y memoria:
-  df, du, free, mount, umount, quota
+Discos, memoria e impresión:
+  df, du, free, mount, umount, fdisk, mke2fs, quota, sync
+  lpr, lpq, lprm, lpc, lpstat
 
 Procesos:
   ps, kill, top, nice, renice, jobs, bg, fg
 
-Planificación:
-  at, batch, cron, crontab
+Planificación temporal:
+  at, atq, atrm, batch, cron, crontab
 
-Monitoreo:
-  vmstat, dd, mkswap, swapon
+Monitoreo y swap:
+  vmstat, dd, mkswap, swapon, swapoff
+
+Comunicación:
+  wall, rwall, write, mesg, mail
 
 Editores:
   vi
 
-Variables de entorno:
-  env, export, set
+Shell y variables:
+  env, export, set, read, man
 
 Usá "man <comando>" para ver el manual de un comando específico.
 `;

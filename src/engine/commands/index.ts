@@ -97,6 +97,7 @@ import { finger } from './finger';
 import { logout } from './logout';
 import { groups } from './groups';
 import { id } from './id';
+import { passwd } from './passwd';
 
 export const commandRegistry: Record<string, CommandHandler> = {};
 
@@ -221,3 +222,4 @@ register(finger);
 register(logout);
 register(groups);
 register(id);
+register(passwd);

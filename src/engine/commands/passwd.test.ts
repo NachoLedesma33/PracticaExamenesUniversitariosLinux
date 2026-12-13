@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { passwd } from './passwd';
+import { commandRegistry } from './index';
 import { useTerminalStore } from '../../store/useTerminalStore';
 
 const shadowEntry = (name: string) =>
@@ -38,5 +39,9 @@ describe('passwd', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('no existe');
     expect(useTerminalStore.getState().readFile('/etc/shadow')).toBe(before);
+  });
+
+  it('is registered in the command registry', () => {
+    expect(commandRegistry['passwd']?.name).toBe('passwd');
   });
 });

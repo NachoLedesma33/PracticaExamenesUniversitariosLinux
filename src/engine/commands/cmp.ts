@@ -4,7 +4,8 @@ import { resolvePath } from '../../utils';
 
 export const cmp: CommandHandler = {
   name: 'cmp',
-  execute: (args) => {
+  execute: (args, flags = []) => {
+    const listBytes = flags.includes('-l') || flags.includes('--verbose');
     if (args.length < 2) {
       return { stdout: '', stderr: 'cmp: faltan operandos', exitCode: 1 };
     }
@@ -23,20 +24,36 @@ export const cmp: CommandHandler = {
       return { stdout: '', stderr: `cmp: no se puede abrir '${args[1]}'`, exitCode: 1 };
     }
 
-    if (content1 === content2) {
+    const minLen = Math.min(content1.length, content2.length);
+    const diffs: number[] = [];
+    for (let i = 0; i < minLen; i++) {
+      if (content1[i] !== content2[i]) diffs.push(i);
+    }
+    const lengthDiffers = content1.length !== content2.length;
+
+    if (diffs.length === 0 && !lengthDiffers) {
       return { stdout: '', stderr: '', exitCode: 0 };
     }
 
-    const minLen = Math.min(content1.length, content2.length);
-    for (let i = 0; i < minLen; i++) {
-      if (content1[i] !== content2[i]) {
-        const line = content1.slice(0, i).split('\n').length;
-        return {
-          stdout: `difieren: byte ${i + 1}, línea ${line}`,
-          stderr: '',
-          exitCode: 1,
-        };
+    if (listBytes) {
+      const lines = diffs.map((i) =>
+        `${i + 1} ${content1.charCodeAt(i).toString(8)} ${content2.charCodeAt(i).toString(8)}`,
+      );
+      if (lengthDiffers) {
+        const shorter = content1.length < content2.length ? args[0] : args[1];
+        lines.push(`cmp: EOF on ${shorter} after byte ${minLen}`);
       }
+      return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 1 };
+    }
+
+    if (diffs.length > 0) {
+      const i = diffs[0];
+      const line = content1.slice(0, i).split('\n').length;
+      return {
+        stdout: `difieren: byte ${i + 1}, línea ${line}`,
+        stderr: '',
+        exitCode: 1,
+      };
     }
 
     return {

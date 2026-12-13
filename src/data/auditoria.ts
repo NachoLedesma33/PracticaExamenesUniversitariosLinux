@@ -453,6 +453,15 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     validationType: 'command', expectedCommandRegex: /uniq\s+-c.*sort\s+-nr.*head\s+-n\s+2/,
     commands: ['uniq', 'sort', 'head'],
   },
+  {
+    id: 'flt-13', category: 'U5 - Comparación de Archivos', difficulty: 'medio',
+    instruction: 'Compará byte a byte `cmp_a.txt` y `cmp_b.txt` listando **todos** los bytes distintos con `cmp -l`.',
+    hint: '`cmp -l cmp_a.txt cmp_b.txt` (número de byte y valores octales).',
+    solutionHint: 'cmp -l cmp_a.txt cmp_b.txt',
+    initialState: writeFiles({ 'cmp_a.txt': 'hola\n', 'cmp_b.txt': 'holaX\n' }),
+    validationType: 'command', expectedCommandRegex: /cmp\s+-l\s+cmp_a\.txt\s+cmp_b\.txt/,
+    commands: ['cmp'],
+  },
   // ============ SEGURIDAD Y ATRIBUTOS (F6) ============
   {
     id: 'sec-01', category: 'U7 - Atributos y Seguridad', difficulty: 'fácil',
@@ -529,6 +538,27 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     validationType: 'state',
     validateState: (s) => s.getNode(resolvePath(s.cwd, 'viejo.txt')) ? 'viejo.txt todavía existe.' : null,
     commands: ['rm'],
+  },
+  {
+    id: 'sec-08', category: 'U7 - Atributos y Seguridad', difficulty: 'medio',
+    instruction: 'Cambiá la contraseña de `usuario` con `passwd`. En este simulador debe actualizarse `/etc/shadow`.',
+    hint: '`passwd usuario`.',
+    solutionHint: 'passwd usuario',
+    initialState: (s: any) => {
+      goHome(s);
+      const n = s.getNode('/etc/shadow');
+      if (n) {
+        const lines = (n.content ?? '').split('\n').map((l: string) => {
+          const p = l.split(':');
+          if (p[0] === 'usuario') p[1] = '!';
+          return p.join(':');
+        });
+        s.setNode('/etc/shadow', { ...n, content: lines.join('\n') });
+      }
+    },
+    validationType: 'state',
+    validateState: fileContentMatch('/etc/shadow', /^usuario:\$6\$simulado/m),
+    commands: ['passwd'],
   },
 
   // ============ SESIÓN Y PROCESOS (F7) ============
