@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, basename } from '../../utils';
+import { shiftConfirmAnswer } from '../expansion';
 
 export const cp: CommandHandler = {
   name: 'cp',
@@ -11,6 +12,7 @@ export const cp: CommandHandler = {
 
     const store = useTerminalStore.getState();
     const recursive = flags.includes('-r') || flags.includes('-R') || flags.includes('--recursive');
+    const interactive = flags.includes('-i') || flags.includes('--interactive');
     const destArg = args[args.length - 1];
     const sources = args.slice(0, -1);
 
@@ -33,6 +35,10 @@ export const cp: CommandHandler = {
         destPath = destResolved + '/' + basename(src);
       } else {
         destPath = destResolved;
+      }
+
+      if (interactive && store.nodeExists(destPath)) {
+        if (shiftConfirmAnswer() === false) continue;
       }
 
       if (!store.copyNode(srcResolved, destPath)) {

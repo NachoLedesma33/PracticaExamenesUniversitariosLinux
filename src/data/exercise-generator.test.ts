@@ -26,7 +26,7 @@ describe('exercise-generator', () => {
 
     it('every exercise has a valid validationType', () => {
       for (const ex of all) {
-        expect(['command', 'state', 'both', 'text']).toContain(ex.validationType)
+        expect(['command', 'state', 'both', 'text', 'script']).toContain(ex.validationType)
       }
     })
 

@@ -24,8 +24,8 @@ export function ChallengeBanner() {
 
   if (!challenge) return null;
 
-  const isText = challenge.validationType === 'text';
-  const isScripting = isText && (challenge.category.toLowerCase().includes('scripting') || challenge.category.toLowerCase().includes('finales'));
+  const isText = challenge.validationType === 'text' || challenge.validationType === 'script';
+  const isScripting = challenge.validationType === 'script' || (isText && (challenge.category.toLowerCase().includes('scripting') || challenge.category.toLowerCase().includes('finales')));
   const result = challenge.id ? challengeResults[challenge.id] : undefined;
   const completed = result?.completed;
 
@@ -82,6 +82,7 @@ export function ChallengeBanner() {
                 {challenge.category}
               </span>
               <Badge variant={diffColor}>{challenge.difficulty}</Badge>
+              {challenge.validationType === 'script' && <Badge variant="info">Script ejecutable</Badge>}
               {completed && (
                 <span className="flex items-center gap-0.5 text-[10px] text-terminal-green font-mono">
                   <Check size={10} /> Completado
@@ -143,7 +144,7 @@ export function ChallengeBanner() {
                   <button
                     onClick={handleTextSubmit}
                     className={`${isScripting ? 'absolute right-2 top-2' : 'absolute right-2 bottom-2'} p-1.5 rounded-md bg-cyan-700/40 text-terminal-cyan hover:bg-cyan-700/60 transition-all cursor-pointer`}
-                    title="Enviar respuesta"
+                    title={isScripting ? 'Ejecutar script' : 'Enviar respuesta'}
                   >
                     <Send size={12} />
                   </button>

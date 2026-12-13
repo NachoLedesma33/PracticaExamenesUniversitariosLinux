@@ -151,7 +151,7 @@ export function TerminalInput() {
 
     const challenge = getCurrentChallenge();
 
-    if (challenge && challenge.validationType === 'text') {
+    if (challenge && (challenge.validationType === 'text' || challenge.validationType === 'script')) {
       addToHistory({
         command: cmd,
         output: '',

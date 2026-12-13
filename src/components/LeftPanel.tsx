@@ -14,6 +14,7 @@ export function LeftPanel() {
   const challengeResults = useTerminalStore((s) => s.challengeResults);
   const resetFS = useTerminalStore((s) => s.resetFS);
   const [filter, setFilter] = useState<string>('all');
+  const [diffFilter, setDiffFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<string[]>(['PARCIAL 1', 'FINALES']);
   const [activePath, setActivePath] = useState<string | null>(null);
@@ -36,13 +37,15 @@ export function LeftPanel() {
         groupKey = 'PARCIAL 3'; prefix = 'PARCIAL 3 - ';
       } else if (cat.startsWith('FINALES - ')) {
         groupKey = 'FINALES'; prefix = 'FINALES - ';
+      } else if (/^U\d+ - /.test(cat) || cat === 'Integradores') {
+        groupKey = 'UNIDADES'; prefix = '';
       } else {
         groupKey = 'Original'; prefix = '';
       }
       if (!groupMap[groupKey]) groupMap[groupKey] = { label: groupKey, prefix, categories: [] };
       groupMap[groupKey].categories.push(cat);
     }
-    return ['PARCIAL 1', 'PARCIAL 2', 'PARCIAL 3', 'FINALES', 'Original']
+    return ['PARCIAL 1', 'PARCIAL 2', 'PARCIAL 3', 'FINALES', 'UNIDADES', 'Original']
       .filter((k) => groupMap[k])
       .map((k) => groupMap[k]);
   }, [categoryNames]);
@@ -86,6 +89,7 @@ export function LeftPanel() {
       result = result.filter((c) => pathIds.has(c.id))
     }
     if (filter !== 'all') result = result.filter((c) => c.category === filter);
+    if (diffFilter !== 'all') result = result.filter((c) => c.difficulty === diffFilter);
     if (search) {
       const q = search.toLowerCase();
       result = result.filter(
@@ -96,7 +100,7 @@ export function LeftPanel() {
       );
     }
     return [...result].sort((a, b) => (a.generated === b.generated ? 0 : a.generated ? -1 : 1));
-  }, [challenges, filter, search, currentPath]);
+  }, [challenges, filter, diffFilter, search, currentPath]);
 
   const completed = Object.values(challengeResults).filter((r) => r.completed).length;
   const total = challenges.length;
@@ -139,6 +143,18 @@ export function LeftPanel() {
           className="w-full input-bg input-border rounded-lg pl-7 pr-3 py-1.5 text-xs sidebar-fg font-mono placeholder:sidebar-secondary outline-none input-focus-bg focus:border-cyan-700/50 transition-all"
         />
       </div>
+
+      <select
+        value={diffFilter}
+        onChange={(e) => setDiffFilter(e.target.value)}
+        className="w-full input-bg input-border rounded-lg px-3 py-1.5 mb-3 shrink-0 text-xs sidebar-fg font-mono outline-none cursor-pointer"
+        title="Filtrar por dificultad"
+      >
+        <option value="all">Todas las dificultades</option>
+        <option value="fácil">Fácil</option>
+        <option value="medio">Medio</option>
+        <option value="difícil">Difícil</option>
+      </select>
 
       {/* Path active banner / Todas button */}
       {currentPath ? (

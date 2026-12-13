@@ -1,9 +1,9 @@
 import type { StateCreator } from 'zustand';
 import type { VFS, VFSNode } from '../../types';
 import { createVFS, getNextInode, setGlobalInode } from '../../data/vfs-template';
-import { normalizePath, basename } from '../../utils';
+import { normalizePath, basename, applyUmask } from '../../utils';
 
-const STORAGE_KEY_VFS = 'so-ejercitacion:vfs';
+const STORAGE_KEY_VFS = 'so-ejercitacion:vfs:v2';
 const STORAGE_KEY_INODE = 'so-ejercitacion:inode';
 const UNSAFE_SEGMENTS = ['__proto__', 'constructor', 'prototype'];
 
@@ -19,9 +19,9 @@ function persistVFS(vfs: VFS): void {
 function loadPersistedVFS(): VFS | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_VFS);
-    const inodeRaw = localStorage.getItem(STORAGE_KEY_INODE);
     if (!raw) return null;
     const vfs = JSON.parse(raw) as VFS;
+    const inodeRaw = localStorage.getItem(STORAGE_KEY_INODE);
     if (inodeRaw) setGlobalInode(Number(inodeRaw) + 1);
     return vfs;
   } catch {
@@ -42,6 +42,7 @@ export interface FSSlice {
   vfs: VFS;
   resetFS: () => void;
   getNode: (path: string) => VFSNode | null;
+  getNodeResolved: (path: string) => VFSNode | null;
   setNode: (path: string, node: VFSNode) => boolean;
   removeNode: (path: string) => boolean;
   createFile: (path: string, content?: string) => boolean;
@@ -51,22 +52,46 @@ export interface FSSlice {
   nodeExists: (path: string) => boolean;
   listDir: (path: string) => string[] | null;
   readFile: (path: string) => string | null;
+  touchNode: (path: string) => boolean;
 }
 
-function findNode(vfs: VFS, path: string): VFSNode | null {
+function findNodeInternal(vfs: VFS, path: string, followFinal: boolean, depth = 0): VFSNode | null {
+  if (depth > 10) return null;
   const normalized = normalizePath(path);
   if (normalized === '/') return vfs['/'] || null;
   const parts = normalized.split('/').filter(Boolean);
-  const current = vfs['/'];
-  if (!current?.children) return null;
-  let node = current;
+  let node: VFSNode | undefined = vfs['/'];
+  if (!node?.children) return null;
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
     if (UNSAFE_SEGMENTS.includes(part)) return null;
     if (!node.children || !node.children[part]) return null;
     node = node.children[part];
+    const isLast = i === parts.length - 1;
+    if (node.type === 'l' && node.linkTarget && (!isLast || followFinal)) {
+      const rest = parts.slice(i + 1);
+      const target = rest.length > 0 ? node.linkTarget.replace(/\/$/, '') + '/' + rest.join('/') : node.linkTarget;
+      return findNodeInternal(vfs, target, followFinal, depth + 1);
+    }
   }
-  return node;
+  return node ?? null;
+}
+
+function findNode(vfs: VFS, path: string): VFSNode | null {
+  return findNodeInternal(vfs, path, false);
+}
+
+function resolveFinalTarget(vfs: VFS, path: string): string {
+  let current = normalizePath(path);
+  for (let d = 0; d < 10; d++) {
+    const node = findNodeInternal(vfs, current, false, d);
+    if (node?.type === 'l' && node.linkTarget) {
+      current = node.linkTarget;
+      continue;
+    }
+    return current;
+  }
+  return current;
 }
 
 function setNodeInTree(vfs: VFS, path: string, node: VFSNode): boolean {
@@ -76,7 +101,7 @@ function setNodeInTree(vfs: VFS, path: string, node: VFSNode): boolean {
   const name = parts.pop()!;
   if (UNSAFE_SEGMENTS.includes(name)) return false;
   const parentPath = '/' + parts.join('/');
-  const parent = findNode(vfs, parentPath);
+  const parent = findNodeInternal(vfs, parentPath, true);
   if (!parent || parent.type !== 'd' || !parent.children) return false;
   parent.children[name] = node;
   return true;
@@ -89,14 +114,19 @@ function removeNodeFromTree(vfs: VFS, path: string): boolean {
   const name = parts.pop()!;
   if (UNSAFE_SEGMENTS.includes(name)) return false;
   const parentPath = '/' + parts.join('/');
-  const parent = findNode(vfs, parentPath);
+  const parent = findNodeInternal(vfs, parentPath, true);
   if (!parent || parent.type !== 'd' || !parent.children) return false;
   delete parent.children[name];
   return true;
 }
 
 function cloneNode(node: VFSNode): VFSNode {
-  const cloned = { ...node, inode: getNextInode() };
+  const cloned: VFSNode = {
+    ...node,
+    inode: getNextInode(),
+    permissions: { ...node.permissions },
+    attributes: node.attributes ? [...node.attributes] : undefined,
+  };
   if (node.type === 'd' && node.children) {
     const clonedChildren: Record<string, VFSNode> = {};
     for (const [key, child] of Object.entries(node.children)) {
@@ -107,15 +137,27 @@ function cloneNode(node: VFSNode): VFSNode {
   return cloned;
 }
 
+function isImmutable(node: VFSNode | null): boolean {
+  return !!node?.attributes?.includes('i');
+}
+
 export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
   vfs: loadPersistedVFS() ?? createVFS(),
 
   resetFS: () => {
     clearPersistedVFS();
     set({ vfs: createVFS() });
+    const s = get() as unknown as { updateSession?: (p: Record<string, unknown>) => void };
+    s.updateSession?.({
+      umask: '0022', shellVars: {}, lastExitCode: 0, lastSyncAt: null,
+      effectiveGroup: 'usuarios', scheduledShutdown: null,
+      printQueue: [], mailboxes: {}, messagesLog: [], mesgEnabled: true, pendingConfirm: null,
+    });
   },
 
   getNode: (path: string) => findNode(get().vfs, path),
+
+  getNodeResolved: (path: string) => findNodeInternal(get().vfs, path, true),
 
   setNode: (path: string, node: VFSNode) => {
     const vfs = get().vfs;
@@ -126,6 +168,8 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
 
   removeNode: (path: string) => {
     const vfs = get().vfs;
+    const node = findNode(vfs, path);
+    if (node?.attributes?.includes('i') || node?.attributes?.includes('a')) return false;
     const ok = removeNodeFromTree(vfs, path);
     if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
     return ok;
@@ -133,12 +177,25 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
 
   createFile: (path: string, content = '') => {
     const vfs = get().vfs;
+    const existing = findNode(vfs, path);
+    if (existing?.type === 'l' && existing.linkTarget) {
+      return get().createFile(existing.linkTarget, content);
+    }
+    if (isImmutable(existing)) return false;
+    const now = Date.now();
+    if (existing && existing.type === '-') {
+      const ok = setNodeInTree(vfs, path, { ...existing, content, mtime: now });
+      if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
+      return ok;
+    }
+    const umask = (get() as unknown as { umask?: string }).umask ?? '0022';
     const node: VFSNode = {
       name: basename(path),
       type: '-',
-      permissions: { owner: 'usuario', group: 'usuarios', mode: 'rw-r--r--' },
-      inode: getNextInode(),
+      permissions: { owner: 'usuario', group: 'usuarios', mode: applyUmask(0o666, umask) },
+      inode: existing?.inode ?? getNextInode(),
       content,
+      mtime: now, atime: now, ctime: now,
     };
     const ok = setNodeInTree(vfs, path, node);
     if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
@@ -149,12 +206,15 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
     const store = get();
     if (findNode(store.vfs, path)) return true;
     const vfs = store.vfs;
+    const umask = (get() as unknown as { umask?: string }).umask ?? '0022';
+    const now = Date.now();
     const node: VFSNode = {
       name: basename(path),
       type: 'd',
-      permissions: { owner: 'usuario', group: 'usuarios', mode: 'rwxr-xr-x' },
+      permissions: { owner: 'usuario', group: 'usuarios', mode: applyUmask(0o777, umask) },
       inode: getNextInode(),
       children: {},
+      mtime: now, atime: now, ctime: now,
     };
     const ok = setNodeInTree(vfs, path, node);
     if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
@@ -165,6 +225,8 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
     const vfs = get().vfs;
     const source = findNode(vfs, src);
     if (!source) return false;
+    const destExisting = findNode(vfs, dest);
+    if (isImmutable(destExisting)) return false;
     const ok = setNodeInTree(vfs, dest, cloneNode(source));
     if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
     return ok;
@@ -174,6 +236,9 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
     const vfs = get().vfs;
     const source = findNode(vfs, src);
     if (!source) return false;
+    if (source.attributes?.includes('i') || source.attributes?.includes('a')) return false;
+    const destExisting = findNode(vfs, dest);
+    if (isImmutable(destExisting)) return false;
     const cloned = cloneNode(source);
     if (!setNodeInTree(vfs, dest, cloned)) return false;
     if (!removeNodeFromTree(vfs, src)) return false;
@@ -185,14 +250,27 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
   nodeExists: (path: string) => findNode(get().vfs, path) !== null,
 
   listDir: (path: string) => {
-    const node = findNode(get().vfs, path);
+    const node = findNodeInternal(get().vfs, path, true);
     if (!node || node.type !== 'd' || !node.children) return null;
     return Object.keys(node.children).sort();
   },
 
   readFile: (path: string) => {
-    const node = findNode(get().vfs, path);
-    if (!node || node.type !== '-') return null;
-    return node.content ?? '';
+    const node = findNodeInternal(get().vfs, path, true);
+    if (!node) return null;
+    if (node.type === '-') return node.content ?? '';
+    if (node.type === 'b' || node.type === 'c' || node.type === 'p' || node.type === 's') return '';
+    return null;
+  },
+
+  touchNode: (path: string) => {
+    const vfs = get().vfs;
+    const targetPath = resolveFinalTarget(vfs, path);
+    const node = findNode(vfs, targetPath);
+    if (!node) return false;
+    const now = Date.now();
+    const ok = setNodeInTree(vfs, targetPath, { ...node, mtime: now, atime: now });
+    if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
+    return ok;
   },
 });

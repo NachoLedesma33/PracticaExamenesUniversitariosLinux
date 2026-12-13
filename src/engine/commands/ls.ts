@@ -1,17 +1,36 @@
-import type { CommandHandler } from '../../types';
+import type { CommandHandler, VFSNode } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, missingFileOutput } from '../../utils';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-function formatTime(date: Date): string {
+function formatTime(ts: number | undefined): string {
+  const date = new Date(ts ?? Date.now());
   const now = Date.now();
   const diff = now - date.getTime();
   const HOUR = 3600000;
-  if (diff > 6 * 30 * 24 * HOUR) {
+  if (diff > 6 * 30 * 24 * HOUR || diff < -6 * HOUR) {
     return `${MONTHS[date.getMonth()]} ${date.getDate().toString().padStart(2, ' ')}  ${date.getFullYear()}`;
   }
   return `${MONTHS[date.getMonth()]} ${date.getDate().toString().padStart(2, ' ')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+}
+
+function sizeOf(node: VFSNode | null): number {
+  if (!node) return 0;
+  if (node.type === 'd') return 4096;
+  if (node.type === 'l') return node.linkTarget?.length ?? 0;
+  return node.content?.length ?? 0;
+}
+
+function indicator(node: VFSNode | null): string {
+  if (!node) return '';
+  switch (node.type) {
+    case 'd': return '/';
+    case 'l': return '@';
+    case 'p': return '|';
+    case 's': return '=';
+    default: return '';
+  }
 }
 
 export const ls: CommandHandler = {
@@ -19,27 +38,6 @@ export const ls: CommandHandler = {
   aliases: ['ls'],
   execute: (args, flags) => {
     const store = useTerminalStore.getState();
-    const targetDir = args.length > 0
-      ? resolvePath(store.cwd, args[0])
-      : store.cwd;
-
-    const node = store.getNode(targetDir);
-    if (!node) {
-      const displayPath = args[0] || targetDir;
-      return missingFileOutput('ls',
-        `ls: no se puede acceder a '${displayPath}': No existe el archivo o el directorio`,
-        `drwxr-xr-x 2 usuario usuarios  4096 jul 22 10:00 ${displayPath}/\n` +
-        `-rw-r--r-- 1 usuario usuarios   128 jul 22 10:00 ${displayPath}/archivo1.txt\n` +
-        `-rw-r--r-- 1 usuario usuarios   256 jul 22 10:00 ${displayPath}/archivo2.txt\n`,
-        `Creá el directorio primero: mkdir ${displayPath}`);
-    }
-    if (node.type !== 'd') {
-      return { stdout: targetDir + '\n', stderr: '', exitCode: 0 };
-    }
-
-    const entries = store.listDir(targetDir);
-    if (!entries) return { stdout: '', stderr: '', exitCode: 0 };
-
     const showAll = flags.includes('-a') || flags.includes('--all');
     const longFormat = flags.includes('-l');
     const showInode = flags.includes('-i');
@@ -47,83 +45,103 @@ export const ls: CommandHandler = {
     const sortByTime = flags.includes('-t');
     const sortBySize = flags.includes('-S');
     const recursive = flags.includes('-R') || flags.includes('--recursive');
+    const dirOnly = flags.includes('-d') || flags.includes('--directory');
+    const classify = flags.includes('-p') || flags.includes('-F') || flags.includes('--classify');
 
-    let display = entries.filter(e => showAll || !e.startsWith('.'));
+    const targets = args.length > 0 ? args : [store.cwd];
+    const multiple = targets.length > 1;
 
-    const inodeOf = (name: string) => store.getNode(`${targetDir}/${name}`)?.inode ?? 0;
-    const sizeOf = (name: string) => {
-      const child = store.getNode(`${targetDir}/${name}`);
-      return child?.type === 'd' ? 4096 : (child?.content?.length ?? 0);
+    const formatLong = (node: VFSNode | null, name: string): string => {
+      if (!node) return `-rw-r--r-- 1 usuario usuarios    0 ${formatTime(undefined)} ${name}`;
+      const size = sizeOf(node);
+      let line = `${node.type}${node.permissions.mode} 1 ${node.permissions.owner} ${node.permissions.group} ${size.toString().padStart(5)} ${formatTime(node.mtime)} ${name}`;
+      if (node.type === 'l' && node.linkTarget) line += ` -> ${node.linkTarget}`;
+      else if (classify) line += indicator(node);
+      return line;
     };
 
-    if (sortByTime) {
-      display = [...display].sort((a, b) => inodeOf(b) - inodeOf(a) || a.localeCompare(b));
-    } else if (sortBySize) {
-      display = [...display].sort((a, b) => sizeOf(b) - sizeOf(a) || a.localeCompare(b));
-    } else {
-      display = [...display].sort((a, b) => a.localeCompare(b));
-    }
+    const formatEntry = (node: VFSNode | null, name: string): string => {
+      if (!node) return name;
+      if (longFormat) return formatLong(node, name);
+      return name + (classify ? indicator(node) : '');
+    };
 
-    if (reverse) display.reverse();
+    const listOneDir = (dirPath: string, argLabel: string): string => {
+      const entries = store.listDir(dirPath);
+      if (!entries) return '';
+      let display = entries.filter((e) => showAll || !e.startsWith('.'));
+      const childOf = (name: string) => store.getNode(`${dirPath}/${name}`);
+      if (sortByTime) {
+        display = [...display].sort((a, b) =>
+          (childOf(b)?.mtime ?? 0) - (childOf(a)?.mtime ?? 0) ||
+          (childOf(b)?.inode ?? 0) - (childOf(a)?.inode ?? 0) ||
+          a.localeCompare(b));
+      } else if (sortBySize) {
+        display = [...display].sort((a, b) => sizeOf(childOf(b)) - sizeOf(childOf(a)) || a.localeCompare(b));
+      } else {
+        display = [...display].sort((a, b) => a.localeCompare(b));
+      }
+      if (reverse) display.reverse();
 
-    if (longFormat && showInode) {
-      const lines = display.map(name => {
-        const child = store.getNode(targetDir + '/' + name);
-        if (!child) return `    0 -rw-r--r-- 1 usuario usuarios    0 ${formatTime(new Date())} ${name}`;
-        const type = child.type === 'd' ? 'd' : '-';
-        const inodeStr = child.inode.toString().padStart(5);
-        const size = child.type === 'd' ? 4096 : (child.content?.length || 0);
-        return `${inodeStr} ${type}${child.permissions.mode} 1 ${child.permissions.owner} ${child.permissions.group} ${size.toString().padStart(5)} ${formatTime(new Date())} ${name}${child.type === 'd' ? '/' : ''}`;
+      let out = '';
+      if (multiple) out += `${argLabel}:\n`;
+      if (longFormat) {
+        out += `total ${display.length}\n`;
+      }
+      const lines = display.map((name) => {
+        const child = childOf(name);
+        const label = name + (classify && !longFormat ? '' : child?.type === 'd' && !longFormat && !classify ? '' : '');
+        if (showInode) {
+          const ino = (child?.inode?.toString().padStart(5) ?? '    0');
+          return longFormat ? `${ino} ${formatLong(child, name)}` : `${ino} ${formatEntry(child, name)}`;
+        }
+        void label;
+        return formatEntry(child, name);
       });
-      return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
-    }
-
-    if (longFormat) {
-      const lines = display.map(name => {
-        const child = store.getNode(targetDir + '/' + name);
-        if (!child) return `-rw-r--r-- 1 usuario usuarios    0 ${formatTime(new Date())} ${name}`;
-        const type = child.type === 'd' ? 'd' : '-';
-        const size = child.type === 'd' ? 4096 : (child.content?.length || 0);
-        return `${type}${child.permissions.mode} 1 ${child.permissions.owner} ${child.permissions.group} ${size.toString().padStart(5)} ${formatTime(new Date())} ${name}${child.type === 'd' ? '/' : ''}`;
-      });
-      const total = display.length;
-      let output = `total ${total}\n` + lines.join('\n') + '\n';
+      out += lines.join('\n') + (lines.length ? '\n' : '');
 
       if (recursive) {
         for (const name of display) {
-          const fullPath = targetDir + '/' + name;
-          const child = store.getNode(fullPath);
+          const child = childOf(name);
           if (child?.type === 'd') {
-            const subResult = ls.execute([fullPath], flags);
-            if (subResult.stdout) output += `\n${fullPath}:\n${subResult.stdout}`;
+            const fullPath = `${dirPath}/${name}`;
+            out += `\n${fullPath}:\n`;
+            out += listOneDir(fullPath, fullPath);
           }
         }
       }
-      return { stdout: output, stderr: '', exitCode: 0 };
-    }
+      return out;
+    };
 
-    if (showInode) {
-      const lines = display.map(name => {
-        const child = store.getNode(targetDir + '/' + name);
-        const ino = child?.inode?.toString().padStart(5) || '    0';
-        return `${ino} ${name}`;
-      });
-      return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
-    }
-
-    if (recursive) {
-      let output = display.join('  ') + '\n';
-      for (const name of display) {
-        const fullPath = targetDir + '/' + name;
-        const child = store.getNode(fullPath);
-        if (child?.type === 'd') {
-          const subResult = ls.execute([fullPath], flags);
-          if (subResult.stdout) output += `\n${fullPath}:\n${subResult.stdout}`;
-        }
+    let output = '';
+    let firstSection = true;
+    for (const arg of targets) {
+      const resolved = resolvePath(store.cwd, arg);
+      const node = store.getNode(resolved);
+      if (!node) {
+        const displayPath = arg;
+        return missingFileOutput('ls',
+          `ls: no se puede acceder a '${displayPath}': No existe el archivo o el directorio`,
+          `drwxr-xr-x 2 usuario usuarios  4096 jul 22 10:00 ${displayPath}/\n` +
+          `-rw-r--r-- 1 usuario usuarios   128 jul 22 10:00 ${displayPath}/archivo1.txt\n` +
+          `-rw-r--r-- 1 usuario usuarios   256 jul 22 10:00 ${displayPath}/archivo2.txt\n`,
+          `Creá el directorio primero: mkdir ${displayPath}`);
       }
-      return { stdout: output, stderr: '', exitCode: 0 };
+      if (dirOnly || node.type !== 'd') {
+        const label = args.length > 0 ? arg : resolved;
+        let line = formatEntry(node, label);
+        if (showInode && !longFormat) line = `${node.inode.toString().padStart(5)} ${line}`;
+        if (showInode && longFormat) line = `${node.inode.toString().padStart(5)} ${line}`;
+        if (multiple && !firstSection) output += '\n';
+        output += line + '\n';
+        firstSection = false;
+        continue;
+      }
+      if (!firstSection) output += '\n';
+      output += listOneDir(resolved, arg);
+      firstSection = false;
     }
 
-    return { stdout: display.join('\n') + '\n', stderr: '', exitCode: 0 };
+    return { stdout: output, stderr: '', exitCode: 0 };
   },
 };

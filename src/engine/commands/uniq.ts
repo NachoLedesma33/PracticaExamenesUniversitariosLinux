@@ -4,22 +4,42 @@ import { resolvePath } from '../../utils';
 
 export const uniq: CommandHandler = {
   name: 'uniq',
-  execute: (args, _flags, stdin) => {
+  execute: (args, flags, stdin) => {
     const store = useTerminalStore.getState();
+    const countFlag = flags.includes('-c') || flags.includes('--count');
+    const dupFlag = flags.includes('-d') || flags.includes('--repeated');
+    const uniqFlag = flags.includes('-u') || flags.includes('--unique');
 
-    if (args.length === 0 && stdin !== undefined) {
-      const lines = stdin.split('\n');
-      const unique = lines.filter((l, i) => i === 0 || l !== lines[i - 1]);
-      return { stdout: unique.join('\n') + '\n', stderr: '', exitCode: 0 };
+    let text: string;
+    if (args.length === 0) {
+      if (stdin === undefined) return { stdout: '', stderr: '', exitCode: 0 };
+      text = stdin;
+    } else {
+      const resolved = resolvePath(store.cwd, args[0]);
+      const content = store.readFile(resolved);
+      if (content === null) {
+        return { stdout: '', stderr: `uniq: ${args[0]}: No existe el archivo`, exitCode: 1 };
+      }
+      text = content;
     }
 
-    const resolved = args.length > 0 ? resolvePath(store.cwd, args[0]) : '';
-    const content = resolved ? store.readFile(resolved) : null;
-    if (args.length > 0 && content === null) {
-      return { stdout: '', stderr: `uniq: ${args[0]}: No existe el archivo`, exitCode: 1 };
+    const lines = text.split('\n');
+    if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+
+    const groups: { line: string; count: number }[] = [];
+    for (const line of lines) {
+      const last = groups[groups.length - 1];
+      if (last && last.line === line) last.count++;
+      else groups.push({ line, count: 1 });
     }
-    const lines = (content || '').split('\n');
-    const unique = lines.filter((l, i) => i === 0 || l !== lines[i - 1]);
-    return { stdout: unique.join('\n') + '\n', stderr: '', exitCode: 0 };
+
+    const out: string[] = [];
+    for (const g of groups) {
+      if (dupFlag && g.count < 2) continue;
+      if (uniqFlag && g.count !== 1) continue;
+      out.push(countFlag ? `${String(g.count).padStart(7)} ${g.line}` : g.line);
+    }
+
+    return { stdout: out.join('\n') + (out.length ? '\n' : ''), stderr: '', exitCode: 0 };
   },
 };

@@ -24,6 +24,8 @@ export const nice: CommandHandler = {
         ni = parseInt(value, 10);
       } else if (/^-n[+-]?\d+$/.test(flag)) {
         ni = parseInt(flag.slice(2), 10);
+      } else if (/^-?\d+$/.test(flag)) {
+        ni = parseInt(flag, 10);
       } else {
         return { stdout: '', stderr: `nice: opción desconocida '${flag}'`, exitCode: 1 };
       }

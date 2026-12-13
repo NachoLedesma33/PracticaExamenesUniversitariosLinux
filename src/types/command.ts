@@ -3,10 +3,14 @@ export interface ParsedCommand {
   name: string;
   args: string[];
   flags: string[];
+  /** true si el arg venía entrecomillado (suprime glob) */
+  argQuoted?: boolean[];
   redirect?: {
     type: '>' | '>>';
     target: string;
   };
+  inputRedirect?: string;
+  stderrRedirect?: { type: '>' | '>>'; target: string } | 'merge';
 }
 
 export interface CommandOutput {

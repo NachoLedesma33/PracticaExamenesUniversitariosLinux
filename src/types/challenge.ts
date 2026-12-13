@@ -8,7 +8,18 @@ export interface Challenge {
   executionCommand?: string;
   expectedOutput?: string;
   initialState?: (store: any) => void;
-  validationType: 'command' | 'state' | 'both' | 'text';
+  validationType: 'command' | 'state' | 'both' | 'text' | 'script';
+  /** Solo para validationType 'script': argumentos posicionales ($1...) de la corrida de validación. */
+  scriptArgs?: string[];
+  /** Solo para 'script': líneas que consume `read` durante la validación. */
+  scriptInput?: string[];
+  /** 'script': la salida (stdout) debe contener este texto (o cada uno si es arreglo). */
+  expectedStdout?: string | string[];
+  expectedStdoutRegex?: RegExp;
+  /** 'script': código de salida esperado (default: 0). */
+  expectedExitCode?: number;
+  /** 'script': si la consigna prohíbe interactive input, se rechaza cualquier `read`. */
+  forbidRead?: boolean;
   expectedCommandRegex?: RegExp;
   validateState?: (store: any) => string | null;
   commands: string[];

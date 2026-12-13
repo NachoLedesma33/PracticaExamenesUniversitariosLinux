@@ -36,7 +36,7 @@ export const cat: CommandHandler = {
       outputs.push(content);
     }
 
-    let result = outputs.join('\n');
+    let result = outputs.join('');
     if (showNumbers) {
       result = result.split('\n').map((line, i) => `${(i + 1).toString().padStart(6)}  ${line}`).join('\n');
     }

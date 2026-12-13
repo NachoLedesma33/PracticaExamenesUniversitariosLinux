@@ -1,0 +1,85 @@
+import type { CommandHandler } from '../../types';
+import { useTerminalStore } from '../../store/useTerminalStore';
+import { resolvePath } from '../../utils';
+
+function nextId(queue: any[]): number {
+  return queue.length > 0 ? Math.max(...queue.map((j) => j.id)) + 1 : 1;
+}
+
+export const lpr: CommandHandler = {
+  name: 'lpr',
+  execute: (args, flags, stdin) => {
+    const store = useTerminalStore.getState() as any;
+    let printer = 'lp';
+    const rest = [...args];
+    if (flags.includes('-P')) {
+      if (rest.length > 1) printer = rest.shift()!;
+      else if (rest.length === 1 && stdin !== undefined) printer = rest.shift()!;
+    }
+    const file = rest[0] ?? (stdin !== undefined ? '(stdin)' : '');
+    if (!file) return { stdout: '', stderr: 'lpr: falta un archivo', exitCode: 1 };
+    if (rest.length > 0 && stdin === undefined && !store.nodeExists(resolvePath(store.cwd, rest[0]))) {
+      return { stdout: '', stderr: `lpr: ${rest[0]}: No existe el archivo`, exitCode: 1 };
+    }
+    const queue = [...(store.printQueue ?? [])];
+    const id = nextId(queue);
+    queue.push({ id, printer, file, user: store.user || 'usuario', submittedAt: Date.now() });
+    store.updateSession?.({ printQueue: queue });
+    return { stdout: '', stderr: '', exitCode: 0 };
+  },
+};
+
+export const lpq: CommandHandler = {
+  name: 'lpq',
+  execute: (args, flags) => {
+    void args; void flags;
+    const store = useTerminalStore.getState() as any;
+    const queue: any[] = store.printQueue ?? [];
+    if (queue.length === 0) {
+      return { stdout: 'lpq: no hay trabajos en la cola\n', stderr: '', exitCode: 0 };
+    }
+    const lines = queue.map((j) => `${j.id} ${j.printer} ${j.user} ${j.file}`);
+    return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
+  },
+};
+
+export const lprm: CommandHandler = {
+  name: 'lprm',
+  execute: (args) => {
+    const store = useTerminalStore.getState() as any;
+    const queue: any[] = [...(store.printQueue ?? [])];
+    if (args.length === 0) return { stdout: '', stderr: 'lprm: falta el id del trabajo', exitCode: 1 };
+    if (args[0] === '-') {
+      store.updateSession?.({ printQueue: [] });
+      return { stdout: '', stderr: '', exitCode: 0 };
+    }
+    const id = parseInt(args[0], 10);
+    const idx = queue.findIndex((j) => j.id === id);
+    if (idx < 0) return { stdout: '', stderr: `lprm: trabajo ${args[0]} inexistente`, exitCode: 1 };
+    queue.splice(idx, 1);
+    store.updateSession?.({ printQueue: queue });
+    return { stdout: '', stderr: '', exitCode: 0 };
+  },
+};
+
+export const lpc: CommandHandler = {
+  name: 'lpc',
+  execute: (args) => {
+    const store = useTerminalStore.getState() as any;
+    const queue: any[] = store.printQueue ?? [];
+    const action = (args[0] ?? 'status').toLowerCase();
+    const printer = args[1] ?? 'lp';
+    if (action === 'status') {
+      const jobs = queue.filter((j) => j.printer === printer);
+      const state = jobs.length > 0 ? 'imprimiendo' : 'en espera / listo';
+      return {
+        stdout: `${printer}:\n\tprocesando trabajos: ${jobs.length}\n\testado: ${state}\n`,
+        stderr: '', exitCode: 0,
+      };
+    }
+    if (['up', 'down', 'enable', 'disable', 'restart', 'reload'].includes(action)) {
+      return { stdout: `${printer}: ${action} ejecutado\n`, stderr: '', exitCode: 0 };
+    }
+    return { stdout: '', stderr: `lpc: acción desconocida '${args[0] ?? ''}'`, exitCode: 1 };
+  },
+};

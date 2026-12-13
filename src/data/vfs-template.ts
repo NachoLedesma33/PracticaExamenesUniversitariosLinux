@@ -3,20 +3,38 @@ import { defaultPerms } from '../utils';
 
 let inodeCounter = 2;
 
+const TEMPLATE_NOW = Date.now();
+let stampCounter = 1;
+
+/** Tiempos escalonados (horas hacia atrás) para que `ls -t` y `find -mtime` tengan datos. */
+function stamp(hoursAgo?: number): { mtime: number; atime: number; ctime: number } {
+  const h = hoursAgo ?? stampCounter++;
+  const t = TEMPLATE_NOW - h * 3600000;
+  return { mtime: t, atime: t, ctime: t };
+}
+
 function nextInode(): number {
   return inodeCounter++;
 }
 
 function d(name: string, children: Record<string, VFSNode>, isRoot = false): VFSNode {
-  return { name, type: 'd', permissions: defaultPerms('d', isRoot), children, inode: nextInode() };
+  return { name, type: 'd', permissions: defaultPerms('d', isRoot), children, inode: nextInode(), ...stamp() };
 }
 
 function f(name: string, content = ''): VFSNode {
-  return { name, type: '-', permissions: defaultPerms('-'), content, inode: nextInode() };
+  return { name, type: '-', permissions: defaultPerms('-'), content, inode: nextInode(), ...stamp() };
 }
 
 function fPerm(name: string, content: string, mode: string): VFSNode {
-  return { name, type: '-', permissions: { owner: 'usuario', group: 'usuarios', mode }, content, inode: nextInode() };
+  return { name, type: '-', permissions: { owner: 'usuario', group: 'usuarios', mode }, content, inode: nextInode(), ...stamp() };
+}
+
+function devNode(name: string, type: 'b' | 'c'): VFSNode {
+  return { name, type, permissions: defaultPerms(type, true), content: '', inode: nextInode(), ...stamp(24) };
+}
+
+function specialNode(name: string, type: 'p' | 's'): VFSNode {
+  return { name, type, permissions: defaultPerms(type, true), inode: nextInode(), ...stamp(24) };
 }
 
 const HOME: VFSNode = d('home', {
@@ -79,6 +97,7 @@ const HOME: VFSNode = d('home', {
     'practica.txt': f('practica.txt', 'Contenido de práctica para comandos.'),
     'datos.csv': f('datos.csv', 'nombre,edad,ciudad\nJuan,30,Buenos Aires\nMaria,25,Cordoba\nPedro,35,Rosario\n'),
     'datos.txt': f('datos.txt', 'linea 1: hola\nlinea 2: mundo\nlinea 3: test\nlinea 4: ejemplo\n'),
+    'enlace_datos': { name: 'enlace_datos', type: 'l', permissions: defaultPerms('l'), inode: nextInode(), linkTarget: '/home/usuario/datos.txt', ...stamp() },
   }),
 });
 
@@ -135,25 +154,53 @@ const BIN: VFSNode = d('bin', {
   'uname': f('uname', '[binario simulado]'),
   'who': f('who', '[binario simulado]'),
   'whoami': f('whoami', '[binario simulado]'),
+  'tr': f('tr', '[binario simulado]'),
+  'egrep': f('egrep', '[binario simulado]'),
+  'fgrep': f('fgrep', '[binario simulado]'),
+  'zcat': f('zcat', '[binario simulado]'),
+  'split': f('split', '[binario simulado]'),
+  'umask': f('umask', '[binario simulado]'),
+  'lsattr': f('lsattr', '[binario simulado]'),
+  'chattr': f('chattr', '[binario simulado]'),
+  'sync': f('sync', '[binario simulado]'),
+  'fdisk': f('fdisk', '[binario simulado]'),
+  'mke2fs': f('mke2fs', '[binario simulado]'),
+  'lpr': f('lpr', '[binario simulado]'),
+  'lpq': f('lpq', '[binario simulado]'),
+  'lprm': f('lprm', '[binario simulado]'),
+  'chsh': f('chsh', '[binario simulado]'),
+  'finger': f('finger', '[binario simulado]'),
+  'wall': f('wall', '[binario simulado]'),
+  'write': f('write', '[binario simulado]'),
+  'mesg': f('mesg', '[binario simulado]'),
+  'groupdel': f('groupdel', '[binario simulado]'),
+  'newgrp': f('newgrp', '[binario simulado]'),
+  'adduser': f('adduser', '[binario simulado]'),
+  'compress': f('compress', '[binario simulado]'),
+  'uncompress': f('uncompress', '[binario simulado]'),
   'yes': f('yes', '[binario simulado]'),
 }, true);
 
 const DEV: VFSNode = d('dev', {
-  'null': f('null', ''),
-  'zero': f('zero', ''),
-  'tty': f('tty', ''),
-  'sda': f('sda', '[disco simulado]'),
-  'sdb': f('sdb', '[disco simulado]'),
-  'sdc': f('sdc', '[disco simulado]'),
-  'sdd': f('sdd', '[disco simulado]'),
-  'sde': f('sde', '[disco simulado]'),
-  'sdf': f('sdf', '[disco simulado]'),
-  'sdg': f('sdg', '[disco simulado]'),
-  'sdh': f('sdh', '[disco simulado]'),
-  'nvme0n1': f('nvme0n1', '[nvme simulado]'),
-  'nvme0n1p1': f('nvme0n1p1', '[nvme partition]'),
-  'loop0': f('loop0', '[loop device]'),
-  'loop1': f('loop1', '[loop device]'),
+  'null': devNode('null', 'c'),
+  'zero': devNode('zero', 'c'),
+  'tty': devNode('tty', 'c'),
+  'tty0': devNode('tty0', 'c'),
+  'sda': devNode('sda', 'b'),
+  'sda1': devNode('sda1', 'b'),
+  'sdb': devNode('sdb', 'b'),
+  'sdb1': devNode('sdb1', 'b'),
+  'sdc': devNode('sdc', 'b'),
+  'sdc1': devNode('sdc1', 'b'),
+  'sdd': devNode('sdd', 'b'),
+  'sde': devNode('sde', 'b'),
+  'sdf': devNode('sdf', 'b'),
+  'sdg': devNode('sdg', 'b'),
+  'sdh': devNode('sdh', 'b'),
+  'nvme0n1': devNode('nvme0n1', 'b'),
+  'nvme0n1p1': devNode('nvme0n1p1', 'b'),
+  'loop0': devNode('loop0', 'b'),
+  'loop1': devNode('loop1', 'b'),
 }, true);
 
 const VAR: VFSNode = d('var', {
@@ -165,7 +212,10 @@ const VAR: VFSNode = d('var', {
   tmp: d('tmp', {}),
 }, true);
 
-const TMP: VFSNode = d('tmp', {}, true);
+const TMP: VFSNode = d('tmp', {
+  'tuberia': specialNode('tuberia', 'p'),
+  'socket': specialNode('socket', 's'),
+}, true);
 const MNT: VFSNode = d('mnt', { usb: d('usb', {}), cdrom: d('cdrom', {}) }, true);
 const MEDIA: VFSNode = d('media', {
   KINGSTON: d('KINGSTON', {
@@ -191,11 +241,10 @@ export function setGlobalInode(value: number): void {
 
 function deepCloneNode(node: VFSNode): VFSNode {
   const cloned: VFSNode = {
-    name: node.name,
-    type: node.type,
+    ...node,
     permissions: { ...node.permissions },
     inode: node.inode === 1 ? 1 : getNextInode(),
-    content: node.content,
+    attributes: node.attributes ? [...node.attributes] : undefined,
   };
   if (node.type === 'd' && node.children) {
     const clonedChildren: Record<string, VFSNode> = {};
@@ -210,6 +259,7 @@ function deepCloneNode(node: VFSNode): VFSNode {
 export function createVFS(): VFS {
   inodeCounter = 2;
   globalInode = 1000;
+  stampCounter = 1;
 
   return {
     '/': deepCloneNode({

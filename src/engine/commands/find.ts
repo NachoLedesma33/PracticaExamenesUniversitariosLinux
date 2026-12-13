@@ -2,6 +2,9 @@ import type { CommandHandler, VFSNode } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { executeCommand } from '../executor';
+import { globToRegExp } from '../expansion';
+
+const DAY = 86400000;
 
 function parseGroupFile(store: any): Record<number, string> {
   const groups: Record<number, string> = {};
@@ -31,14 +34,16 @@ function parsePasswdFile(store: any): Record<number, string> {
   return users;
 }
 
-function formatLsLike(node: VFSNode): string {
+function formatLsLike(node: VFSNode, fullPath: string): string {
   const perms = node.permissions?.mode || 'rwxr-xr-x';
   const owner = node.permissions?.owner || 'root';
   const group = node.permissions?.group || 'root';
-  const size = node.content ? node.content.length : 0;
-  const name = node.name;
-  const type = node.type === 'd' ? 'd' : '-';
-  return `${type}${perms}   1 ${owner} ${group} ${size} Jan  1 00:00 ${name}`;
+  const size = node.type === 'l' ? (node.linkTarget?.length ?? 0) : (node.content ? node.content.length : 0);
+  const d = new Date(node.mtime ?? Date.now());
+  const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const dateStr = `${months[d.getMonth()]} ${String(d.getDate()).padStart(2, ' ')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const name = node.type === 'l' && node.linkTarget ? `${fullPath} -> ${node.linkTarget}` : fullPath;
+  return `${node.type}${perms}   1 ${owner} ${group} ${size} ${dateStr} ${name}`;
 }
 
 function parseSizeSpec(spec: string): { min?: number; max?: number } | null {
@@ -51,58 +56,112 @@ function parseSizeSpec(spec: string): { min?: number; max?: number } | null {
   if (unit === 'k' || unit === 'K') multiplier = 1024;
   else if (unit === 'M') multiplier = 1024 * 1024;
   else if (unit === 'G') multiplier = 1024 * 1024 * 1024;
+  else if (unit === 'w') multiplier = 2;
+  else if (unit === 'b') multiplier = 512;
   const bytes = num * multiplier;
   if (sign === '+') return { min: bytes + 1 };
   if (sign === '-') return { max: bytes - 1 };
   return { min: bytes, max: bytes };
 }
 
-export function findRecursive(dir: string, store: any, namePattern?: string, typeFilter?: string, permFilter?: string, gidFilter?: number, uidFilter?: number, sizeFilter?: string): string[] {
+interface FindOpts {
+  namePattern?: string;
+  inamePattern?: string;
+  typeFilters: string[];
+  permFilter?: string;
+  gidFilter?: number;
+  uidFilter?: number;
+  userFilter?: string;
+  groupFilter?: string;
+  sizeFilter?: string;
+  inumFilter?: number;
+  mtimeFilter?: string;
+  atimeFilter?: string;
+  ctimeFilter?: string;
+  newerFilter?: string;
+  maxdepth?: number;
+  mindepth?: number;
+  emptyFilter?: boolean;
+}
+
+function matchesAge(spec: string, ts: number | undefined, now: number): boolean {
+  const m = spec.match(/^([+-])?(\d+)$/);
+  if (!m || ts === undefined) return false;
+  const n = parseInt(m[2], 10);
+  const days = Math.floor((now - ts) / DAY);
+  if (m[1] === '+') return days > n;
+  if (m[1] === '-') return days < n;
+  return days === n;
+}
+
+export function findRecursive(
+  dir: string, store: any,
+  namePattern?: string, typeFilter?: string, permFilter?: string,
+  gidFilter?: number, uidFilter?: number, sizeFilter?: string,
+  opts?: Partial<FindOpts>,
+): string[] {
   const results: string[] = [];
-  const entries = store.listDir(dir);
-  if (!entries) return results;
-
-  const groupMap = gidFilter !== undefined ? parseGroupFile(store) : undefined;
-  const userMap = uidFilter !== undefined ? parsePasswdFile(store) : undefined;
+  const fullOpts: FindOpts = {
+    namePattern, typeFilters: typeFilter ? [typeFilter] : [],
+    permFilter, gidFilter, uidFilter, sizeFilter, ...opts,
+  };
+  const groupMap = parseGroupFile(store);
+  const userMap = parsePasswdFile(store);
   const sizeSpec = sizeFilter ? parseSizeSpec(sizeFilter) : undefined;
+  const now = Date.now();
 
-  for (const entry of entries) {
-    const full = dir + '/' + entry;
-    const node = store.getNode(full);
-    if (!node) continue;
+  const typeMatches = (node: VFSNode, t: string): boolean => {
+    if (t === 'f') return node.type === '-';
+    if (t === 'd') return node.type === 'd';
+    return node.type === t;
+  };
 
-    let matches = true;
-    if (namePattern) {
-      const regex = new RegExp('^' + namePattern.replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
-      if (!regex.test(entry)) matches = false;
-    }
-    if (typeFilter && matches) {
-      if (typeFilter === 'd' && node.type !== 'd') matches = false;
-      if (typeFilter === 'f' && node.type !== '-') matches = false;
-    }
-    if (permFilter && matches) {
-      if (node.permissions?.mode !== permFilter) matches = false;
-    }
-    if (gidFilter !== undefined && matches) {
-      const targetGroup = groupMap?.[gidFilter];
-      if (!targetGroup || node.permissions?.group !== targetGroup) matches = false;
-    }
-    if (uidFilter !== undefined && matches) {
-      const targetUser = userMap?.[uidFilter];
-      if (!targetUser || node.permissions?.owner !== targetUser) matches = false;
-    }
-    if (sizeFilter && matches && sizeSpec) {
-      const contentLen = node.content ? node.content.length : 0;
-      if (sizeSpec.min !== undefined && contentLen < sizeSpec.min) matches = false;
-      if (sizeSpec.max !== undefined && contentLen > sizeSpec.max) matches = false;
-    }
-    if (matches) results.push(full);
+  const walk = (currentDir: string, depth: number): void => {
+    const entries = store.listDir(currentDir);
+    if (!entries) return;
+    for (const entry of entries) {
+      const full = (currentDir === '/' ? `/${entry}` : `${currentDir}/${entry}`);
+      const node: VFSNode | null = store.getNode(full);
+      if (!node) continue;
+      const d = depth + 1;
 
-    if (node.type === 'd') {
-      results.push(...findRecursive(full, store, namePattern, typeFilter, permFilter, gidFilter, uidFilter, sizeFilter));
-    }
-  }
+      let matches = true;
+      if (matches && namePattern) matches = globToRegExp(namePattern).test(entry);
+      if (matches && fullOpts.inamePattern) matches = globToRegExp(fullOpts.inamePattern.toLowerCase()).test(entry.toLowerCase());
+      if (matches && fullOpts.typeFilters.length > 0) {
+        matches = fullOpts.typeFilters.some((t) => typeMatches(node, t));
+      }
+      if (matches && fullOpts.permFilter) matches = node.permissions?.mode === fullOpts.permFilter || node.permissions?.mode === fullOpts.permFilter.slice(1);
+      if (matches && gidFilter !== undefined) matches = node.permissions?.group === groupMap[gidFilter];
+      if (matches && uidFilter !== undefined) matches = node.permissions?.owner === userMap[uidFilter];
+      if (matches && fullOpts.userFilter) matches = node.permissions?.owner === fullOpts.userFilter;
+      if (matches && fullOpts.groupFilter) matches = node.permissions?.group === fullOpts.groupFilter;
+      if (matches && sizeSpec) {
+        const len = node.type === 'd' ? 0 : (node.content?.length ?? 0);
+        if (sizeSpec.min !== undefined && len < sizeSpec.min) matches = false;
+        if (sizeSpec.max !== undefined && len > sizeSpec.max) matches = false;
+      }
+      if (matches && fullOpts.inumFilter !== undefined) matches = node.inode === fullOpts.inumFilter;
+      if (matches && fullOpts.mtimeFilter) matches = matchesAge(fullOpts.mtimeFilter, node.mtime, now);
+      if (matches && fullOpts.atimeFilter) matches = matchesAge(fullOpts.atimeFilter, node.atime, now);
+      if (matches && fullOpts.ctimeFilter) matches = matchesAge(fullOpts.ctimeFilter, node.ctime, now);
+      if (matches && fullOpts.newerFilter) {
+        const ref = store.getNode(resolvePath(store.cwd, fullOpts.newerFilter));
+        matches = (node.mtime ?? 0) > (ref?.mtime ?? 0);
+      }
+      if (matches && fullOpts.emptyFilter) {
+        matches = node.type === 'd' ? (store.listDir(full)?.length ?? 0) === 0 : (node.content?.length ?? 0) === 0;
+      }
+      if (matches && fullOpts.mindepth !== undefined && d < fullOpts.mindepth) matches = false;
+      if (matches) results.push(full);
 
+      if (node.type === 'd') {
+        if (fullOpts.maxdepth === undefined || d < fullOpts.maxdepth) walk(full, d);
+      }
+    }
+  };
+
+  walk(dir, 0);
   return results;
 }
 
@@ -110,70 +169,105 @@ export const find: CommandHandler = {
   name: 'find',
   execute: (args) => {
     const store = useTerminalStore.getState();
-    let startDir = store.cwd;
-    let namePattern: string | undefined;
-    let typeFilter: string | undefined;
-    let permFilter: string | undefined;
-    let gidFilter: number | undefined;
-    let uidFilter: number | undefined;
-    let sizeFilter: string | undefined;
+    const positional: string[] = [];
+    const opts: FindOpts = { typeFilters: [] };
     let lsFlag = false;
     let execCmd: string[] | undefined;
+    let orMode = false;
+    let secondType: string | undefined;
 
     for (let i = 0; i < args.length; i++) {
-      if (args[i] === '-name' && i + 1 < args.length) {
-        namePattern = args[++i];
-      } else if (args[i] === '-type' && i + 1 < args.length) {
-        typeFilter = args[++i];
-      } else if (args[i] === '-perm' && i + 1 < args.length) {
-        permFilter = args[++i];
-      } else if (args[i] === '-gid' && i + 1 < args.length) {
-        gidFilter = parseInt(args[++i], 10);
-      } else if (args[i] === '-uid' && i + 1 < args.length) {
-        uidFilter = parseInt(args[++i], 10);
-      } else if (args[i] === '-size' && i + 1 < args.length) {
-        sizeFilter = args[++i];
-      } else if (args[i] === '-ls') {
-        lsFlag = true;
-      } else if (args[i] === '-exec') {
-        const execParts: string[] = [];
-        i++;
-        while (i < args.length && args[i] !== ';') {
-          if (args[i] === '\\') { i++; if (i < args.length) execParts.push(args[i]); }
-          else if (args[i] !== ';') execParts.push(args[i]);
-          i++;
+      const a = args[i];
+      const next = () => args[++i] ?? '';
+      switch (a) {
+        case '-name': opts.namePattern = next(); break;
+        case '-iname': opts.inamePattern = next(); break;
+        case '-type': {
+          const t = next();
+          if (orMode && secondType === undefined) secondType = t;
+          else opts.typeFilters.push(t);
+          break;
         }
-        execCmd = execParts;
-      } else if (args[i].startsWith('/') || args[i].startsWith('.')) {
-        startDir = resolvePath(store.cwd, args[i]);
+        case '-perm': opts.permFilter = next(); break;
+        case '-gid': opts.gidFilter = parseInt(next(), 10); break;
+        case '-uid': opts.uidFilter = parseInt(next(), 10); break;
+        case '-user': opts.userFilter = next(); break;
+        case '-group': opts.groupFilter = next(); break;
+        case '-size': opts.sizeFilter = next(); break;
+        case '-inum': opts.inumFilter = parseInt(next(), 10); break;
+        case '-mtime': opts.mtimeFilter = next(); break;
+        case '-atime': opts.atimeFilter = next(); break;
+        case '-ctime': opts.ctimeFilter = next(); break;
+        case '-newer': opts.newerFilter = next(); break;
+        case '-maxdepth': opts.maxdepth = parseInt(next(), 10); break;
+        case '-mindepth': opts.mindepth = parseInt(next(), 10); break;
+        case '-empty': opts.emptyFilter = true; break;
+        case '-o': case '-or': orMode = true; break;
+        case '-ls': lsFlag = true; break;
+        case '-print': case '-print0': break;
+        case '-exec': case '-execdir': {
+          const parts: string[] = [];
+          i++;
+          while (i < args.length && args[i] !== ';') {
+            if (args[i] === '\\') { i++; if (i < args.length) parts.push(args[i]); }
+            else if (args[i] !== ';') parts.push(args[i]);
+            i++;
+          }
+          execCmd = parts;
+          break;
+        }
+        case '\\(': case '(': case '-not': case '!': case '-a': case '-and': break;
+        case '\\)': case ')': break;
+        default: positional.push(a);
       }
     }
 
-    const results = findRecursive(startDir, store, namePattern, typeFilter, permFilter, gidFilter, uidFilter, sizeFilter);
+    let startDir = store.cwd;
+    for (const p of positional) {
+      const resolved = resolvePath(store.cwd, p);
+      const node = store.getNode(resolved);
+      if (node) { startDir = resolved; break; }
+      if (p.startsWith('/') || p.startsWith('.')) startDir = resolved;
+    }
+
+    const runSearch = (o: FindOpts): string[] =>
+      findRecursive(startDir, store, o.namePattern, o.typeFilters[0], o.permFilter, o.gidFilter, o.uidFilter, o.sizeFilter, o);
+
+    let results = runSearch(opts);
+    if (secondType) {
+      const o2: FindOpts = { ...opts, typeFilters: [secondType] };
+      const extra = runSearch(o2);
+      const seen = new Set(results);
+      for (const r of extra) if (!seen.has(r)) { results.push(r); seen.add(r); }
+      results.sort();
+    }
 
     if (execCmd && results.length > 0) {
+      const outputs: string[] = [];
       for (const file of results) {
-        const cmd = execCmd.join(' ').replace('{}', file);
-        executeCommand(cmd);
+        const cmd = execCmd.join(' ').replace(/\{\}/g, file);
+        const r = executeCommand(cmd, { skipStringExpansion: true });
+        if (r.stdout) outputs.push(r.stdout);
       }
       if (lsFlag) {
-        const lines = results.map(f => {
-          const node = store.getNode(f);
-          return node ? formatLsLike(node) : f;
-        });
+        const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f) : f; });
         return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
       }
-      return { stdout: results.join('\n') + '\n', stderr: '', exitCode: 0 };
+      const execOut = outputs.join('');
+      return { stdout: execOut || results.join('\n') + '\n', stderr: '', exitCode: 0 };
     }
 
     if (lsFlag) {
-      const lines = results.map(f => {
-        const node = store.getNode(f);
-        return node ? formatLsLike(node) : f;
-      });
+      const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f) : f; });
       return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
     }
 
-    return { stdout: results.join('\n') + '\n', stderr: '', exitCode: 0 };
+    // include start dir itself when it matches a -maxdepth 0 style query? find prints it; keep entries-only for compat but add if explicit file
+    const startNode = store.getNode(startDir);
+    if (startNode && startNode.type !== 'd' && results.length === 0) {
+      return { stdout: startDir + '\n', stderr: '', exitCode: 0 };
+    }
+
+    return { stdout: results.join('\n') + (results.length ? '\n' : ''), stderr: '', exitCode: 0 };
   },
 };

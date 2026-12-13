@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { shiftConfirmAnswer } from '../expansion';
 
 export const rm: CommandHandler = {
   name: 'rm',
@@ -12,8 +13,13 @@ export const rm: CommandHandler = {
     const store = useTerminalStore.getState();
     const recursive = flags.includes('-r') || flags.includes('-R') || flags.includes('--recursive');
     const force = flags.includes('-f') || flags.includes('--force');
+    const interactive = flags.includes('-i') || flags.includes('--interactive');
 
     for (const arg of args) {
+      if (interactive && !force) {
+        const answer = shiftConfirmAnswer();
+        if (answer === false) continue;
+      }
       const resolved = resolvePath(store.cwd, arg);
       const node = store.getNode(resolved);
       if (!node) {

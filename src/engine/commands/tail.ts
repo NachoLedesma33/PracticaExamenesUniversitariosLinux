@@ -8,12 +8,18 @@ export const tail: CommandHandler = {
     const store = useTerminalStore.getState();
     const fileArgs = [...args];
     const nAttached = flags.find(f => /^-n\d+$/.test(f));
+    const nPlusAttached = flags.find(f => /^-n\+\d+$/.test(f));
     const nSeparated = flags.includes('-n') || flags.includes('--lines');
     const dashNum = flags.find(f => /^-\d+$/.test(f));
     let count: number | undefined;
+    let fromLine: number | undefined;
 
-    if (nAttached) {
+    if (nPlusAttached) {
+      fromLine = parseInt(nPlusAttached.slice(3), 10);
+    } else if (nAttached) {
       count = parseInt(nAttached.slice(2), 10);
+    } else if (nSeparated && /^\+\d+$/.test(fileArgs[0] || '')) {
+      fromLine = parseInt(fileArgs.shift()!.slice(1), 10);
     } else if (nSeparated && /^\d+$/.test(fileArgs[0] || '')) {
       count = parseInt(fileArgs.shift()!, 10);
     } else if (/^-\d+$/.test(fileArgs[0] || '')) {
@@ -27,10 +33,11 @@ export const tail: CommandHandler = {
       if (allLines[allLines.length - 1] === '') allLines.pop();
       return allLines;
     };
+    const pick = (all: string[]): string[] =>
+      fromLine !== undefined ? all.slice(fromLine - 1) : all.slice(Math.max(0, all.length - lines));
 
     if (fileArgs.length === 0 && stdin !== undefined) {
-      const stdinLines = linesOf(stdin);
-      const tailLines = stdinLines.slice(Math.max(0, stdinLines.length - lines)).join('\n');
+      const tailLines = pick(linesOf(stdin)).join('\n');
       return { stdout: tailLines + (tailLines ? '\n' : ''), stderr: '', exitCode: 0 };
     }
 
@@ -45,7 +52,7 @@ export const tail: CommandHandler = {
     }
 
     const allLines = linesOf(content);
-    const tailLines = allLines.slice(Math.max(0, allLines.length - lines)).join('\n');
+    const tailLines = pick(allLines).join('\n');
     return { stdout: tailLines + (tailLines ? '\n' : ''), stderr: '', exitCode: 0 };
   },
 };

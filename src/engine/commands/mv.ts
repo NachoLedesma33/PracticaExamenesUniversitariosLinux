@@ -1,13 +1,15 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, basename, missingFileNoOutput } from '../../utils';
+import { shiftConfirmAnswer } from '../expansion';
 
 export const mv: CommandHandler = {
   name: 'mv',
-  execute: (args) => {
+  execute: (args, flags = []) => {
     if (args.length < 2) {
       return { stdout: '', stderr: 'mv: faltan operandos', exitCode: 1 };
     }
+    const interactive = flags.includes('-i') || flags.includes('--interactive');
 
     const store = useTerminalStore.getState();
     const destArg = args[args.length - 1];
@@ -30,6 +32,10 @@ export const mv: CommandHandler = {
         destPath = destResolved + '/' + basename(src);
       } else {
         destPath = destResolved;
+      }
+
+      if (interactive && store.nodeExists(destPath)) {
+        if (shiftConfirmAnswer() === false) continue;
       }
 
       if (!store.moveNode(srcResolved, destPath)) {

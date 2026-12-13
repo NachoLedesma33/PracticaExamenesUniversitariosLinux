@@ -8,12 +8,18 @@ export const head: CommandHandler = {
     const store = useTerminalStore.getState();
     const fileArgs = [...args];
     const nAttached = flags.find(f => /^-n\d+$/.test(f));
+    const nPlusAttached = flags.find(f => /^-n\+\d+$/.test(f));
     const nSeparated = flags.includes('-n') || flags.includes('--lines');
     const dashNum = flags.find(f => /^-\d+$/.test(f));
     let count: number | undefined;
+    let fromLine: number | undefined;
 
-    if (nAttached) {
+    if (nPlusAttached) {
+      fromLine = parseInt(nPlusAttached.slice(3), 10);
+    } else if (nAttached) {
       count = parseInt(nAttached.slice(2), 10);
+    } else if (nSeparated && /^\+\d+$/.test(fileArgs[0] || '')) {
+      fromLine = parseInt(fileArgs.shift()!.slice(1), 10);
     } else if (nSeparated && /^\d+$/.test(fileArgs[0] || '')) {
       count = parseInt(fileArgs.shift()!, 10);
     } else if (/^-\d+$/.test(fileArgs[0] || '')) {
@@ -22,9 +28,15 @@ export const head: CommandHandler = {
       count = parseInt(dashNum.slice(1), 10);
     }
     const lines = count && count > 0 ? count : 10;
+    const select = (text: string): string => {
+      const all = text.split('\n');
+      if (all.length > 0 && all[all.length - 1] === '') all.pop();
+      if (fromLine !== undefined) return all.slice(fromLine - 1).join('\n');
+      return all.slice(0, lines).join('\n');
+    };
 
     if (fileArgs.length === 0 && stdin !== undefined) {
-      const headLines = stdin.split('\n').slice(0, lines).join('\n');
+      const headLines = select(stdin);
       return { stdout: headLines + (headLines ? '\n' : ''), stderr: '', exitCode: 0 };
     }
 
@@ -38,7 +50,7 @@ export const head: CommandHandler = {
       return { stdout: '', stderr: `head: no se puede abrir '${fileArgs[0]}'`, exitCode: 1 };
     }
 
-    const headLines = content.split('\n').slice(0, lines).join('\n');
+    const headLines = select(content);
     return { stdout: headLines + (headLines ? '\n' : ''), stderr: '', exitCode: 0 };
   },
 };

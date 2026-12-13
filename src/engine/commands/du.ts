@@ -1,12 +1,87 @@
 import type { CommandHandler } from '../../types';
+import { useTerminalStore } from '../../store/useTerminalStore';
+import { resolvePath } from '../../utils';
+
+function fileKB(len: number): number {
+  return Math.max(1, Math.ceil(len / 1024));
+}
+
+function sizeKB(store: any, absPath: string): number {
+  const node = store.getNode(absPath);
+  if (!node) return 0;
+  if (node.type === 'd') {
+    let total = 0;
+    for (const e of store.listDir(absPath) ?? []) {
+      total += sizeKB(store, absPath === '/' ? `/${e}` : `${absPath}/${e}`);
+    }
+    return total;
+  }
+  if (node.type === 'l') return fileKB(node.linkTarget?.length ?? 0);
+  return fileKB(node.content?.length ?? 0);
+}
+
+function fmtHuman(kb: number): string {
+  if (kb >= 1024) return `${(kb / 1024).toFixed(1).replace(/\.0$/, '')}M`;
+  return `${kb}K`;
+}
+
 export const du: CommandHandler = {
   name: 'du',
   execute: (args, flags) => {
-    const target = args[0] || '.';
-    const human = flags.includes('-h');
-    const output = human
-      ? `4.0K\t${target}/file1\n8.0K\t${target}/file2\n12.0K\t${target}/dir1\n16.0K\t${target}`
-      : `4\t${target}/file1\n8\t${target}/file2\n12\t${target}/dir1\n24\t${target}`;
-    return { stdout: output + '\n', stderr: '', exitCode: 0 };
+    const store = useTerminalStore.getState() as any;
+    const human = flags.includes('-h') || flags.includes('--human-readable');
+    const summary = flags.includes('-s') || flags.includes('--summarize');
+    const bytes = flags.includes('-b') || flags.includes('--bytes');
+    const kilo = flags.includes('-k');
+    const mega = flags.includes('-m');
+    void kilo;
+    const maxDepthFlag = flags.find((f) => f.startsWith('--max-depth='));
+    let maxDepth: number | undefined = maxDepthFlag ? parseInt(maxDepthFlag.split('=')[1], 10) : undefined;
+    if (flags.includes('--max-depth') && args.length > 1 && /^\d+$/.test(args[0])) {
+      maxDepth = parseInt(args[0], 10);
+    }
+
+    const targets = args.filter((a) => !/^\d+$/.test(a) || maxDepth === undefined ? true : a !== String(maxDepth));
+    const list = (targets.length > 0 ? targets : ['.']).filter((a) => !(/^\d+$/.test(a) && flags.includes('--max-depth')));
+
+    const fmt = (kb: number): string => {
+      if (bytes) return String(kb * 1024);
+      if (mega) return String(Math.round(kb / 1024));
+      if (human) return fmtHuman(kb);
+      return String(kb);
+    };
+
+    const lines: string[] = [];
+    for (const target of list) {
+      const resolved = resolvePath(store.cwd, target);
+      const node = store.getNode(resolved);
+      if (!node) return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: `du: ${target}: No existe el archivo o el directorio`, exitCode: 1 };
+
+      if (summary || node.type !== 'd') {
+        lines.push(`${fmt(sizeKB(store, resolved))}\t${target}`);
+        continue;
+      }
+
+      const collect = (dir: string, label: string, depth: number): void => {
+        for (const e of store.listDir(dir) ?? []) {
+          const childAbs = dir === '/' ? `/${e}` : `${dir}/${e}`;
+          const child = store.getNode(childAbs);
+          if (!child) continue;
+          const childLabel = label === '/' ? `/${e}` : `${label}/${e}`;
+          if (child.type === 'd') {
+            if (maxDepth === undefined || depth + 1 <= maxDepth) {
+              collect(childAbs, childLabel, depth + 1);
+              if (maxDepth === undefined || depth + 1 <= maxDepth) {
+                lines.push(`${fmt(sizeKB(store, childAbs))}\t${childLabel}`);
+              }
+            }
+          }
+        }
+      };
+      collect(resolved, target, 0);
+      lines.push(`${fmt(sizeKB(store, resolved))}\t${target}`);
+    }
+
+    return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: '', exitCode: 0 };
   },
 };

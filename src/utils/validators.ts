@@ -2,10 +2,14 @@ import { resolvePath } from './path-utils';
 
 type Store = any;
 
+function resolveNode(store: Store, path: string) {
+  const resolved = resolvePath(store.cwd, path);
+  return typeof store.getNodeResolved === 'function' ? store.getNodeResolved(resolved) : store.getNode(resolved);
+}
+
 export function fileExists(path: string): (store: Store) => string | null {
   return (store: Store) => {
-    const resolved = resolvePath(store.cwd, path);
-    const node = store.getNode(resolved);
+    const node = resolveNode(store, path);
     if (!node) return `El archivo '${path}' no existe.`;
     if (node.type !== '-') return `'${path}' no es un archivo regular.`;
     return null;
@@ -24,11 +28,11 @@ export function dirExists(path: string): (store: Store) => string | null {
 
 export function fileContains(path: string, content: string): (store: Store) => string | null {
   return (store: Store) => {
-    const resolved = resolvePath(store.cwd, path);
-    const node = store.getNode(resolved);
-    if (!node) return `El archivo '${path}' no existe.`;
-    if (node.type !== '-') return `'${path}' no es un archivo regular.`;
-    if (!node.content?.includes(content)) return `El archivo '${path}' no contiene el texto esperado.`;
+    const text = typeof store.readFile === 'function' ? store.readFile(resolvePath(store.cwd, path)) : null;
+    const node = resolveNode(store, path);
+    if (!node && text === null) return `El archivo '${path}' no existe.`;
+    if (node && node.type !== '-') return `'${path}' no es un archivo regular.`;
+    if (text === null || !text.includes(content)) return `El archivo '${path}' no contiene el texto esperado.`;
     return null;
   };
 }

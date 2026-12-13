@@ -4,6 +4,7 @@ import { executeCommand } from './executor';
 import { validateSemantically } from './semantic-validator';
 import { semanticTextMatch } from './semantic-text';
 import { validateWithAI } from './ai-validator';
+import { runScriptText } from './script/interpreter';
 
 function normalise(s: string): string {
   return s.replace(/\s+/g, ' ').replace(/"/g, '').replace(/'/g, '').trim();
@@ -121,6 +122,40 @@ async function validateByCommand(input: string, challenge: Challenge, exitCode?:
   return 'El comando no produce la salida esperada.';
 }
 
+function validateByScript(input: string, challenge: Challenge, store: StoreType): string | null {
+  if (challenge.forbidRead && /\bread\b/.test(input)) {
+    return 'La consigna prohíbe leer por teclado: no uses `read`.';
+  }
+  const r = runScriptText(input, {
+    scriptName: 'script.sh',
+    args: challenge.scriptArgs ?? [],
+    inputQueue: challenge.scriptInput ?? [],
+  });
+  const expectedExit = challenge.expectedExitCode ?? 0;
+  if (r.exitCode !== expectedExit) {
+    return `El script terminó con código ${r.exitCode} (esperado ${expectedExit}). ${r.stderr.trim()}`.trim();
+  }
+  const expectedList = challenge.expectedStdout === undefined
+    ? []
+    : Array.isArray(challenge.expectedStdout) ? challenge.expectedStdout : [challenge.expectedStdout];
+  for (const exp of expectedList) {
+    if (!r.stdout.includes(exp)) {
+      return `Salida inesperada. Se esperaba que contenga "${exp}".\nObtuviste:\n${r.stdout.trim() || '(sin salida)'}`;
+    }
+  }
+  if (challenge.expectedStdoutRegex) {
+    challenge.expectedStdoutRegex.lastIndex = 0;
+    if (!challenge.expectedStdoutRegex.test(r.stdout)) {
+      return `Salida inesperada. No coincide con el patrón esperado.\nObtuviste:\n${r.stdout.trim() || '(sin salida)'}`;
+    }
+  }
+  if (challenge.validateState) {
+    const stateErr = challenge.validateState(store);
+    if (stateErr) return stateErr;
+  }
+  return null;
+}
+
 function validateByState(store: StoreType, challenge: Challenge): string | null {
   if (!challenge.validateState) return null;
   return challenge.validateState(store);
@@ -150,6 +185,13 @@ export async function validateCommand(input: string, exitCode?: number): Promise
   if (challenge.validationType === 'text') {
     const txtErr = await validateByText(cmd, challenge);
     if (txtErr) { result.reason = txtErr; return result; }
+    result.passed = true;
+    return result;
+  }
+
+  if (challenge.validationType === 'script') {
+    const scriptErr = validateByScript(cmd, challenge, store);
+    if (scriptErr) { result.reason = scriptErr; return result; }
     result.passed = true;
     return result;
   }

@@ -17,11 +17,11 @@ describe('parseCommand', () => {
     expect(result!.args).toEqual(['file.txt']);
   });
 
-  it('ignores numeric flags as args', () => {
+  it('keeps numeric flags as flags', () => {
     const result = parseCommand('head -5 file.txt');
     expect(result!.name).toBe('head');
-    expect(result!.flags).toEqual([]);
-    expect(result!.args).toEqual(['-5', 'file.txt']);
+    expect(result!.flags).toEqual(['-5']);
+    expect(result!.args).toEqual(['file.txt']);
   });
 
   it('keeps flags with attached values intact', () => {
@@ -83,9 +83,10 @@ describe('parsePipeline', () => {
     expect(result).toHaveLength(3);
   });
 
-  it('splits on pipe, || becomes two separate pipes', () => {
+  it('keeps || inside a single segment (executor handles it)', () => {
     const result = parsePipeline('ls || grep txt');
-    expect(result).toHaveLength(2);
+    expect(result).toHaveLength(1);
+    expect(result[0].name).toBe('ls');
   });
 
   it('handles quotes in pipeline', () => {

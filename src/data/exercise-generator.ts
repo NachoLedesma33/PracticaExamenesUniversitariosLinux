@@ -759,6 +759,99 @@ export function generateAll(): Challenge[] {
     })
   })
 
+  // ── Auditoría F10: categorías por unidad (U) ──
+  const unidadTemplates: Challenge[] = [
+    {
+      id: 'gen-u4-gzip', category: 'U4 - Compresión y División', difficulty: 'fácil',
+      instruction: 'Comprimí `notas.txt` con gzip (debe quedar `notas.txt.gz` y desaparecer el original).',
+      hint: '`gzip notas.txt`.', solutionHint: 'gzip notas.txt',
+      initialState: (s: any) => { goHome(s); s.removeNode('/home/usuario/notas.txt.gz'); s.createFile('/home/usuario/notas.txt', 'Apuntes de la materia.\n'); },
+      validationType: 'state',
+      validateState: allOf(fileExists('notas.txt.gz'), (s: any) => s.getNode('/home/usuario/notas.txt') ? 'notas.txt debió desaparecer.' : null),
+      commands: ['gzip'],
+    },
+    {
+      id: 'gen-u4-split', category: 'U4 - Compresión y División', difficulty: 'medio',
+      instruction: 'Dividí `letras` en partes de 10 líneas con prefijo `parte_`.',
+      hint: '`split -l 10 letras parte_`.', solutionHint: 'split -l 10 letras parte_',
+      initialState: (s: any) => { goHome(s); for (const p of ['parte_aa', 'parte_ab', 'parte_ac']) s.removeNode(`/home/usuario/${p}`); },
+      validationType: 'state',
+      validateState: allOf(fileExists('parte_aa'), fileExists('parte_ab'), fileExists('parte_ac')),
+      commands: ['split'],
+    },
+    {
+      id: 'gen-u6-tr', category: 'U6 - Filtros Avanzados', difficulty: 'fácil',
+      instruction: 'Convertí a mayúsculas el contenido de `notas.txt` con `tr`.',
+      hint: "`tr 'a-z' 'A-Z' < notas.txt`.", solutionHint: "tr 'a-z' 'A-Z' < notas.txt",
+      initialState: goHome, validationType: 'command',
+      expectedCommandRegex: /tr\s+['"]a-z['"]\s+['"]A-Z['"]/,
+      commands: ['tr'],
+    },
+    {
+      id: 'gen-u6-egrep', category: 'U6 - Filtros Avanzados', difficulty: 'medio',
+      instruction: 'Mostrá las líneas de `/etc/passwd` de `root` o `usuario` con `egrep`.',
+      hint: "`egrep '^(root|usuario):' /etc/passwd`.", solutionHint: "egrep '^(root|usuario):' /etc/passwd",
+      initialState: goHome, validationType: 'command',
+      expectedCommandRegex: /egrep\s+.*\(root\|usuario\)/,
+      commands: ['egrep'],
+    },
+    {
+      id: 'gen-u7-umask', category: 'U7 - Atributos y Seguridad', difficulty: 'medio',
+      instruction: 'Cambiá la máscara a `027` y creá `privado.txt` (modo `rw-r-----`).',
+      hint: '`umask 027 && touch privado.txt`.', solutionHint: 'umask 027 && touch privado.txt',
+      initialState: (s: any) => { goHome(s); s.removeNode('/home/usuario/privado.txt'); s.updateSession?.({ umask: '022' }); },
+      validationType: 'state', validateState: fileMode('privado.txt', 'rw-r-----'),
+      commands: ['umask'],
+    },
+    {
+      id: 'gen-u7-lsattr', category: 'U7 - Atributos y Seguridad', difficulty: 'medio',
+      instruction: 'Marcá `notas.txt` como inmutable y mostrá sus atributos.',
+      hint: '`chattr +i notas.txt && lsattr notas.txt`.', solutionHint: 'chattr +i notas.txt && lsattr notas.txt',
+      initialState: (s: any) => { goHome(s); const n = s.getNode('/home/usuario/notas.txt'); if (n) s.setNode('/home/usuario/notas.txt', { ...n, attributes: [] }); },
+      validationType: 'state',
+      validateState: (s: any) => {
+        const n = s.getNode('/home/usuario/notas.txt');
+        return (n?.attributes ?? []).includes('i') ? null : 'notas.txt no tiene el atributo i.';
+      },
+      commands: ['chattr'],
+    },
+    {
+      id: 'gen-u9-free', category: 'U9 - Memoria', difficulty: 'fácil',
+      instruction: 'Mostrá la memoria en megabytes.',
+      hint: '`free -m`.', solutionHint: 'free -m',
+      initialState: goHome, validationType: 'command',
+      expectedCommandRegex: /free\s+-m/,
+      commands: ['free'],
+    },
+    {
+      id: 'gen-u10-mount', category: 'U10 - Discos e Impresión', difficulty: 'medio',
+      instruction: 'Mostrá solo los sistemas de archivos ext4 montados.',
+      hint: '`mount -t ext4`.', solutionHint: 'mount -t ext4',
+      initialState: goHome, validationType: 'command',
+      expectedCommandRegex: /mount\s+-t\s+ext4/,
+      commands: ['mount'],
+    },
+    {
+      id: 'gen-u12-wall', category: 'U12 - Comunicación', difficulty: 'fácil',
+      instruction: 'Mandá un mensaje a todos los usuarios conectados: `Aviso importante`.',
+      hint: '`wall "Aviso importante"`.', solutionHint: 'wall "Aviso importante"',
+      initialState: (s: any) => { goHome(s); s.updateSession?.({ messagesLog: [] }); },
+      validationType: 'state',
+      validateState: (s: any) => (s.messagesLog ?? []).some((m: string) => m.includes('Aviso importante')) ? null : 'El mensaje no quedó registrado.',
+      commands: ['wall'],
+    },
+    {
+      id: 'gen-u13-params', category: 'U13 - Scripting Ejecutable', difficulty: 'fácil',
+      instruction: 'Escribí un script que muestre el nombre del script y la cantidad de parámetros. Sin `read`.',
+      hint: 'Usá `$0` y `$#`.', solutionHint: '#!/bin/bash\necho "Script: $0"\necho "Cantidad: $#"',
+      initialState: goHome, validationType: 'script',
+      forbidRead: true, scriptArgs: ['uno', 'dos'],
+      expectedStdout: ['Script: script.sh', 'Cantidad: 2'],
+      commands: ['echo'],
+    },
+  ]
+  result.push(...unidadTemplates)
+
   return result.map(c => ({ ...c, generated: true }))
 }
 

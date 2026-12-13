@@ -61,6 +61,7 @@ export function ChallengeCard({ challenge, highlight }: ChallengeCardProps) {
         <div className="flex items-center gap-1 shrink-0">
           {highlight && !completed && <Badge variant="warning">Siguiente</Badge>}
           {challenge.generated && <Badge variant="info">Generado</Badge>}
+          {challenge.validationType === 'script' && <Badge variant="info">Script</Badge>}
           <Badge variant={diffColor}>{challenge.difficulty}</Badge>
         </div>
       </div>

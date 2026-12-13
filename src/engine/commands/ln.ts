@@ -32,12 +32,14 @@ export const ln: CommandHandler = {
           ? destResolved + '/' + basename(src)
           : destResolved;
 
+        const now = Date.now();
         const symNode: VFSNode = {
           name: basename(linkName),
-          type: '-',
+          type: 'l',
           permissions: { owner: 'usuario', group: 'usuarios', mode: 'rwxrwxrwx' },
           inode: getNextInode(),
-          content: '-> ' + srcResolved,
+          linkTarget: resolvePath(store.cwd, src),
+          mtime: now, atime: now, ctime: now,
         };
         store.setNode(linkName, symNode);
       } else {

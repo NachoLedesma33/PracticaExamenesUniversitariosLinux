@@ -5,9 +5,11 @@ const MAX_NI = 19;
 
 export const renice: CommandHandler = {
   name: 'renice',
-  execute: (args) => {
-    const niRaw = args[0];
-    const pid = args[1];
+  execute: (args, flags = []) => {
+    const numericFlag = flags.find((f) => /^[+-]?\d+$/.test(f));
+    const shifted = numericFlag ? [numericFlag, ...args] : args;
+    const niRaw = shifted[0];
+    const pid = shifted[1];
 
     if (!niRaw || !/^[+-]?\d+$/.test(niRaw)) {
       return { stdout: '', stderr: `renice: NI inválido '${niRaw ?? ''}'`, exitCode: 1 };

@@ -2,83 +2,142 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 
-export const grep: CommandHandler = {
-  name: 'grep',
-  execute: (args, flags, stdin) => {
-    if (args.length < 1) {
-      return { stdout: '', stderr: 'grep: falta un patrón', exitCode: 1 };
-    }
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-    const store = useTerminalStore.getState();
-    const pattern = args[0];
-    const ignoreCase = flags.includes('-i') || flags.includes('--ignore-case');
-    const count = flags.includes('-c') || flags.includes('--count');
-    const invert = flags.includes('-v') || flags.includes('--invert-match');
-    const recursive = flags.includes('-r') || flags.includes('-R') || flags.includes('--recursive');
-    const regex = new RegExp(pattern, ignoreCase ? 'gi' : 'g');
-    const files = args.slice(1);
+interface GrepOpts {
+  ignoreCase: boolean;
+  count: boolean;
+  invert: boolean;
+  quiet: boolean;
+  lineNumber: boolean;
+  fixed: boolean;
+  extended: boolean;
+  filesWithMatches: boolean;
+}
 
-    if (files.length === 0 && recursive) {
-      const targets = findAllFiles(store.cwd, store);
-      return processFiles(targets, regex, count, invert);
-    }
+function makeRegex(patterns: string[], opts: GrepOpts): RegExp | null {
+  try {
+    const parts = patterns.map((p) => (opts.fixed ? escapeRegExp(p) : p));
+    return new RegExp(parts.join('|'), opts.ignoreCase ? 'i' : '');
+  } catch {
+    return null;
+  }
+}
 
-    if (files.length === 0 && stdin !== undefined) {
-      const lines = stdin.split('\n');
-      let matchCount = 0;
-      const output: string[] = [];
-
-      for (const line of lines) {
-        const matches = line.match(regex);
-        const matched = matches !== null && matches.length > 0;
-        if (invert ? !matched : matched) {
-          matchCount++;
-          if (!count) output.push(line);
-        }
+function processText(text: string, regex: RegExp, opts: GrepOpts, prefix: string): { lines: string[]; count: number } {
+  const rawLines = text.split('\n');
+  const out: string[] = [];
+  let count = 0;
+  rawLines.forEach((line, idx) => {
+    const matched = regex.test(line);
+    regex.lastIndex = 0;
+    if (opts.invert ? !matched : matched) {
+      count++;
+      if (!opts.quiet && !opts.count && !opts.filesWithMatches) {
+        const num = opts.lineNumber ? `${idx + 1}:` : '';
+        out.push(`${prefix}${num}${line}`);
       }
-
-      if (count) output.push(`${matchCount}`);
-      return { stdout: output.join('\n') + '\n', stderr: '', exitCode: matchCount === 0 ? 1 : 0 };
     }
+  });
+  return { lines: out, count };
+}
 
-    if (files.length === 0) {
-      return { stdout: '', stderr: 'grep: falta un archivo', exitCode: 1 };
-    }
-
-    const targets = files.map(f => resolvePath(store.cwd, f));
-    return processFiles(targets, regex, count, invert);
-  },
-};
-
-function processFiles(targets: string[], regex: RegExp, count: boolean, invert: boolean) {
+function grepImpl(args: string[], flags: string[], stdin: string | undefined, preset?: Partial<GrepOpts>): { stdout: string; stderr: string; exitCode: number } {
   const store = useTerminalStore.getState();
-  let totalMatchCount = 0;
-  const output: string[] = [];
+  const opts: GrepOpts = {
+    ignoreCase: flags.includes('-i') || flags.includes('--ignore-case') || !!preset?.ignoreCase,
+    count: flags.includes('-c') || flags.includes('--count'),
+    invert: flags.includes('-v') || flags.includes('--invert-match'),
+    quiet: flags.includes('-q') || flags.includes('--quiet') || !!preset?.quiet,
+    lineNumber: flags.includes('-n') || flags.includes('--line-number'),
+    fixed: flags.includes('-F') || flags.includes('--fixed-strings') || !!preset?.fixed,
+    extended: flags.includes('-E') || flags.includes('--extended-regexp') || !!preset?.extended,
+    filesWithMatches: flags.includes('-l'),
+    ...preset,
+  };
+  const recursive = flags.includes('-r') || flags.includes('-R') || flags.includes('--recursive');
+  const fromFile = flags.includes('-f') || flags.includes('--file');
 
-  for (const file of targets) {
-    const content = store.readFile(file);
-    if (content === null) continue;
+  let rest = [...args];
+  let patterns: string[] = [];
 
-    const lines = content.split('\n');
-    let fileMatchCount = 0;
-
-    for (const line of lines) {
-      const matches = line.match(regex);
-      const matched = matches !== null && matches.length > 0;
-      if (invert ? !matched : matched) {
-        fileMatchCount++;
-        if (!count) {
-          const prefix = targets.length > 1 ? `${file}:` : '';
-          output.push(`${prefix}${line}`);
-        }
-      }
-    }
-    totalMatchCount += fileMatchCount;
+  if (fromFile) {
+    const patFile = rest.shift();
+    if (!patFile) return { stdout: '', stderr: 'grep: falta un archivo de patrones', exitCode: 2 };
+    const content = store.readFile(resolvePath(store.cwd, patFile));
+    if (content === null) return { stdout: '', stderr: `grep: ${patFile}: No existe el archivo`, exitCode: 2 };
+    patterns = content.split('\n').filter((l) => l.length > 0);
+    if (patterns.length === 0) patterns = [''];
+  } else {
+    if (rest.length < 1) return { stdout: '', stderr: 'grep: falta un patrón', exitCode: 1 };
+    patterns = [rest.shift()!];
   }
 
-  if (count) output.push(`${totalMatchCount}`);
-  return { stdout: output.length > 0 ? output.join('\n') + '\n' : '', stderr: '', exitCode: totalMatchCount === 0 ? 1 : 0 };
+  const regex = makeRegex(patterns, opts);
+  if (!regex) return { stdout: '', stderr: `grep: expresión regular inválida: ${patterns.join('|')}`, exitCode: 2 };
+
+  const files = rest;
+
+  const runTargets = (targets: string[], displayNames?: string[]): { stdout: string; stderr: string; exitCode: number } => {
+    const out: string[] = [];
+    let total = 0;
+    targets.forEach((file, ti) => {
+      const display = displayNames?.[ti] ?? file;
+      const content = store.readFile(file);
+      if (content === null) return;
+      const prefix = targets.length > 1 || recursive ? `${display}:` : opts.lineNumber && targets.length > 1 ? `${display}:` : '';
+      const withLine = opts.lineNumber ? (targets.length > 1 ? `${display}:` : '') : prefix;
+      void withLine;
+      const res = processText(content, regex, opts, opts.lineNumber && targets.length > 1 ? `${display}:` : prefix);
+      total += res.count;
+      if (opts.filesWithMatches) {
+        if (res.count > 0) out.push(display);
+      } else if (opts.count) {
+        out.push(targets.length > 1 ? `${display}:${res.count}` : `${res.count}`);
+      } else {
+        out.push(...res.lines);
+      }
+    });
+    if (opts.quiet) return { stdout: '', stderr: '', exitCode: total > 0 ? 0 : 1 };
+    return { stdout: out.join('\n') + (out.length ? '\n' : ''), stderr: '', exitCode: total === 0 ? 1 : 0 };
+  };
+
+  if (files.length === 0 && recursive) {
+    const targets = findAllFiles(store.cwd, store);
+    return runTargets(targets);
+  }
+
+  if (files.length === 0) {
+    if (stdin === undefined) {
+      return { stdout: '', stderr: 'grep: falta un archivo', exitCode: 1 };
+    }
+    const res = processText(stdin, regex, opts, '');
+    if (opts.quiet) return { stdout: '', stderr: '', exitCode: res.count > 0 ? 0 : 1 };
+    if (opts.count) return { stdout: `${res.count}\n`, stderr: '', exitCode: res.count === 0 ? 1 : 0 };
+    if (opts.filesWithMatches) return { stdout: '', stderr: '', exitCode: res.count > 0 ? 0 : 1 };
+    return { stdout: res.lines.join('\n') + (res.lines.length ? '\n' : ''), stderr: '', exitCode: res.count === 0 ? 1 : 0 };
+  }
+
+  const targets = files.map((f) => resolvePath(store.cwd, f));
+  return runTargets(targets, files);
 }
+
+export const grep: CommandHandler = {
+  name: 'grep',
+  execute: (args, flags, stdin) => grepImpl(args, flags, stdin),
+};
+
+export const egrep: CommandHandler = {
+  name: 'egrep',
+  execute: (args, flags, stdin) => grepImpl(args, flags, stdin, { extended: true }),
+};
+
+export const fgrep: CommandHandler = {
+  name: 'fgrep',
+  execute: (args, flags, stdin) => grepImpl(args, flags, stdin, { fixed: true }),
+};
 
 function findAllFiles(dir: string, store: any): string[] {
   const results: string[] = [];
@@ -87,11 +146,8 @@ function findAllFiles(dir: string, store: any): string[] {
   for (const entry of entries) {
     const full = dir + '/' + entry;
     const node = store.getNode(full);
-    if (node?.type === 'd') {
-      results.push(...findAllFiles(full, store));
-    } else {
-      results.push(full);
-    }
+    if (node?.type === 'd') results.push(...findAllFiles(full, store));
+    else results.push(full);
   }
   return results;
 }

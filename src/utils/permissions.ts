@@ -7,11 +7,21 @@ const DEFAULT_GROUP = 'usuarios';
 const ROOT_OWNER = 'root';
 const ROOT_GROUP = 'root';
 
-export function defaultPerms(type: 'd' | '-', isRoot = false): VFSPermissions {
+const MODE_BY_TYPE: Record<string, string> = {
+  d: DEFAULT_DIR_MODE,
+  '-': DEFAULT_MODE,
+  l: 'rwxrwxrwx',
+  b: 'rw-rw----',
+  c: 'crw-rw-rw-'.slice(1),
+  p: 'rw-r--r--',
+  s: 'rwxr-xr-x',
+};
+
+export function defaultPerms(type: string, isRoot = false): VFSPermissions {
   return {
     owner: isRoot ? ROOT_OWNER : DEFAULT_OWNER,
     group: isRoot ? ROOT_GROUP : DEFAULT_GROUP,
-    mode: type === 'd' ? DEFAULT_DIR_MODE : DEFAULT_MODE,
+    mode: MODE_BY_TYPE[type] ?? DEFAULT_MODE,
   };
 }
 
@@ -27,6 +37,27 @@ export function parseMode(mode: string): string {
     return rwx.join('');
   }
   return mode;
+}
+
+export function modeToOctal(mode: string): number {
+  const triples = [mode.slice(0, 3), mode.slice(3, 6), mode.slice(6, 9)];
+  return triples.reduce((acc, t) => {
+    const v = (t.includes('r') ? 4 : 0) + (t.includes('w') ? 2 : 0) + (t.includes('x') || t.includes('s') || t.includes('t') ? 1 : 0);
+    return (acc << 3) | v;
+  }, 0);
+}
+
+export function octalToMode(n: number): string {
+  return [n >> 6 & 7, n >> 3 & 7, n & 7].map(d => {
+    return (d & 4 ? 'r' : '-') + (d & 2 ? 'w' : '-') + (d & 1 ? 'x' : '-');
+  }).join('');
+}
+
+/** Modo resultante de crear un archivo/dir con `base` (0o666/0o777) y la umask dada. */
+export function applyUmask(base: number, umask: string): string {
+  const mask = parseInt(umask.replace(/^0+/, '') || '0', 8);
+  const valid = Number.isFinite(mask) && mask >= 0 && mask <= 0o777 ? mask : 0o022;
+  return octalToMode(base & ~valid);
 }
 
 export function formatModeLine(perms: VFSPermissions): string {

@@ -120,6 +120,46 @@ export const learningPaths: LearningPath[] = [
     sequence: ['p1-63', 'p1-64', 'p1-65', 'p1-66'],
     estimatedTime: '10min',
   },
+  {
+    key: 'scripting-parametros',
+    title: 'Scripting: parámetros y test',
+    description: 'Parámetros posicionales, variables por defecto y operadores test.',
+    prerequisites: ['permisos'],
+    sequence: ['sh1-01', 'sh1-02', 'sh1-04', 'sh1-05', 'sh2-04'],
+    estimatedTime: '15min',
+  },
+  {
+    key: 'scripting-menus',
+    title: 'Scripting: menús y bucles',
+    description: 'while/case, until y menús interactivos ejecutables.',
+    prerequisites: ['scripting-parametros'],
+    sequence: ['sh1-03', 'sh2-01', 'sh2-02', 'sh2-03', 'fin-02'],
+    estimatedTime: '20min',
+  },
+  {
+    key: 'scripting-porcentajes',
+    title: 'Scripting: porcentajes y pipes',
+    description: 'Aritmética entera, find, wc y pipelines dentro de scripts.',
+    prerequisites: ['parcial1-filtros'],
+    sequence: ['vfs-04', 'sh2-05', 'sh2-06', 'flt-03', 'fin-03'],
+    estimatedTime: '15min',
+  },
+  {
+    key: 'discos-y-memoria',
+    title: 'Discos, memoria e impresión',
+    description: 'du, df, free, mount/umount, fdisk y cola de impresión.',
+    prerequisites: ['parcial1-fs'],
+    sequence: ['mem-01', 'mem-02', 'mem-06', 'mem-07', 'mem-10', 'fin-04'],
+    estimatedTime: '20min',
+  },
+  {
+    key: 'usuarios-y-grupos',
+    title: 'Usuarios, grupos y comunicación',
+    description: 'useradd, chsh, grupos, newgrp, mail y mesg.',
+    prerequisites: ['parcial1-permisos'],
+    sequence: ['usr-01', 'usr-02', 'usr-03', 'usr-05', 'usr-09'],
+    estimatedTime: '20min',
+  },
 ]
 
 export function getPathProgress(path: LearningPath, completedIds: Set<string>): { completed: number; total: number } {
