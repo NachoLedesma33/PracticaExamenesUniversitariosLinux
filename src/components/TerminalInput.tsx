@@ -4,6 +4,7 @@ import { executeCommand } from '../engine/executor';
 import { validateCommand } from '../engine/validation';
 import { detectCaptureCommand, resolveCaptureTarget, buildCaptureHistoryEntry, shouldValidateAfterCapture, buildCaptureValidationCommand } from '../engine/capture-mode';
 import { BookOpen } from 'lucide-react';
+import { helpTextFor } from '../engine/commands/man';
 
 function getAllVfsPaths(vfs: Record<string, any>, prefix: string): string[] {
   const results: string[] = [];
@@ -107,23 +108,11 @@ export function TerminalInput() {
     const cmd = input.trim();
     if (!cmd) return;
 
-    if (cmd === 'help') {
-      const commands = [
-        'Navegación: cd, pwd',
-        'Listado: ls, ls -l, ls -a, ls -la, ls -lt, ls -S, ls -R, ls -i',
-        'Archivos: touch, mkdir, cp, mv, rm, rmdir',
-        'Visualización: cat, head, tail, less, more, wc',
-        'Búsqueda: grep, find',
-        'Redirección: >, >>, | (pipes)',
-        'Permisos: chmod, chown',
-        'Texto: echo, sort, uniq, cut, tee',
-        'Sistema: whoami, which, history, clear',
-        'Captura: cat > archivo (Ctrl+D para finalizar)',
-        'Utilidades: help, reset, resetfs',
-      ];
+    const helpOutput = helpTextFor(cmd);
+    if (helpOutput !== null) {
       addToHistory({
         command: cmd,
-        output: 'Comandos disponibles:\n\n' + commands.map(c => '  ' + c).join('\n') + '\n\nUsá "help <comando>" para más información.',
+        output: helpOutput,
         timestamp: Date.now(),
         exitCode: 0,
       });

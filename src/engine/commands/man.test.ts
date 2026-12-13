@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { man } from './man';
+import { man, helpCmd, helpTextFor } from './man';
 import { commandRegistry } from './index';
 import { useTerminalStore } from '../../store/useTerminalStore';
 
@@ -48,5 +48,26 @@ describe('man', () => {
 
   it('passwd is registered', () => {
     expect(commandRegistry['passwd']?.name).toBe('passwd');
+  });
+
+  it('help is registered and mirrors man', () => {
+    expect(commandRegistry['help']?.name).toBe('help');
+    expect(helpCmd.execute([], []).stdout).toBe(helpTextFor('help'));
+    expect(helpCmd.execute(['ls'], []).stdout).toContain('ls(1)');
+  });
+
+  it('helpTextFor handles help, help <cmd>, unknown topic and non-help input', () => {
+    const general = helpTextFor('help');
+    expect(general).not.toBeNull();
+    for (const name of canonicalNames()) {
+      expect(general!, `falta ${name} en help`).toMatch(new RegExp(`\\b${name}\\b`));
+    }
+    expect(general).toContain('resetfs');
+
+    expect(helpTextFor('help ls')).toContain('ls(1)');
+    expect(helpTextFor('help grep')).toContain('-q');
+    expect(helpTextFor('help noexiste')).toContain('No hay entrada manual');
+    expect(helpTextFor('ls -l')).toBeNull();
+    expect(helpTextFor('helpme')).toBeNull();
   });
 });

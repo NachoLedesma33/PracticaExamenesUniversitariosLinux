@@ -1014,7 +1014,14 @@ const manPages: Record<string, ManPage> = {
     description: 'Muestra el manual de un comando. Sin argumentos lista todos los comandos disponibles.',
     options: [],
     examples: ['man', 'man ls', 'man grep'],
-    seeAlso: ['whoami'],
+    seeAlso: ['whoami', 'help'],
+  },
+  help: {
+    name: 'help', section: '1', synopsis: 'help [COMANDO]',
+    description: 'Muestra la misma ayuda que man: sin argumentos lista todos los comandos; con un comando muestra su manual.',
+    options: [],
+    examples: ['help', 'help ls', 'help grep'],
+    seeAlso: ['man'],
   },
 };
 
@@ -1070,9 +1077,9 @@ Editores:
   vi
 
 Shell y variables:
-  env, export, set, read, man
+  env, export, set, read, man, help
 
-Usá "man <comando>" para ver el manual de un comando específico.
+Usá "man <comando>" o "help <comando>" para ver el manual de un comando específico.
 `;
 
 export const man: CommandHandler = {
@@ -1080,7 +1087,7 @@ export const man: CommandHandler = {
   aliases: ['?explica', '?'],
   execute: (args) => {
     const topic = args[0];
-    if (!topic || topic === 'help') {
+    if (!topic) {
       return { stdout: generalHelp, stderr: '', exitCode: 0 };
     }
     const page = manPages[topic];
@@ -1109,5 +1116,25 @@ export const man: CommandHandler = {
       output += `VER TAMBIÉN\n\t${page.seeAlso.join(', ')}\n\n`;
     }
     return { stdout: output, stderr: '', exitCode: 0 };
+  },
+};
+
+/** Salida de `help` / `help <comando>` reusing the man pages. Returns null if not a help command. */
+export function helpTextFor(rawCommand: string): string | null {
+  const cmd = rawCommand.trim();
+  if (cmd !== 'help' && !cmd.startsWith('help ') && !cmd.startsWith('help\t')) return null;
+  const topic = cmd.slice(4).trim().split(/\s+/).filter(Boolean)[0];
+  const result = man.execute(topic ? [topic] : [], []);
+  if (!topic) {
+    return `${result.stdout}\nUtilidades de la terminal: help, reset, resetfs\nUsá "help <comando>" para ver el manual de un comando.\n`;
+  }
+  return result.stdout;
+}
+
+export const helpCmd: CommandHandler = {
+  name: 'help',
+  execute: (args) => {
+    const out = helpTextFor(args.length > 0 ? `help ${args[0]}` : 'help');
+    return { stdout: out ?? generalHelp, stderr: '', exitCode: 0 };
   },
 };
