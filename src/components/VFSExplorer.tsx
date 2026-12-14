@@ -29,14 +29,14 @@ function TreeNode({ name, node, path, depth = 0 }: { name: string; node: VFSNode
           onClick={handleClick}
           className={`flex items-center gap-1 w-full text-left px-2 py-0.5 rounded text-xs font-mono transition-all cursor-pointer
             ${isSelected
-              ? 'bg-cyan-900/40 text-terminal-cyan border border-cyan-700/30'
+              ? 'bg-cyan-600/20 text-[var(--sidebar-fg)] border border-cyan-600/40'
               : isActive
-                ? 'bg-cyan-900/20 text-terminal-cyan'
+                ? 'bg-cyan-600/15 text-[var(--sidebar-fg)]'
                 : 'sidebar-muted hover:text-[var(--sidebar-fg)] hover-bg'
             }`}
           style={{ paddingLeft: `${8 + indentation}px` }}
         >
-          {expanded ? <ChevronDown size={11} className="shrink-0 opacity-60" /> : <ChevronRight size={11} className="shrink-0 opacity-60" />}
+          {expanded ? <ChevronDown size={11} className="shrink-0" /> : <ChevronRight size={11} className="shrink-0" />}
           <Folder size={11} className={`shrink-0 ${isActive || isSelected ? 'text-terminal-cyan' : 'text-terminal-yellow/80'}`} />
           <span className="truncate">{name}/</span>
           {isSelected && <Info size={10} className="ml-auto shrink-0 text-terminal-cyan" />}
@@ -79,12 +79,12 @@ function TreeNode({ name, node, path, depth = 0 }: { name: string; node: VFSNode
         onClick={handleClick}
         className={`flex items-center gap-1 w-full text-left px-2 py-0.5 rounded text-xs font-mono transition-all cursor-pointer
           ${isSelected
-            ? 'bg-cyan-900/40 text-terminal-cyan border border-cyan-700/30'
-            : 'sidebar-dim hover:text-[var(--sidebar-fg-secondary)] hover-bg'
+            ? 'bg-cyan-600/20 text-[var(--sidebar-fg)] border border-cyan-600/40'
+            : 'sidebar-muted hover:text-[var(--sidebar-fg)] hover-bg'
           }`}
         style={{ paddingLeft: `${20 + indentation}px` }}
       >
-        <FileText size={11} className={`shrink-0 ${isSelected ? 'text-terminal-cyan' : 'sidebar-dim'}`} />
+        <FileText size={11} className={`shrink-0 ${isSelected ? 'text-terminal-cyan' : 'sidebar-muted'}`} />
         <span className="truncate">{name}</span>
         {isSelected && <Info size={10} className="ml-auto shrink-0 text-terminal-cyan" />}
       </button>

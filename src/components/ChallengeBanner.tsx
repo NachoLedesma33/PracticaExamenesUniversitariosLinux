@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { useTerminalStore } from '../store/useTerminalStore';
 import { validateCommand } from '../engine/validation';
 import { getHint, getHintCount } from '../engine/hint-system';
@@ -17,10 +17,13 @@ export function ChallengeBanner() {
   const [textResult, setTextResult] = useState<{ passed: boolean; reason?: string } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
+  // Reset al cambiar de ejercicio: ajuste en render (patrón React), sin cascada de efecto.
+  const [prevChallengeId, setPrevChallengeId] = useState(challenge?.id);
+  if (challenge?.id !== prevChallengeId) {
+    setPrevChallengeId(challenge?.id);
     setTextAnswer('');
     setTextResult(null);
-  }, [challenge?.id]);
+  }
 
   if (!challenge) return null;
 
@@ -99,23 +102,23 @@ export function ChallengeBanner() {
               <div className="mt-1.5">
                 <button
                   onClick={() => setShowHint(!showHint)}
-                  className="flex items-center gap-1 text-[10px] text-terminal-yellow/70 hover:text-terminal-yellow transition-colors cursor-pointer"
+                  className="flex items-center gap-1 text-[10px] text-terminal-yellow transition-colors cursor-pointer"
                 >
                   <Lightbulb size={10} />
                   {showHint ? 'Ocultar pista' : 'Ver pista'}
                   {attempts > 0 && showHint && (
-                    <span className="text-[9px] sidebar-dim ml-1">({hintNumber}/{hintCount})</span>
+                    <span className="text-[9px] sidebar-muted ml-1">({hintNumber}/{hintCount})</span>
                   )}
                 </button>
                 {showHint && (
                   <div className="mt-1 text-[11px] sidebar-secondary leading-relaxed bg-yellow-900/8 dark:bg-yellow-900/8 rounded px-2 py-1.5 border border-yellow-800/15 whitespace-pre-wrap font-mono">
-                    <p className="mb-1.5 text-[10px] uppercase tracking-wider text-terminal-yellow/60">
+                    <p className="mb-1.5 text-[10px] uppercase tracking-wider text-terminal-yellow">
                       {attempts > 0 ? `Pista (nivel ${hintNumber} de ${hintCount}):` : 'Pista:'}
                     </p>
                     <p className="text-[11px]">{progressiveHint}</p>
                     {challenge.solutionHint && (
                       <div className="mt-2 pt-2 border-t border-yellow-800/15">
-                        <p className="text-[9px] uppercase tracking-wider text-terminal-yellow/40 mb-0.5">Solución:</p>
+                        <p className="text-[9px] uppercase tracking-wider text-terminal-yellow mb-0.5">Solución:</p>
                         <pre className="text-[11px] text-terminal-green whitespace-pre-wrap font-mono leading-relaxed select-text">{challenge.solutionHint}</pre>
                       </div>
                     )}
@@ -132,7 +135,7 @@ export function ChallengeBanner() {
                     onChange={(e) => setTextAnswer(e.target.value)}
                     onKeyDown={handleTextKeyDown}
                     placeholder="Escribí tu script acá..."
-                    className={`w-full textarea-bg textarea-border rounded-lg px-3 py-2 text-sm txa-fg font-mono placeholder:sidebar-dim outline-none focus:border-cyan-700/50 transition-all ${
+                    className={`w-full textarea-bg textarea-border rounded-lg px-3 py-2 text-sm txa-fg font-mono placeholder:text-[var(--sidebar-fg-muted)] outline-none focus:border-cyan-700/50 transition-all ${
                       isScripting
                         ? 'flex-1 min-h-[200px] resize-y'
                         : 'resize-y min-h-[120px] max-h-[300px]'
@@ -143,7 +146,7 @@ export function ChallengeBanner() {
                   />
                   <button
                     onClick={handleTextSubmit}
-                    className={`${isScripting ? 'absolute right-2 top-2' : 'absolute right-2 bottom-2'} p-1.5 rounded-md bg-cyan-700/40 text-terminal-cyan hover:bg-cyan-700/60 transition-all cursor-pointer`}
+                    className={`${isScripting ? 'absolute right-2 top-2' : 'absolute right-2 bottom-2'} p-1.5 rounded-md bg-cyan-700 text-white hover:bg-cyan-800 transition-all cursor-pointer`}
                     title={isScripting ? 'Ejecutar script' : 'Enviar respuesta'}
                   >
                     <Send size={12} />
@@ -151,9 +154,9 @@ export function ChallengeBanner() {
                 </div>
                 <div className="flex items-center gap-2 mt-1.5">
                   {isScripting ? (
-                    <span className="text-[9px] sidebar-dim font-mono">Enter para nueva línea · Tab para indentar</span>
+                    <span className="text-[9px] sidebar-muted font-mono">Enter para nueva línea · Tab para indentar</span>
                   ) : (
-                    <span className="text-[9px] sidebar-dim font-mono">Enter para enviar · Shift+Enter para nueva línea</span>
+                    <span className="text-[9px] sidebar-muted font-mono">Enter para enviar · Shift+Enter para nueva línea</span>
                   )}
                 </div>
                 {textResult && (
@@ -175,7 +178,7 @@ export function ChallengeBanner() {
                         {!textResult.passed && (
                           <button
                             onClick={() => setTextResult(null)}
-                            className="text-[10px] sidebar-dim hover:text-[var(--sidebar-fg-secondary)] underline mt-1 cursor-pointer"
+                            className="text-[10px] sidebar-muted hover:text-[var(--sidebar-fg-secondary)] underline mt-1 cursor-pointer"
                           >
                             Reintentar
                           </button>
@@ -189,7 +192,7 @@ export function ChallengeBanner() {
           </div>
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="shrink-0 mt-0.5 sidebar-dim hover:text-[var(--sidebar-fg-secondary)] transition-colors cursor-pointer"
+            className="shrink-0 mt-0.5 sidebar-muted hover:text-[var(--sidebar-fg-secondary)] transition-colors cursor-pointer"
             title={collapsed ? 'Mostrar enunciado' : 'Colapsar enunciado'}
           >
             {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}

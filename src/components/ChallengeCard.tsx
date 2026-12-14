@@ -94,7 +94,7 @@ export function ChallengeCard({ challenge, highlight }: ChallengeCardProps) {
 
           {showSolution && challenge.executionCommand && (
             <div className="rounded p-2 border border-terminal-cyan/15 bg-terminal-cyan/5 dark:bg-terminal-cyan/5">
-              <div className="flex items-center gap-1 text-[10px] text-terminal-cyan/60 mb-1">
+              <div className="flex items-center gap-1 text-[10px] text-terminal-cyan mb-1">
                 <Terminal size={10} />
                 <span>Ejecución:</span>
               </div>
@@ -141,12 +141,12 @@ export function ChallengeCard({ challenge, highlight }: ChallengeCardProps) {
           )}
 
           {showSolution && challenge.expectedOutput && (
-            <div className="rounded p-2 border border-terminal-green/12 bg-black/15 dark:bg-black/15">
-              <div className="flex items-center gap-1 text-[10px] text-terminal-green/60 mb-1">
+            <div className="rounded p-2 border border-terminal-green/30 bg-green-900/10">
+              <div className="flex items-center gap-1 text-[10px] text-terminal-green mb-1">
                 <CheckCheck size={10} />
                 <span>Salida esperada:</span>
               </div>
-              <pre className="text-xs text-terminal-green/90 whitespace-pre-wrap font-mono leading-relaxed max-h-[250px] overflow-y-auto select-text">{challenge.expectedOutput}</pre>
+              <pre className="text-xs text-terminal-green whitespace-pre-wrap font-mono leading-relaxed max-h-[250px] overflow-y-auto select-text">{challenge.expectedOutput}</pre>
             </div>
           )}
 
@@ -166,7 +166,7 @@ export function ChallengeCard({ challenge, highlight }: ChallengeCardProps) {
                 <AlertCircle size={10} />
                 <span>Error:</span>
               </div>
-              <p className="text-xs text-red-300 whitespace-pre-wrap">{lastError}</p>
+              <p className="text-xs text-[var(--badge-danger-text)] whitespace-pre-wrap">{lastError}</p>
             </div>
           )}
 
@@ -177,7 +177,7 @@ export function ChallengeCard({ challenge, highlight }: ChallengeCardProps) {
                 <span>¡Completado!</span>
               </div>
               {result?.attempts && (
-                <p className="text-xs text-green-300">Intentos: {result.attempts}</p>
+                <p className="text-xs text-[var(--badge-success-text)]">Intentos: {result.attempts}</p>
               )}
             </div>
           )}

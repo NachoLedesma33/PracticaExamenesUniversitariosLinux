@@ -33,7 +33,7 @@ export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
             <div className={entry.exitCode !== 0 ? 'text-terminal-red' : 'text-terminal-fg'} style={{ whiteSpace: 'pre-wrap' }}>{entry.output}</div>
           )}
           {entry.simulatedOutput && (
-            <div className="text-yellow-400" style={{ whiteSpace: 'pre-wrap' }}>{entry.simulatedOutput}</div>
+            <div className="text-terminal-yellow" style={{ whiteSpace: 'pre-wrap' }}>{entry.simulatedOutput}</div>
           )}
           {entry.command && !entry.output && !entry.simulatedOutput && (
             <div className="text-terminal-dim">

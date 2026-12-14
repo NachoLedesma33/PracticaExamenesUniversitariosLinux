@@ -182,7 +182,7 @@ export function LeftPanel() {
           onClick={() => setFilter('all')}
           className={`w-full text-left px-3 py-2 rounded-lg mb-2 shrink-0 text-xs font-mono transition-all cursor-pointer
             ${filter === 'all'
-              ? 'bg-cyan-900/25 text-terminal-cyan border border-cyan-700/30'
+              ? 'bg-cyan-600/20 text-[var(--sidebar-fg)] border border-cyan-600/40'
               : 'sidebar-secondary hover:text-[var(--sidebar-fg)] border border-transparent hover-bg'
             }`}
         >
@@ -219,7 +219,7 @@ export function LeftPanel() {
                 }}
                 className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-mono transition-all cursor-pointer
                   ${hasActive
-                    ? 'bg-cyan-900/15 dark:bg-cyan-900/15 text-terminal-cyan'
+                    ? 'bg-cyan-600/15 text-[var(--sidebar-fg)]'
                     : 'sidebar-secondary hover:text-[var(--sidebar-fg)] hover-bg'
                   }`}
               >
@@ -247,7 +247,7 @@ export function LeftPanel() {
                         onClick={() => setFilter(cat)}
                         className={`w-full flex items-center gap-2 pl-8 pr-3 py-[5px] text-xs font-mono transition-all cursor-pointer
                           ${isActive
-                            ? 'bg-cyan-900/25 text-terminal-cyan border-l-2 border-terminal-cyan'
+                            ? 'bg-cyan-600/20 text-[var(--sidebar-fg)] border-l-2 border-terminal-cyan'
                             : 'sidebar-secondary hover:text-[var(--sidebar-fg)] hover-bg-sub border-l-2 border-transparent'
                           }`}
                       >

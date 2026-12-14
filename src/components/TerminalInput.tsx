@@ -7,8 +7,9 @@ import { validateCommand } from '../engine/validation';
 import { detectCaptureCommand, resolveCaptureTarget, buildCaptureHistoryEntry, shouldValidateAfterCapture, buildCaptureValidationCommand } from '../engine/capture-mode';
 import { BookOpen } from 'lucide-react';
 import { helpTextFor } from '../engine/commands/man';
+import type { VFS } from '../types';
 
-function getAllVfsPaths(vfs: Record<string, any>, prefix: string): string[] {
+function getAllVfsPaths(vfs: VFS, prefix: string): string[] {
   const results: string[] = [];
   const searchPrefix = prefix.replace(/\/$/, '');
   for (const [path] of Object.entries(vfs)) {
@@ -19,7 +20,7 @@ function getAllVfsPaths(vfs: Record<string, any>, prefix: string): string[] {
   return results.sort();
 }
 
-function findTabCompletion(input: string, vfs: Record<string, any>, cwd: string): string | null {
+function findTabCompletion(input: string, vfs: VFS, cwd: string): string | null {
   const parts = input.split(/\s+/);
   const last = parts[parts.length - 1];
   if (!last) return null;
@@ -82,19 +83,26 @@ export function TerminalInput() {
   const setPendingInput = useTerminalStore((s) => s.setPendingInput);
   const currentChallengeId = useTerminalStore((s) => s.currentChallengeId);
 
-  useEffect(() => {
+  // Reset de estado local al cambiar de ejercicio: ajuste en render (patrón React), sin cascada de efecto.
+  const [prevChallengeId, setPrevChallengeId] = useState(currentChallengeId);
+  if (currentChallengeId !== prevChallengeId) {
+    setPrevChallengeId(currentChallengeId);
     setInput('');
     setCaptureMode(false);
     setCaptureBuffer('');
     setCaptureTarget('');
     setTabSuggestions(null);
-    interactiveRef.current = null;
     setInteractivePrompt(null);
+  }
+
+  useEffect(() => {
+    interactiveRef.current = null;
     closeEditor();
   }, [currentChallengeId, closeEditor]);
 
   useEffect(() => {
     if (pendingInput !== null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- consume estado externo del store; el foco necesita el commit
       setInput(pendingInput);
       setPendingInput(null);
       inputRef.current?.focus();
@@ -441,7 +449,7 @@ export function TerminalInput() {
       {tabSuggestions && tabSuggestions.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1 animate-fade-slide">
           {tabSuggestions.slice(0, 12).map((s, i) => (
-            <span key={i} className="text-[10px] font-mono text-[var(--color-terminal-cyan)] bg-cyan-900/20 dark:bg-cyan-900/20 px-1.5 py-0.5 rounded border border-cyan-800/20 dark:border-cyan-800/20">
+            <span key={i} className="text-[10px] font-mono text-[var(--sidebar-fg)] bg-cyan-600/20 px-1.5 py-0.5 rounded border border-cyan-600/40">
               {s.endsWith('/') ? s : s}
             </span>
           ))}

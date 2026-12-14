@@ -7,9 +7,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses = {
-  primary: 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm',
-  secondary: 'bg-surface-700 hover:bg-surface-600 text-surface-200 border border-surface-600',
-  ghost: 'hover:bg-surface-700/50 text-surface-300',
+  primary: 'bg-cyan-700 hover:bg-cyan-800 text-white shadow-sm',
+  secondary: 'bg-[var(--hover-bg-sub)] hover:bg-[var(--card-sol-bg)] text-[var(--sidebar-fg)] border border-[var(--input-border)]',
+  ghost: 'text-[var(--sidebar-fg-secondary)] hover:bg-[var(--hover-bg-sub)]',
   danger: 'bg-red-700 hover:bg-red-600 text-white',
 };
 

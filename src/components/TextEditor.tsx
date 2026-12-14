@@ -78,14 +78,14 @@ export function TextEditor() {
     <div className="flex items-center gap-2 shrink-0">
       <button
         onClick={save}
-        className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded bg-cyan-900/40 border border-cyan-700/50 text-cyan-200 hover:bg-cyan-900/70 cursor-pointer"
+        className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded bg-cyan-700 border border-cyan-700 text-white hover:bg-cyan-800 cursor-pointer"
         title="Guardar (Ctrl+S)"
       >
         <Save size={12} /> Guardar
       </button>
       <button
         onClick={tryExit}
-        className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded bg-red-900/30 border border-red-700/40 text-red-200 hover:bg-red-900/50 cursor-pointer"
+        className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded bg-red-700 border border-red-700 text-white hover:bg-red-600 cursor-pointer"
         title="Salir"
       >
         <X size={12} /> Salir
@@ -100,7 +100,7 @@ export function TextEditor() {
           <span>{session.editor} {session.displayPath}</span>
           {headerButtons}
         </div>
-        <div className="flex-1 flex items-center justify-center font-mono text-sm text-red-300 px-4 text-center">
+        <div className="flex-1 flex items-center justify-center font-mono text-sm text-[var(--color-terminal-red)] px-4 text-center">
           {session.editor}: {session.displayPath}: Es un directorio
         </div>
       </div>
@@ -336,7 +336,7 @@ export function TextEditor() {
                 <span className="w-10 shrink-0 text-right pr-3 select-none text-[var(--color-terminal-dim)]">{i + 1}</span>
                 <span>
                   {before}
-                  {isCur && <span className="bg-[var(--color-terminal-cyan)] text-black">{at === ' ' ? '\u00A0' : at}</span>}
+                  {isCur && <span className="bg-[var(--color-terminal-cyan)] text-[var(--cursor-fg)]">{at === ' ' ? '\u00A0' : at}</span>}
                   {after}
                 </span>
               </div>

@@ -20,12 +20,12 @@ export function Terminal() {
         <div className="w-2.5 h-2.5 rounded-full bg-terminal-green/70 hover:bg-terminal-green transition-colors cursor-pointer" />
         <div className="flex items-center gap-2 ml-3">
           <TerminalIcon size={11} className="text-terminal-cyan" />
-          <span className="text-[10px] text-surface-400 font-mono tracking-wide">terminal — bash</span>
+          <span className="text-[10px] text-[var(--color-terminal-dim)] font-mono tracking-wide">terminal — bash</span>
         </div>
         <div className="ml-auto flex items-center gap-1">
           <button
             onClick={() => setMinimized(!minimized)}
-            className="text-surface-500 hover:text-surface-300 transition-colors cursor-pointer"
+            className="text-[var(--color-terminal-dim)] hover:text-[var(--color-terminal-fg)] transition-colors cursor-pointer"
           >
             {minimized ? <Maximize2 size={11} /> : <Minimize2 size={11} />}
           </button>

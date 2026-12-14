@@ -33,10 +33,10 @@ export function Layout() {
         <div className="flex items-center gap-3">
           <Cpu size={16} className="text-terminal-cyan" />
           <span className="text-sm font-bold tracking-tight">
-            <span className="text-cyan-500">SO</span>
+            <span className="text-terminal-cyan">SO</span>
             <span className={isDark ? 'text-surface-300' : 'text-surface-600'}>-practica</span>
           </span>
-          <span className={`text-[10px] ${isDark ? 'text-surface-500' : 'text-surface-400'} font-mono hidden sm:inline`}>
+          <span className={`text-[10px] ${isDark ? 'text-surface-400' : 'text-surface-500'} font-mono hidden sm:inline`}>
             Simulador de Terminal Linux
           </span>
         </div>

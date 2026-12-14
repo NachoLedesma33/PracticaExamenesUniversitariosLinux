@@ -95,7 +95,7 @@ export function ImportZone() {
           <Upload size={11} />
           <span className="text-[10px]">Importar ejercicios</span>
         </div>
-        <span className="text-[10px] text-surface-500">{open ? '—' : '+'}</span>
+        <span className="text-[10px] sidebar-muted">{open ? '—' : '+'}</span>
       </Button>
 
       {open && (
@@ -109,14 +109,14 @@ export function ImportZone() {
               className={`border-2 border-dashed rounded-lg p-4 text-center transition-all cursor-pointer
                 ${dragging
                   ? 'border-terminal-cyan bg-cyan-900/10'
-                  : 'border-surface-600 hover:border-surface-500 bg-surface-800/20'
+                  : 'border-[var(--input-border)] hover:border-[var(--sidebar-fg-muted)] bg-[var(--input-bg)]'
                 }`}
             >
-              <Upload size={20} className="mx-auto mb-1.5 text-surface-400" />
-              <p className="text-[10px] text-surface-400 font-mono">
+              <Upload size={20} className="mx-auto mb-1.5 sidebar-muted" />
+              <p className="text-[10px] sidebar-muted font-mono">
                 Soltá tu archivo .md o .json aquí
               </p>
-              <p className="text-[9px] text-surface-600 mt-0.5 font-mono">
+              <p className="text-[9px] sidebar-secondary mt-0.5 font-mono">
                 o hacé click para seleccionar
               </p>
               <input
@@ -137,7 +137,7 @@ export function ImportZone() {
                   <p className="text-[10px] text-terminal-red font-mono">{error}</p>
                   <button
                     onClick={() => { setError(''); setParsed(null); setFileName(''); }}
-                    className="text-[9px] text-surface-500 hover:text-surface-300 mt-1 font-mono underline cursor-pointer"
+                    className="text-[9px] sidebar-muted hover:text-[var(--sidebar-fg)] mt-1 font-mono underline cursor-pointer"
                   >
                     Reintentar
                   </button>
@@ -151,11 +151,11 @@ export function ImportZone() {
               <div className="flex items-start gap-2">
                 <FileText size={12} className="shrink-0 mt-0.5 text-terminal-cyan" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] font-mono text-surface-200 truncate">{fileName}</p>
+                  <p className="text-[10px] font-mono sidebar-fg truncate">{fileName}</p>
                   <p className="text-[10px] font-mono text-terminal-green mt-0.5">
                     {parsed.length} ejercicio{parsed.length !== 1 ? 's' : ''} detectado{parsed.length !== 1 ? 's' : ''}
                   </p>
-                  <p className="text-[9px] text-surface-500 font-mono mt-0.5">
+                  <p className="text-[9px] sidebar-muted font-mono mt-0.5">
                     Total actual: {totalBuiltIn} · Se agregan: {parsed.length}
                   </p>
                   <div className="flex gap-1.5 mt-2">
@@ -182,7 +182,7 @@ export function ImportZone() {
                 </span>
                 <button
                   onClick={() => { setImported(false); setFileName(''); }}
-                  className="text-[9px] text-surface-500 hover:text-surface-300 underline font-mono ml-auto cursor-pointer"
+                  className="text-[9px] sidebar-muted hover:text-[var(--sidebar-fg)] underline font-mono ml-auto cursor-pointer"
                 >
                   Cerrar
                 </button>

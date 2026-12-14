@@ -37,7 +37,7 @@ export function ModoLibrePanel({ completedIds, activePath, setActivePath, pathOp
                 onClick={() => setActivePath(isActive ? null : path.key)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-mono transition-all cursor-pointer
                   ${isActive
-                    ? 'bg-cyan-900/25 text-terminal-cyan border border-cyan-700/30'
+                    ? 'bg-cyan-600/20 text-[var(--sidebar-fg)] border border-cyan-600/40'
                     : 'sidebar-secondary hover:text-[var(--sidebar-fg)] border border-transparent hover-bg'
                   }`}
               >
