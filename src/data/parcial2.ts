@@ -139,15 +139,6 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     initialState: goHome, validationType: 'text', expectedCommandRegex: /kill.*-9.*kill.*-19.*Ctrl.*C.*Ctrl.*Z/i, commands: ['kill'], difficulty: 'medio',
   },
   {
-    id: 'p2-74', category: 'PARCIAL 2 - Procesos',
-    instruction: 'Qué comando permite lanzar un proceso con una prioridad distinta a la que le es asignada por defecto.',
-    hint: 'nice',
-    solutionHint: 'El comando nice.',
-    executionCommand: 'nice -n 5 ./programa',
-    expectedOutput: 'Lanza ./programa con NI=5.\nEl proceso corre con menor prioridad que la default.\n\n  nice -20 → máxima prioridad (solo root)\n  nice -10 → alta prioridad (solo root)\n  nice 0   → prioridad por defecto\n  nice 10  → baja prioridad\n  nice 19  → mínima prioridad',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /\bnice\b/i, commands: ['nice'], difficulty: 'fácil',
-  },
-  {
     id: 'p2-75', category: 'PARCIAL 2 - Procesos',
     instruction: 'Diferencias entre los comandos nice y renice.',
     hint: 'nice = al lanzar, renice = proceso ya corriendo',
@@ -322,15 +313,6 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
 
   // ============ BLOQUE 4: Monitoreo del Sistema (40, 45-52, 56-59) ============
 
-  {
-    id: 'p2-40', category: 'PARCIAL 2 - Monitoreo',
-    instruction: 'Escribir un programa que permita crear un archivo asignándole por contenido 6 informes sobre memoria, procesos, uso de CPU, etc. generados cada 4 segundos.',
-    hint: 'vmstat 4 6 > archivo',
-    solutionHint: '#!/bin/bash\necho -n "Ingrese el nombre del archivo: "\nread nuevo\nvmstat 4 6 > "$nuevo"\necho "El contenido del archivo $nuevo es el siguiente: "\nmore "$nuevo"',
-    executionCommand: './script.sh',
-    expectedOutput: 'Ingrese el nombre del archivo: infosis\nEl contenido del archivo infosis es el siguiente:\nprocs ---------memory---------- ---swap-- -----io---- -system-- ----cpu----\n r  b  swpd  free  buff  cache  si  so  bi  bo  in  cs us sy id wa\n 0  0  0  12345  6789   ...',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /vmstat\s+4\s+6/i, commands: ['vmstat'], difficulty: 'medio',
-  },
   {
     id: 'p2-45', category: 'PARCIAL 2 - Monitoreo',
     instruction: 'La información obtenida a través del comando vmstat proviene del archivo /proc/meminfo. ¿Verdadero o Falso? Justificar.',
@@ -517,8 +499,8 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
   },
   {
     id: 'p2-54', category: 'PARCIAL 2 - Shell Scripting',
-    instruction: 'Escribir un programa con parámetros posicionales que cree un archivo con el contenido de otro ordenado por el segundo campo alfabéticamente y en forma inversa. Controlar cantidad de parámetros.',
-    hint: 'sort -r -k2,2 $1 > $2',
+    instruction: 'Escribir un programa utilizando parámetros posicionales que permita crear un archivo asignándole por contenido otro archivo ordenado de acuerdo al segundo campo alfabéticamente y en forma inversa. El programa deberá controlar que la cantidad de parámetros ingresada sea la correcta.',
+    hint: 'sort -r -k2,2 $1 > $2, $# -eq 2',
     solutionHint: '#!/bin/bash\nif [ $# -eq 2 ]; then\n    if [ -f "$1" ]; then\n        sort -r -k2,2 "$1" > "$2"\n        echo "Archivo ordenado $2 generado."\n    else\n        echo "Error: $1 no es regular."\n    fi\nelse\n    echo "Uso: $0 <origen> <destino>"\nfi',
     executionCommand: './script.sh /home/usuario/desordenado.txt /home/usuario/ordenado.txt',
     expectedOutput: 'Archivo ordenado /home/usuario/ordenado.txt generado.',
@@ -758,15 +740,6 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     solutionHint: 'vmstat 3 7',
     initialState: goHome, validationType: 'command', expectedCommandRegex: /vmstat\s+3\s+7/,
     commands: ['vmstat'], difficulty: 'fácil',
-  },
-  {
-    id: 'p2-99', category: 'PARCIAL 2 - Shell Scripting',
-    instruction: 'Escribir un programa utilizando parámetros posicionales que permita crear un archivo asignándole por contenido otro archivo ordenado de acuerdo al segundo campo alfabéticamente y en forma inversa. El programa deberá controlar que la cantidad de parámetros ingresada sea la correcta.',
-    hint: 'sort -r -k2,2 $1 > $2, $# -eq 2',
-    solutionHint: '#!/bin/bash\nif [ $# -eq 2 ]; then\n    if [ -f "$1" ]; then\n        sort -r -k2,2 "$1" > "$2"\n        echo "Archivo ordenado $2 generado."\n    else\n        echo "Error: $1 no es regular."\n    fi\nelse\n    echo "Uso: $0 <origen> <destino>"\nfi',
-    executionCommand: './script.sh /home/usuario/desordenado.txt /home/usuario/ordenado.txt',
-    expectedOutput: 'Archivo ordenado /home/usuario/ordenado.txt generado.',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /sort.*-r.*-k2,2|\$#.*-eq.*2/i, commands: [], difficulty: 'medio',
   },
   {
     id: 'p2-102a', category: 'PARCIAL 2 - Monitoreo',

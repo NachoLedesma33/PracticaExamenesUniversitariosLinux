@@ -12,7 +12,7 @@ Simulador de terminal Linux 100% local para practicar comandos, con ejercicios i
 | **Zustand** | 5.x | Estado global (5 slices) |
 | **Tailwind CSS** | 4.x | Estilos utilitarios |
 | **lucide-react** | 1.x | Iconos |
-| **Vitest** | 4.x | Tests (1285, incluye auditoría de totalidad de ejercicios) |
+| **Vitest** | 4.x | Tests (1291, incluye auditoría de totalidad de ejercicios y guardia anti-duplicados) |
 
 ## Características
 
@@ -44,7 +44,8 @@ Simulador de terminal Linux 100% local para practicar comandos, con ejercicios i
 - **5 modos**: `command` (regex/coincidencia exacta), `state` (predicado sobre VFS), `both`, `text` (fuzzy matching 60%) y `script` (ejecuta el script enviado y chequea salida, exit code y consumo de `read`)
 - Revalidación automática de ejercicios basados en estado (al ejecutar comandos y al guardar desde un editor)
 - `recordAttempt()` con contador de intentos y seguimiento de errores
-- Auditoría permanente (`all-challenges.test.ts`): la solución de cada uno de los 443 ejercicios completa su validación desde su estado inicial
+- Auditoría permanente (`all-challenges.test.ts`): la solución de cada uno de los 440 ejercicios completa su validación desde su estado inicial
+- Guardia anti-duplicados (`no-duplicate-challenges.test.ts`): ids únicos, ninguna consigna repetida (normalizada) y ninguna solución de texto sustantiva repetida en todo el banco. Los drills deliberados (mismo template, distinto parámetro) no comparten consigna ni solución completa
 
 ### Comandos Implementados
 
@@ -71,19 +72,19 @@ Simulador de terminal Linux 100% local para practicar comandos, con ejercicios i
 | **Búsqueda** | `find` (`-name`, `-type`, `-perm`, `-exec`) |
 | **Enlaces** | `ln` (duros y simbólicos `-s`) |
 
-### Ejercicios Incorporados (443 total)
+### Ejercicios Incorporados (440 total)
 
 | Fuente | Cantidad | Temas |
 |---|---|---|
 | **Base** (`challenges.ts`) | 54 | Navegación, listado, archivos, visualización, búsqueda, redirección, permisos, comodines, avanzados |
 | **PARCIAL 1** (`parcial1.ts`) | 102 | FileSystem, filtros/pipes, enlaces, permisos (SUID/SGID/sticky), compresión (tar/gzip), teoría |
-| **PARCIAL 2** (`parcial2.ts`) | 100 | Procesos (PID/prioridades/foreground-background), control de trabajos, planificación (crontab), monitoreo (vmstat/free), shell scripting |
+| **PARCIAL 2** (`parcial2.ts`) | 97 | Procesos (PID/prioridades/foreground-background), control de trabajos, planificación (crontab), monitoreo (vmstat/free), shell scripting |
 | **PARCIAL 3** (`parcial3.ts`) | 67 | Sistemas de archivos (df/du/mount/fstab), usuarios/grupos, variables de entorno, swap, shell scripting avanzado, editor vi |
 | **Finales** (`final.ts`) | 16 | Scripts con menú (backup, monitoreo, usuarios, logs, permisos, procesos, cron), teoría y comandos |
 | **Auditoría** (`auditoria.ts`) | 82 | Matriz U2–U13: sesión y procesos, permisos, scripting, memoria/discos/impresión, usuarios y comunicación, seguridad |
 | **Variantes** (`variantes.ts`) | 22 | Scripts de examen U1–U13: menús con `read`, condicionales, loops, `case`, filtros y pipelines (validación tipo `script`) |
 
-Por tipo de validación: 137 `command`, 175 `text`, 86 `state`, 36 `script`, 9 `both` (57 categorías).
+Por tipo de validación: 137 `command`, 172 `text`, 86 `state`, 36 `script`, 9 `both` (57 categorías).
 
 Cada ejercicio incluye: instrucción, pista, hint de solución, validación, categoría y dificultad (fácil/medio/difícil).
 
