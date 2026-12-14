@@ -2,18 +2,59 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 
-function flagWithValue(flags: string[], args: string[], prefix: string, valueTest: RegExp): { value: string | undefined; args: string[] } {
-  const idx = flags.findIndex((f) => f === prefix || f.startsWith(prefix));
-  if (idx < 0) return { value: undefined, args };
-  const flag = flags[idx];
-  if (flag.startsWith(prefix) && flag.length > prefix.length) {
-    return { value: flag.slice(prefix.length), args };
+const VALUE_TESTS: Record<string, RegExp> = {
+  '-f': /^[\d,\-]+$/,
+  '-c': /^[\d,\-]+$/,
+  '-b': /^[\d,\-]+$/,
+  '-d': /^.$/s,
+};
+const LONG_TO_SHORT: Record<string, string> = {
+  '--fields': '-f',
+  '--characters': '-c',
+  '--bytes': '-b',
+  '--delimiter': '-d',
+};
+
+/**
+ * El parser separa flags y args (pierde el intercalado: `cut -d ' ' -f 2`
+ * llega como flags=[-d,-f], args=[' ', '2']). Se recorren los flags en orden
+ * y cada flag con valor toma el primer arg restante que valida su test.
+ */
+function parseCutFlags(flags: string[], args: string[]): { values: Record<string, string | undefined>; rest: string[] } {
+  const values: Record<string, string | undefined> = {};
+  let rest = [...args];
+
+  const takeValue = (prefix: string, nextFlagToken?: string): void => {
+    const idx = rest.findIndex((a) => VALUE_TESTS[prefix].test(a));
+    if (idx >= 0) {
+      values[prefix] = rest[idx];
+      rest = [...rest.slice(0, idx), ...rest.slice(idx + 1)];
+    } else if (nextFlagToken !== undefined && VALUE_TESTS[prefix].test(nextFlagToken)) {
+      // Fallback: valor embebido en el array de flags (llamadas directas al handler).
+      values[prefix] = nextFlagToken;
+    }
+  };
+
+  for (let fi = 0; fi < flags.length; fi++) {
+    const rawFlag = flags[fi];
+    let flag = rawFlag;
+    // Forms largas: --fields=2 / --delimiter=:
+    const longEq = Object.keys(LONG_TO_SHORT).find((l) => flag.startsWith(l + '='));
+    if (longEq) {
+      values[LONG_TO_SHORT[longEq]] = flag.slice(longEq.length + 1);
+      continue;
+    }
+    if (flag in LONG_TO_SHORT) flag = LONG_TO_SHORT[flag];
+
+    for (const prefix of Object.keys(VALUE_TESTS)) {
+      if (flag === prefix) {
+        takeValue(prefix, flags[fi + 1]);
+      } else if (flag.startsWith(prefix) && flag.length > prefix.length) {
+        values[prefix] = flag.slice(prefix.length);
+      }
+    }
   }
-  if (args.length > 0 && valueTest.test(args[0])) {
-    return { value: args[0], args: args.slice(1) };
-  }
-  if (idx + 1 < flags.length) return { value: flags[idx + 1], args };
-  return { value: undefined, args };
+  return { values, rest };
 }
 
 function parseRanges(spec: string): number[] {
@@ -48,18 +89,14 @@ export const cut: CommandHandler = {
     const store = useTerminalStore.getState();
     let rest = [...args];
 
-    const f = flagWithValue(flags, rest, '-f', /^[\d,\-]+$/);
-    rest = f.args;
-    const c = flagWithValue(flags, rest, '-c', /^[\d,\-]+$/);
-    rest = c.args;
-    const b = flagWithValue(flags, rest, '-b', /^[\d,\-]+$/);
-    rest = b.args;
-    const d = flagWithValue(flags, rest, '-d', /^.$/s);
-    rest = d.args;
-    // -d puede venir como arg suelto tras flag -d separado: si quedó un arg de 1 char y -d sin valor
+    const parsed = parseCutFlags(flags, rest);
+    rest = parsed.rest;
+    const f = { value: parsed.values['-f'] };
+    const c = { value: parsed.values['-c'] };
+    const b = { value: parsed.values['-b'] };
+    const d = { value: parsed.values['-d'] };
     let delim = '\t';
-    if (d.value !== undefined && d.value.length === 1) delim = d.value;
-    else if (d.value !== undefined) delim = d.value;
+    if (d.value !== undefined) delim = d.value;
 
     const charMode = c.value !== undefined || b.value !== undefined;
     const spec = c.value ?? b.value ?? f.value ?? '';

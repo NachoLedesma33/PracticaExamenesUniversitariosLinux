@@ -253,7 +253,9 @@ function execSub(ctx: Ctx, cmd: string): string {
   if (ctx.subDepth >= 5) return '';
   ctx.subDepth++;
   try {
-    const innerExpanded = expandText(cmd, expandCtx(ctx), (c) => execSub(ctx, c));
+    // keepQuotes: el comando interno conserva sus comillas para que el parser
+    // del executor las interprete (p. ej. `tr -s ' '` no debe perder el arg `' '`).
+    const innerExpanded = expandText(cmd, expandCtx(ctx), (c) => execSub(ctx, c), true);
     const r = executeCommand(innerExpanded, { skipStringExpansion: true });
     return r.stdout + (r.stderr && r.exitCode !== 0 && !r.stdout ? r.stderr : '');
   } finally {
@@ -440,7 +442,9 @@ function runSimple(ctx: Ctx, rawLine: string): number {
     throw new FlowSignal('exit', Number.isFinite(n) ? n : 0);
   }
 
-  const expandedLine = expand(ctx, line);
+  // keepQuotes: el parser del executor interpreta las comillas (si se quitan
+  // antes, un `|` entrecomillado se vuelve pipeline y `\n` pierde la barra).
+  const expandedLine = expandText(line, expandCtx(ctx), (c) => execSub(ctx, c), true);
   const r = executeCommand(expandedLine, { skipStringExpansion: true });
   if (r.stdout) ctx.stdout.push(r.stdout);
   if (r.stderr) ctx.stderr.push(r.stderr.endsWith('\n') ? r.stderr : r.stderr + '\n');

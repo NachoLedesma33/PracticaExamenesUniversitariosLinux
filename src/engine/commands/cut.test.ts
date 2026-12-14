@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { cut } from './cut'
+import { executeCommand } from '../executor'
 import { useTerminalStore } from '../../store/useTerminalStore'
 
 beforeEach(() => {
@@ -59,5 +60,29 @@ describe('cut', () => {
     const result = cut.execute([], ['-d,', '-f1'])
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('falta')
+  })
+
+  it('resuelve -d y -f separados con valores en args (salida del parser real)', () => {
+    const result = cut.execute([' ', '1,3', 'notas.txt'], ['-d', '-f'])
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toBe('Apuntes la\n')
+  })
+
+  it('pipeline echo | tr -s | cut -d " " -f 2', () => {
+    const r = executeCommand(`echo "uno  dos   tres" | tr -s ' ' | cut -d ' ' -f 2`)
+    expect(r.exitCode).toBe(0)
+    expect(r.stdout).toBe('dos\n')
+  })
+
+  it('pipeline free | grep | tr | cut (script de Swap)', () => {
+    const total = executeCommand(`free -m | grep "^Swap:" | tr -s ' ' | cut -d ' ' -f 2`)
+    expect(total.stdout).toBe('2048\n')
+    const libre = executeCommand(`free -m | grep "^Swap:" | tr -s ' ' | cut -d ' ' -f 4`)
+    expect(libre.stdout).toBe('1592\n')
+  })
+
+  it('orden inverso de flags: -f antes que -d', () => {
+    const r = executeCommand(`echo "a b c" | cut -f 3 -d ' '`)
+    expect(r.stdout).toBe('c\n')
   })
 })

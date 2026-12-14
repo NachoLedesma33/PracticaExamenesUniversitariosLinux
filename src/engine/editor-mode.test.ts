@@ -233,3 +233,25 @@ describe('interactive menu scripts (while + read + case)', () => {
     expect(executeCommand('bash lee.sh', { inputQueue: ['hola'] }).stdout).toContain('cod=0');
   });
 });
+
+describe('swap detection pipeline (script del usuario)', () => {
+  it('free | grep | tr -s | cut dentro de $() detecta la Swap', () => {
+    const store = useTerminalStore.getState() as any;
+    const script = [
+      'swap_total=$(free -m | grep "^Swap:" | tr -s \' \' | cut -d \' \' -f 2)',
+      'swap_libre=$(free -m | grep "^Swap:" | tr -s \' \' | cut -d \' \' -f 4)',
+      'if [ -z "$swap_total" ] || [ "$swap_total" -eq 0 ]; then',
+      '    echo "Aviso: El sistema no tiene memoria Swap asignada (0 MB)."',
+      'else',
+      '    porc_libre=$((swap_libre * 100 / swap_total))',
+      '    echo "Swap Total: ${swap_total}MB | Swap Libre: ${swap_libre}MB | Libre: $porc_libre%"',
+      'fi',
+      '',
+    ].join('\n');
+    store.createFile('/home/usuario/swap.sh', script);
+    const r = executeCommand('bash swap.sh');
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('Swap Total: 2048MB | Swap Libre: 1592MB | Libre: 77%');
+    expect(r.stdout).not.toContain('no tiene memoria Swap');
+  });
+});

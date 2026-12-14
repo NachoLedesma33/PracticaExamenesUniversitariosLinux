@@ -102,6 +102,18 @@ const manPages: Record<string, ManPage> = {
     options: [],
     examples: ['echo "Hola Mundo"', 'echo $HOME', 'echo hola > archivo'],
   },
+  printf: {
+    name: 'printf', section: '1', synopsis: 'printf FORMATO [ARGUMENTOS...]',
+    description: 'Imprime el FORMATO con escapes (\\n, \\t) y directivas %s %d %c %f %% con ancho/precisión (ej. %05d, %-10s). Si sobran argumentos, el formato se reutiliza.',
+    options: [
+      { flag: '%s / %b', desc: 'Cadena / cadena con escapes interpretados' },
+      { flag: '%d %i %u %x %o', desc: 'Enteros decimal, sin signo, hexadecimal, octal' },
+      { flag: '%c', desc: 'Primer carácter del argumento' },
+      { flag: '%f %e %g', desc: 'Punto flotante' },
+    ],
+    examples: ['printf "Hola %s\\n" mundo', 'printf "%05d" 42', 'printf "[%s]=%d\\n" clave 7'],
+    seeAlso: ['echo'],
+  },
   grep: {
     name: 'grep', section: '1', synopsis: 'grep [OPCIONES] PATRÓN [ARCHIVO]...',
     description: 'Busca patrones en archivos o en la entrada estándar. Muestra las líneas que coinciden.',
@@ -1110,7 +1122,7 @@ Visualización:
   cat, head, tail, less, more, wc
 
 Filtros y procesamiento:
-  grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, awk
+  grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, printf, awk
 
 Comparación de archivos:
   diff, cmp
