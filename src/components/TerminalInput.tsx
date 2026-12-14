@@ -423,7 +423,7 @@ export function TerminalInput() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              className="flex-1 bg-transparent border-none outline-none text-[var(--color-terminal-green)] font-mono text-sm caret-[var(--color-terminal-cyan)] placeholder:text-[var(--color-terminal-dim)]"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[var(--color-terminal-green)] font-mono text-sm caret-[var(--color-terminal-cyan)] placeholder:text-[var(--color-terminal-dim)]"
               placeholder={interactivePrompt !== null ? 'Escribí la respuesta y Enter · Ctrl+D termina · Ctrl+C cancela' : 'Escribí el contenido... (Ctrl+D para guardar)'}
               autoFocus
               spellCheck={false}
@@ -433,14 +433,14 @@ export function TerminalInput() {
           </>
         ) : (
           <>
-            <span className="text-[var(--color-terminal-green)] shrink-0 text-sm font-mono whitespace-nowrap">{user}@{hostname}:{cwd}$</span>
+            <span className="text-[var(--color-terminal-green)] min-w-0 max-w-[45%] truncate text-sm font-mono">{user}@{hostname}:{cwd}$</span>
             <input
               ref={inputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              className="flex-1 bg-transparent border-none outline-none text-[var(--color-terminal-fg)] font-mono text-sm caret-[var(--color-terminal-cyan)] placeholder:text-[var(--color-terminal-dim)]"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[var(--color-terminal-fg)] font-mono text-sm caret-[var(--color-terminal-cyan)] placeholder:text-[var(--color-terminal-dim)]"
               placeholder=""
               autoFocus
               spellCheck={false}

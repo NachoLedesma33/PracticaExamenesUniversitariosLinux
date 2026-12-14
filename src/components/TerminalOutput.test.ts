@@ -38,4 +38,12 @@ describe('TerminalOutput empty feedback', () => {
 
     expect(html).not.toContain('[sin salida]');
   });
+
+  it('wraps long lines and scrolls its own container (no horizontal shift on narrow screens)', () => {
+    const html = render([entry('echo hola', 'hola\n')]);
+
+    expect(html).toContain('whitespace-pre-wrap');
+    expect(html).toContain('overflow-y-auto');
+    expect(html).not.toContain('whitespace-pre"');
+  });
 });

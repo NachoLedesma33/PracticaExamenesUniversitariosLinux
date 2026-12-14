@@ -31,10 +31,14 @@ export interface UISlice {
   closeEditor: () => void;
 }
 
+// En pantallas angostas (<lg) los paneles son overlays: arrancan cerrados para que la terminal tenga el ancho completo.
+const narrowViewport =
+  typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
+
 export const createUISlice: StateCreator<UISlice> = (set) => ({
   theme: 'dark',
-  sidebarOpen: true,
-  challengePanelOpen: true,
+  sidebarOpen: !narrowViewport,
+  challengePanelOpen: !narrowViewport,
   panelLayout: 'default',
   selectedNodePath: null,
   editorSession: null,

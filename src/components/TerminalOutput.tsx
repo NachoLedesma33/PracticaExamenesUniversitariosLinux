@@ -5,15 +5,17 @@ import type { HistoryEntry } from '../store/slices/historySlice';
 export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
   const storeHistory = useTerminalStore((s) => s.history);
   const history = entries ?? storeHistory;
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
+  // Scroll solo vertical del propio contenedor: scrollIntoView propagaba scroll horizontal a los ancestros en pantallas angostas.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = containerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [history]);
 
   if (history.length === 0) {
     return (
-      <div className="p-3 text-sm font-mono leading-relaxed whitespace-pre">
+      <div ref={containerRef} className="p-3 text-sm font-mono leading-relaxed whitespace-pre-wrap h-full overflow-y-auto">
         <span className="text-terminal-cyan">Bienvenido al simulador de terminal Linux.</span>
         <span className="text-terminal-dim"> Escribí 'help' para ver comandos disponibles.</span>
       </div>
@@ -21,7 +23,7 @@ export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
   }
 
   return (
-    <div className="p-3 text-sm font-mono leading-relaxed whitespace-pre">
+    <div ref={containerRef} className="p-3 text-sm font-mono leading-relaxed whitespace-pre-wrap h-full overflow-y-auto">
       {history.map((entry, i) => (
         <div key={i}>
           {entry.command && (
@@ -42,7 +44,6 @@ export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
           )}
         </div>
       ))}
-      <div ref={bottomRef} />
     </div>
   );
 }

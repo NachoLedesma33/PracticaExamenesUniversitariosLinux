@@ -55,7 +55,7 @@ export function Layout() {
 
       <div className="flex-1 flex overflow-hidden gap-0.5 p-1">
         {sidebarOpen && (
-          <aside className={`w-80 shrink-0 overflow-hidden rounded-xl flex flex-col sidebar-fg ${
+          <aside className={`w-80 shrink-0 overflow-hidden rounded-xl flex flex-col sidebar-fg max-lg:fixed max-lg:top-12 max-lg:bottom-1 max-lg:left-1 max-lg:z-40 max-lg:w-[86vw] max-lg:max-w-80 max-lg:shadow-2xl ${
             isDark ? 'glass' : 'bg-white/80 backdrop-blur-md border border-surface-200'
           }`}>
             <LeftPanel />
@@ -67,7 +67,7 @@ export function Layout() {
         </main>
 
         {challengePanelOpen && (
-          <aside className={`w-80 shrink-0 overflow-hidden rounded-xl sidebar-fg ${
+          <aside className={`w-80 shrink-0 overflow-hidden rounded-xl sidebar-fg max-lg:fixed max-lg:top-12 max-lg:bottom-1 max-lg:right-1 max-lg:z-40 max-lg:w-[86vw] max-lg:max-w-80 max-lg:shadow-2xl ${
             isDark ? 'glass' : 'bg-white/80 backdrop-blur-md border border-surface-200'
           }`}>
             <RightPanel />
