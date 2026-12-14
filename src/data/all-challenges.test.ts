@@ -13,7 +13,7 @@ beforeEach(() => {
   const store = useTerminalStore.getState();
   store.resetFS();
   store.setCurrentChallenge(null);
-  (store as any).clearHistory?.();
+  store.clearHistory();
   // resetFS no toca cwd/user ni la cola de confirmaciones: sin esto, el
   // estado fugado entre ejercicios contamina a los siguientes.
   store.setCwd('/home/usuario');
@@ -25,7 +25,7 @@ function loadChallenge(ch: Challenge) {
   const store = useTerminalStore.getState();
   store.importChallenges([ch]);
   store.setCurrentChallenge(ch.id);
-  if (ch.initialState) ch.initialState(store as any);
+  if (ch.initialState) ch.initialState(store);
   return store;
 }
 
@@ -44,7 +44,7 @@ async function solve(ch: Challenge) {
   }
   const r = executeCommand(ch.solutionHint);
   let exitCode = r.exitCode;
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   if (store.pendingConfirm) {
     const r2 = executeCommand('s');
     exitCode = r2.exitCode;

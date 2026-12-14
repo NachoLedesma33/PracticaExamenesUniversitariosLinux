@@ -1,4 +1,5 @@
 import type { Challenge } from '../types';
+import type { StoreType } from '../store/useTerminalStore';
 import {
   fileExists, dirExists, fileContains, fileMode, cwdIs, allOf, sameInode,
 } from '../utils/validators';
@@ -8,9 +9,9 @@ const HOME = '/home/usuario';
 const DIRE = HOME + '/dire';
 const GRUPO = DIRE + '/grupo';
 
-function goHome(s: any) { s.setCwd(HOME); }
-function goDire(s: any) { s.setCwd(DIRE); }
-function goGrupo(s: any) { s.setCwd(GRUPO); }
+function goHome(s: StoreType) { s.setCwd(HOME); }
+function goDire(s: StoreType) { s.setCwd(DIRE); }
+function goGrupo(s: StoreType) { s.setCwd(GRUPO); }
 
 export const PARCIAL_1_CHALLENGES: Challenge[] = [
 

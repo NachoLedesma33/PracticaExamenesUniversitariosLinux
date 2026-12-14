@@ -1,4 +1,5 @@
 import type { Challenge } from '../types';
+import type { StoreType } from '../store/useTerminalStore';
 import {
   fileExists,
   dirExists,
@@ -18,7 +19,7 @@ import { VARIANTE_CHALLENGES } from './variantes';
 
 const HOME = '/home/usuario';
 
-function goHome(store: any) {
+function goHome(store: StoreType) {
   store.setCwd('/home/usuario');
 }
 
@@ -601,7 +602,7 @@ export const challenges: Challenge[] = [
     instruction: 'Copia todos los archivos .md de /home/usuario a /home/usuario/documentos.',
     hint: 'Usa cp con *.md.',
     solutionHint: 'cp *.md documentos/',
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       if (!s.getNode('/home/usuario/README.md')) s.createFile('/home/usuario/README.md', '# Proyecto\nDocumento principal del proyecto.\n');
       if (!s.getNode('/home/usuario/apuntes.md')) s.createFile('/home/usuario/apuntes.md', '# Apuntes\nNotas de la materia.\n');
