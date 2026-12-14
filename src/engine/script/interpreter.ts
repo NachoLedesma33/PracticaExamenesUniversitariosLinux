@@ -42,6 +42,8 @@ interface Ctx {
   lastExitCode: number;
   steps: number;
   subDepth: number;
+  /** true cuando un `read` se quedó sin líneas (EOF de stdin). */
+  readEOF: boolean;
 }
 
 const MAX_STEPS = 10000;
@@ -407,9 +409,12 @@ function runSimple(ctx: Ctx, rawLine: string): number {
     const pm = line.match(/-p\s+("[^"]*"|'[^']*'|\S+)/);
     if (pm) prompt = expand(ctx, pm[1].replace(/^["']|["']$/g, ''));
     if (prompt) ctx.stdout.push(prompt);
-    const val = ctx.inputQueue.shift() ?? '';
-    ctx.vars[varName] = val;
-    return finish(ctx.inputQueue.length >= 0 && val === '' && (ctx as any)._readEOF ? 1 : 0);
+    const val = ctx.inputQueue.shift();
+    const eof = val === undefined;
+    if (eof) ctx.readEOF = true;
+    ctx.vars[varName] = val ?? '';
+    // Igual que bash: EOF (sin líneas) -> exit 1; línea vacía -> exit 0.
+    return finish(eof ? 1 : 0);
   }
   if (w0 === 'return') {
     const n = parseInt(splitWords(expand(ctx, line))[1] ?? '', 10);
@@ -474,11 +479,15 @@ function execStmt(ctx: Ctx, s: Stmt): void {
     case 'while': {
       for (;;) {
         tick(ctx);
+        const eofBeforeCond = ctx.readEOF;
         const code = runSimple(ctx, s.cond);
         const enter = s.until ? code !== 0 : code === 0;
         if (!enter) break;
         try { execBlock(ctx, s.body); }
         catch (e) { if (e instanceof FlowSignal && e.type === 'break') break; if (e instanceof FlowSignal && e.type === 'continue') continue; throw e; }
+        // Sin entrada restante, otro `read` solo repetiría EOF: cortar el loop
+        // (en una terminal real esto sería un menú esperando para siempre).
+        if (!eofBeforeCond && ctx.readEOF) break;
       }
       return;
     }
@@ -514,6 +523,7 @@ export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
     lastExitCode: 0,
     steps: 0,
     subDepth: 0,
+    readEOF: false,
   };
   let exitCode = 0;
   try {

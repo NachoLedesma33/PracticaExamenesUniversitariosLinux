@@ -150,3 +150,86 @@ describe('editor save over the VFS', () => {
     expect(store.readFile('/home/usuario/nuevo.txt')).toBe('linea 1\n');
   });
 });
+
+describe('interactive menu scripts (while + read + case)', () => {
+  const store = () => useTerminalStore.getState() as any;
+  const MENU = [
+    '#!/bin/bash',
+    'while true',
+    'do',
+    '    echo "========================================="',
+    '    echo "       MENU - PROCESOS Y DISCO           "',
+    '    echo "========================================="',
+    '    read -p "Ingrese su opción: " op',
+    '    case $op in',
+    '        a|A)',
+    '            echo "Top 5 procesos por consumo de memoria:"',
+    '            ps aux --sort=-%mem | head -n 6',
+    '            ;;',
+    '        b|B)',
+    '            read -p "Ingrese el PID del proceso a finalizar: " pid',
+    '            if ! [[ "$pid" =~ ^[0-9]+$ ]]; then',
+    '                echo "Error: El PID debe ser un número entero."',
+    '                continue',
+    '            fi',
+    '            ;;',
+    '        c|C)',
+    '            echo "Estado del espacio en disco:"',
+    '            df -h',
+    '            ;;',
+    '        e|E)',
+    '            echo "Saliendo..."',
+    '            break',
+    '            ;;',
+    '        *)',
+    '            echo "Error: Opción no válida."',
+    '            ;;',
+    '    esac',
+    '    echo ""',
+    'done',
+    '',
+  ].join('\n');
+
+  const count = (s: string, needle: string) => (s.match(new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? []).length;
+
+  it('opciones a y c se ejecutan; e sale', () => {
+    store().createFile('/home/usuario/archivo', MENU);
+    const a = executeCommand('sh archivo', { inputQueue: ['a', 'e'] });
+    expect(a.stdout).toContain('Top 5 procesos por consumo de memoria:');
+    expect(a.stdout).toContain('Saliendo...');
+    expect(count(a.stdout, 'Opción no válida')).toBe(0);
+
+    const c = executeCommand('sh archivo', { inputQueue: ['c', 'e'] });
+    expect(c.stdout).toContain('Estado del espacio en disco:');
+    expect(c.stdout).toContain('/dev/sda1');
+    expect(c.stdout).toContain('Saliendo...');
+  });
+
+  it('rama b: PID invalido avisa y el menu continua hasta e', () => {
+    store().createFile('/home/usuario/archivo', MENU);
+    const r = executeCommand('sh archivo', { inputQueue: ['b', 'abc', 'e'] });
+    expect(r.stdout).toContain('Error: El PID debe ser un número entero.');
+    expect(r.stdout).toContain('Saliendo...');
+  });
+
+  it('sin entrada (EOF): no entra en loop infinito de invalidas', () => {
+    store().createFile('/home/usuario/archivo', MENU);
+    const r = executeCommand('sh archivo', { inputQueue: [] });
+    expect(count(r.stdout, 'MENU - PROCESOS Y DISCO')).toBe(1);
+    expect(count(r.stdout, 'Opción no válida')).toBe(1);
+    expect(r.stdout.length).toBeLessThan(3000);
+  });
+
+  it('EOF despues de una opcion valida: corta sin repetir la accion', () => {
+    store().createFile('/home/usuario/archivo', MENU);
+    const r = executeCommand('sh archivo', { inputQueue: ['c'] });
+    expect(count(r.stdout, 'Estado del espacio en disco:')).toBe(1);
+    expect(count(r.stdout, 'Opción no válida')).toBe(1);
+  });
+
+  it('read en EOF devuelve exit 1; con linea devuelve 0', () => {
+    store().createFile('/home/usuario/lee.sh', 'read -p "x: " v\necho "cod=$?"\n');
+    expect(executeCommand('bash lee.sh', { inputQueue: [] }).stdout).toContain('cod=1');
+    expect(executeCommand('bash lee.sh', { inputQueue: ['hola'] }).stdout).toContain('cod=0');
+  });
+});

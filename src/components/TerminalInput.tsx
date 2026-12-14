@@ -227,7 +227,7 @@ export function TerminalInput() {
       setScriptStdinBuffer('');
       addToHistory({
         command: cmd,
-        output: 'El script espera entrada por teclado. Escribí las líneas y presioná Ctrl+D para ejecutarlo.',
+        output: 'El script espera entrada por teclado. Escribí cada línea y presioná Enter; al terminar, Ctrl+D ejecuta el script con todas las líneas.',
         timestamp: Date.now(),
         exitCode: 0,
       });
@@ -284,7 +284,9 @@ export function TerminalInput() {
     if (scriptStdinMode) {
       if (e.ctrlKey && e.key === 'd') {
         e.preventDefault();
-        const lines = scriptStdinBuffer.split('\n');
+        // Incluir la línea en curso aunque todavía no se haya presionado Enter.
+        const pending = input ? input + '\n' : '';
+        const lines = (scriptStdinBuffer + pending).split('\n');
         if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
         const result = executeCommand(scriptStdinCommand, { inputQueue: lines });
         addToHistory({
@@ -321,8 +323,10 @@ export function TerminalInput() {
         e.preventDefault();
         const resolvedTarget = resolveCaptureTarget(cwd, captureTarget);
 
-        createFile(resolvedTarget, captureBuffer);
-        const historyEntry = buildCaptureHistoryEntry(captureTarget, captureBuffer);
+        // Incluir la línea en curso aunque todavía no se haya presionado Enter.
+        const text = captureBuffer + (input ? input + '\n' : '');
+        createFile(resolvedTarget, text);
+        const historyEntry = buildCaptureHistoryEntry(captureTarget, text);
         addToHistory({
           command: historyEntry.command,
           output: historyEntry.output,
@@ -437,12 +441,12 @@ export function TerminalInput() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               className="flex-1 bg-transparent border-none outline-none text-[var(--color-terminal-green)] font-mono text-sm caret-[var(--color-terminal-cyan)] placeholder:text-[var(--color-terminal-dim)]"
-              placeholder={scriptStdinMode ? 'Escribí la entrada del script... (Ctrl+D para ejecutar)' : 'Escribí el contenido... (Ctrl+D para guardar)'}
+              placeholder={scriptStdinMode ? 'Escribí una línea y Enter por cada entrada... (Ctrl+D ejecuta)' : 'Escribí el contenido... (Ctrl+D para guardar)'}
               autoFocus
               spellCheck={false}
               autoComplete="off"
             />
-            <span className="text-[10px] text-[var(--color-terminal-dim)] font-mono shrink-0">{scriptStdinMode ? 'Ctrl+D → ejecutar' : 'Ctrl+D → guardar'}</span>
+            <span className="text-[10px] text-[var(--color-terminal-dim)] font-mono shrink-0">{scriptStdinMode ? `${scriptStdinBuffer.split('\n').filter(Boolean).length} líneas · Ctrl+D → ejecutar` : 'Ctrl+D → guardar'}</span>
           </>
         ) : (
           <>
