@@ -79,6 +79,9 @@ function stripComment(line: string): string {
 function splitWords(s: string): string[] {
   const out: string[] = [];
   let cur = '';
+  // Un token entrecomillado vacío ("") también es un token: sin esto,
+  // `[ -z "$var" ]` con var vacía perdía el operando.
+  let hasToken = false;
   let quote: string | null = null;
   let parens = 0;
   for (let i = 0; i < s.length; i++) {
@@ -88,16 +91,17 @@ function splitWords(s: string): string[] {
       else cur += c;
       continue;
     }
-    if (c === "'" || c === '"') { quote = c; continue; }
-    if (c === '(') { parens++; cur += c; continue; }
-    if (c === ')') { parens = Math.max(0, parens - 1); cur += c; continue; }
+    if (c === "'" || c === '"') { quote = c; hasToken = true; continue; }
+    if (c === '(') { parens++; cur += c; hasToken = true; continue; }
+    if (c === ')') { parens = Math.max(0, parens - 1); cur += c; hasToken = true; continue; }
     if (/\s/.test(c) && parens === 0) {
-      if (cur) { out.push(cur); cur = ''; }
+      if (hasToken) { out.push(cur); cur = ''; hasToken = false; }
       continue;
     }
     cur += c;
+    hasToken = true;
   }
-  if (cur) out.push(cur);
+  if (hasToken) out.push(cur);
   return out;
 }
 
@@ -274,7 +278,9 @@ function tick(ctx: Ctx): void {
 
 // ---------- test / [ ] ----------
 function evalTest(ctx: Ctx, raw: string): number {
-  const expanded = expand(ctx, raw);
+  // keepQuotes: "$var" vacía debe llegar como token vacío (para -z/-n/=),
+  // no evaporarse; splitWords quita las comillas conservando el token.
+  const expanded = expandText(raw, expandCtx(ctx), (c) => execSub(ctx, c), true);
   const tokens = splitWords(expanded);
   let t = tokens;
   if (t[0] === 'test') t = t.slice(1);
@@ -295,6 +301,9 @@ function evalTest(ctx: Ctx, raw: string): number {
     }
     if (expr.length === 2) {
       const [op, v] = expr;
+      // Operando vacío: -z es verdadero; el resto (incl. -f/-d/…) falso.
+      // (resolvePath(cwd, "") daría el cwd: un directorio, engañoso.)
+      if (v === '') return op === '-z';
       const store = useTerminalStore.getState() as any;
       const resolved = resolvePath(store.cwd, v);
       const node = typeof store.getNodeResolved === 'function' ? store.getNodeResolved(resolved) : store.getNode(resolved);
@@ -323,6 +332,7 @@ function evalTest(ctx: Ctx, raw: string): number {
       const [a, op, b] = expr;
       const store = useTerminalStore.getState() as any;
       if (op === '-nt' || op === '-ot' || op === '-ef') {
+        if (a === '' || b === '') return false;
         const na = store.getNode(resolvePath(store.cwd, a));
         const nb = store.getNode(resolvePath(store.cwd, b));
         if (op === '-ef') return !!na && !!nb && na.inode === nb.inode;
@@ -487,8 +497,15 @@ function execStmt(ctx: Ctx, s: Stmt): void {
       return;
     }
     case 'for': {
-      const expandedWords = expand(ctx, s.words);
-      let words = splitWords(expandedWords);
+      // "$@" / "$*" solos: un token por argumento (no la unión con espacios).
+      const trimmedWords = s.words.trim();
+      let words: string[];
+      if (trimmedWords === '"$@"' || trimmedWords === '"$*"') {
+        words = [...ctx.args];
+      } else {
+        const expandedWords = expandText(s.words, expandCtx(ctx), (c) => execSub(ctx, c), true);
+        words = splitWords(expandedWords);
+      }
       if (words.length === 0 && !s.words.includes('$@') && !s.words.includes('$*')) words = [];
       words = expandGlobs(words, words.map(() => false));
       for (const w of words) {

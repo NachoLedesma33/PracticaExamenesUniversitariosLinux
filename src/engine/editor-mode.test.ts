@@ -255,3 +255,91 @@ describe('swap detection pipeline (script del usuario)', () => {
     expect(r.stdout).not.toContain('no tiene memoria Swap');
   });
 });
+
+describe('variante 11 completa (script del usuario)', () => {
+  const scriptVariante11 = [
+    '#!/bin/bash',
+    'primero="$1"',
+    'while true',
+    'do',
+    '    read -p "Ingrese su opción: " op',
+    '    case $op in',
+    '        a|A)',
+    '            swap_total=$(free -m | grep "^Swap:" | tr -s \' \' | cut -d \' \' -f 2)',
+    '            swap_libre=$(free -m | grep "^Swap:" | tr -s \' \' | cut -d \' \' -f 4)',
+    '            if [ -z "$swap_total" ] || [ "$swap_total" -eq 0 ]; then',
+    '                echo "Aviso: El sistema no tiene memoria Swap asignada (0 MB)."',
+    '            else',
+    '                porc_libre=$((swap_libre * 100 / swap_total))',
+    '                echo "Swap Total: ${swap_total}MB | Swap Libre: ${swap_libre}MB | Libre: $porc_libre%"',
+    '            fi',
+    '            ;;',
+    '        b|B)',
+    '            if [ -z "$primero" ]; then',
+    '                echo "Error: No se recibió ningún parámetro posicional."',
+    '            elif [ ! -f "$primero" ]; then',
+    '                echo "Error: El primer parámetro \'$primero\' no es un archivo regular."',
+    '            else',
+    '                inodo=$(ls -i "$primero" | tr -s \' \' | cut -d \' \' -f 1)',
+    '                echo "Buscando en /tmp archivos con i-nodo $inodo:"',
+    '                find /tmp -inum "$inodo" 2>/dev/null',
+    '            fi',
+    '            ;;',
+    '        c|C)',
+    '            read -p "Ingrese el nombre de usuario: " usu',
+    '            while [ -z "$usu" ] || ! grep -q "^$usu:" /etc/passwd',
+    '            do',
+    '                echo "Error: El usuario \'$usu\' no existe."',
+    '                read -p "Ingrese nuevamente el usuario: " usu',
+    '            done',
+    '            cant_proc=$(ps -u "$usu" --no-headers | wc -l)',
+    '            echo "El usuario \'$usu\' tiene $cant_proc proceso(s) activo(s)."',
+    '            ;;',
+    '        d|D)',
+    '            echo "Saliendo del programa..."',
+    '            break',
+    '            ;;',
+    '        *)',
+    '            echo "Error: Opción no válida."',
+    '            ;;',
+    '    esac',
+    '    echo ""',
+    'done',
+    '',
+  ].join('\n');
+
+  it('sin parametro: opcion b ejecuta la primera validacion (-z), no el elif', () => {
+    const store = useTerminalStore.getState() as any;
+    store.createFile('/home/usuario/variante11.sh', scriptVariante11);
+    const r = executeCommand('bash variante11.sh', { inputQueue: ['b', 'c', '', 'usuario', 'a', 'd'] });
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('Error: No se recibió ningún parámetro posicional.');
+    expect(r.stdout).not.toContain('no es un archivo regular');
+    // opcion c: usuario vacio reintenta y luego cuenta procesos
+    expect(r.stdout).toContain("Error: El usuario '' no existe.");
+    expect(r.stdout).toContain("El usuario 'usuario' tiene");
+    expect(r.stdout).toContain('proceso(s) activo(s).');
+    // opcion a: swap detectada
+    expect(r.stdout).toContain('Swap Total: 2048MB | Swap Libre: 1592MB | Libre: 77%');
+  });
+
+  it('con archivo existente: opcion b busca por i-nodo en /tmp', () => {
+    const store = useTerminalStore.getState() as any;
+    store.createFile('/home/usuario/variante11.sh', scriptVariante11);
+    store.createFile('/home/usuario/existe.txt', 'hola');
+    const r = executeCommand('bash variante11.sh existe.txt', { inputQueue: ['b', 'd'] });
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('Buscando en /tmp archivos con i-nodo');
+    expect(r.stdout).not.toContain('no es un archivo regular');
+    expect(r.stdout).not.toContain('parámetro posicional');
+  });
+
+  it('[ -z "" ] y [ -n "$v" ] conservan el operando vacio entrecomillado', () => {
+    const store = useTerminalStore.getState() as any;
+    store.createFile('/home/usuario/testz.sh', 'if [ -z "" ]; then\n  echo "vacio"\nfi\nv="x"\nif [ -n "$v" ]; then\n  echo "con-valor"\nfi\nif [ "$v" = "x" ]; then\n  echo "igual"\nfi\n');
+    const r = executeCommand('bash testz.sh');
+    expect(r.stdout).toContain('vacio');
+    expect(r.stdout).toContain('con-valor');
+    expect(r.stdout).toContain('igual');
+  });
+});

@@ -66,6 +66,7 @@ function splitSmart(input: string): { cmd: string; op: SegmentOp }[] {
 function splitWordsSimple(s: string): string[] {
   const out: string[] = [];
   let cur = '';
+  let hasToken = false;
   let quote: string | null = null;
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
@@ -74,13 +75,15 @@ function splitWordsSimple(s: string): string[] {
       else cur += c;
     } else if (c === '"' || c === "'") {
       quote = c;
+      hasToken = true;
     } else if (/\s/.test(c)) {
-      if (cur) { out.push(cur); cur = ''; }
+      if (hasToken) { out.push(cur); cur = ''; hasToken = false; }
     } else {
       cur += c;
+      hasToken = true;
     }
   }
-  if (cur) out.push(cur);
+  if (hasToken) out.push(cur);
   return out;
 }
 

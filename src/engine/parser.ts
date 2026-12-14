@@ -35,7 +35,8 @@ function tokenize(input: string): Token[] {
   let escaped = false;
 
   const flush = () => {
-    if (current) tokens.push({ v: current, q: currentQuoted });
+    // currentQuoted con current vacío = argumento "" explícito: se conserva.
+    if (current || currentQuoted) tokens.push({ v: current, q: currentQuoted });
     current = '';
     currentQuoted = false;
   };
