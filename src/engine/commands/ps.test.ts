@@ -21,7 +21,7 @@ describe('ps', () => {
     const r = executeCommand('ps -aef');
 
     expect(r.exitCode).toBe(0);
-    expect(r.stdout).toContain('USER       PID  PPID  %CPU %MEM');
+    expect(r.stdout).toContain('UID        PID  PPID');
     expect(r.stdout).toContain('ps -aef');
   });
 
@@ -37,6 +37,6 @@ describe('ps', () => {
     const r = executeCommand('ps aux');
 
     expect(r.exitCode).toBe(0);
-    expect(r.stdout).toContain('STIME TTY          TIME CMD');
+    expect(r.stdout).toContain('VSZ   RSS TTY      STAT STIME   TIME COMMAND');
   });
 });

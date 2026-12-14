@@ -15,6 +15,8 @@ export interface ExpandContext {
   args: string[];
   scriptName: string;
   lastExitCode: number;
+  /** PID del último trabajo en segundo plano ($!), si hubo. */
+  lastBgPid?: number;
 }
 
 export function defaultVars(): Record<string, string> {
@@ -260,6 +262,12 @@ export function expandText(
       i++;
       continue;
     }
+    // En comillas dobles, \$ \` \" \\ son el carácter literal (como en bash)
+    if (c === '\\' && inDouble && !inSingle && '$`"\\'.includes(input[i + 1] ?? '')) {
+      out += input[i + 1];
+      i += 2;
+      continue;
+    }
     if (c === '`' && !inSingle) {
       const end = input.indexOf('`', i + 1);
       if (end >= 0) {
@@ -274,7 +282,14 @@ export function expandText(
         const open = i + 1; // '(' externo
         const close = findMatchingParen(input, open);
         if (close > i) {
-          const expr = input.slice(i + 3, close - 1);
+          const rawExpr = input.slice(i + 3, close - 1);
+          // Parámetros especiales dentro de $((...)): $# $@ $* $? $0 $! $-
+          const expr = rawExpr
+            .replace(/\$#/g, String(ctx.args.length))
+            .replace(/\$[@*]/g, ctx.args.join(' '))
+            .replace(/\$\?/g, String(ctx.lastExitCode))
+            .replace(/\$!/g, ctx.lastBgPid !== undefined ? String(ctx.lastBgPid) : '0')
+            .replace(/\$0(?![0-9A-Za-z_])/g, '0');
           out += String(evalArithmetic(expr, ctx.vars));
           i = close + 1;
           continue;
@@ -304,7 +319,7 @@ export function expandText(
       if (nextCh === '?') { out += String(ctx.lastExitCode); i += 2; continue; }
       if (nextCh === '#') { out += String(ctx.args.length); i += 2; continue; }
       if (nextCh === '@' || nextCh === '*') { out += ctx.args.join(' '); i += 2; continue; }
-      if (nextCh === '!') { out += ''; i += 2; continue; }
+      if (nextCh === '!') { out += ctx.lastBgPid !== undefined ? String(ctx.lastBgPid) : ''; i += 2; continue; }
       if (nextCh === '-') { out += 'himBH'; i += 2; continue; }
       if (/[0-9]/.test(nextCh)) {
         const n = parseInt(nextCh, 10);

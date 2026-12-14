@@ -103,6 +103,8 @@ import { logout } from './logout';
 import { groups } from './groups';
 import { id } from './id';
 import { passwd } from './passwd';
+import { sleep } from './sleep';
+import { realpath } from './realpath';
 
 export const commandRegistry: Record<string, CommandHandler> = {};
 
@@ -239,3 +241,5 @@ register(logout);
 register(groups);
 register(id);
 register(passwd);
+register(sleep);
+register(realpath);

@@ -15,6 +15,8 @@ export interface ParsedCommand {
 interface Token {
   v: string;
   q: boolean;
+  /** hubo caracteres de glob (* ? [) fuera de comillas: deben expandirse */
+  glob?: boolean;
 }
 
 /** Comandos cuyas opciones son palabras completas: no se parten en flags por carácter. */
@@ -31,14 +33,16 @@ function tokenize(input: string): Token[] {
   const tokens: Token[] = [];
   let current = '';
   let currentQuoted = false;
+  let currentGlob = false;
   let inQuote: string | null = null;
   let escaped = false;
 
   const flush = () => {
     // currentQuoted con current vacío = argumento "" explícito: se conserva.
-    if (current || currentQuoted) tokens.push({ v: current, q: currentQuoted });
+    if (current || currentQuoted) tokens.push({ v: current, q: currentQuoted, glob: currentGlob });
     current = '';
     currentQuoted = false;
+    currentGlob = false;
   };
 
   for (let i = 0; i < input.length; i++) {
@@ -99,6 +103,7 @@ function tokenize(input: string): Token[] {
       }
       continue;
     }
+    if (c === '*' || c === '?' || c === '[') currentGlob = true;
     current += c;
   }
   if (escaped) current += '\\';
@@ -162,7 +167,9 @@ function parseSingleCommand(input: string): ParsedCommand | null {
 
   const pushArg = (tok: Token) => {
     args.push(tok.v);
-    argQuoted.push(tok.q);
+    // Glob solo se omite si sus caracteres estaban entrecomillados:
+    // en `"$dir"/*` el `*` está fuera de comillas y debe expandir.
+    argQuoted.push(tok.q && !tok.glob);
   };
 
   for (let i = 1; i < tokens.length; i++) {
@@ -184,7 +191,7 @@ function parseSingleCommand(input: string): ParsedCommand | null {
       continue;
     }
 
-    if (t === '--') {
+    if (t === '--' && !quoted) {
       optionsEnded = true;
     } else if (t === '>') {
       if (i + 1 < tokens.length) redirect = { type: '>', target: tokens[++i].v };
@@ -198,7 +205,7 @@ function parseSingleCommand(input: string): ParsedCommand | null {
       stderrRedirect = 'merge';
     } else if (wordOpts && wordOpts.has(t)) {
       pushArg(tokens[i]);
-    } else if (t.startsWith('--')) {
+    } else if (t.startsWith('--') && !quoted) {
       flags.push(t);
     } else if (t.startsWith('-') && t.length > 1 && !quoted) {
       if (/^-\d+$/.test(t) || /[0-9:=]/.test(t) || /^[+-]\d/.test(t)) {

@@ -132,6 +132,22 @@ const manPages: Record<string, ManPage> = {
     examples: ['[ -d /tmp ]', '[ "$op" = "a" ]', '[ ! -e archivo ]'],
     seeAlso: ['test'],
   },
+  sleep: {
+    name: 'sleep', section: '1', synopsis: 'sleep SEGUNDOS',
+    description: 'Pausa la ejecución la cantidad de segundos indicada (acepta sufijos s, m, h, d). En los scripts se usa mucho junto con & para lanzar tareas en segundo plano.',
+    options: [],
+    examples: ['sleep 5', 'sleep 30 &', 'sleep 1m'],
+    seeAlso: ['jobs', 'bg', 'fg'],
+  },
+  realpath: {
+    name: 'realpath', section: '1', synopsis: 'realpath [OPCIONES] RUTA...',
+    description: 'Imprime la ruta absoluta canónica de cada archivo: resuelve . y .. y sigue los enlaces simbólicos hasta el destino final. Falla si el archivo no existe (salvo con -m).',
+    options: [
+      { flag: '-m', desc: 'No exige que la ruta (o sus componentes) existan' },
+    ],
+    examples: ['realpath notas.txt', 'realpath ../datos', 'realpath -m /tmp/nuevo/viejo'],
+    seeAlso: ['pwd', 'readlink'],
+  },
   printf: {
     name: 'printf', section: '1', synopsis: 'printf FORMATO [ARGUMENTOS...]',
     description: 'Imprime el FORMATO con escapes (\\n, \\t) y directivas %s %d %c %f %% con ancho/precisión (ej. %05d, %-10s). Si sobran argumentos, el formato se reutiliza.',
@@ -1146,7 +1162,7 @@ Navegación y listado:
   cd, pwd, ls, find, which
 
 Archivos, directorios y enlaces:
-  touch, mkdir, cp, mv, rm, rmdir, ln
+  touch, mkdir, cp, mv, rm, rmdir, ln, realpath
 
 Visualización:
   cat, head, tail, less, more, wc
@@ -1173,7 +1189,7 @@ Discos, memoria e impresión:
   lpr, lpq, lprm, lpc, lpstat
 
 Procesos:
-  ps, kill, top, nice, renice, jobs, bg, fg
+  ps, kill, top, nice, renice, jobs, bg, fg, sleep
 
 Planificación temporal:
   at, atq, atrm, batch, cron, crontab

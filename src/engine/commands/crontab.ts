@@ -1,6 +1,27 @@
 import type { CommandHandler } from '../../types';
+import { useTerminalStore } from '../../store/useTerminalStore';
 
 const LIST = '# Crontab del usuario\n30 18 * 5 3 ps\n*/30 * 20 * * ps\n40 8 1-5 * * ps\n45 18 */3 8,10,12 * ps\n';
+
+function spoolPath(args: string[], flags: string[]): string {
+  const uIdx = flags.indexOf('-u');
+  const user = uIdx >= 0 ? args[0] : undefined;
+  const store = useTerminalStore.getState() as any;
+  return `/var/spool/cron/crontabs/${user ?? store.user ?? 'usuario'}`;
+}
+
+function validateCrontabText(text: string): string | null {
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const fields = line.split(/\s+/);
+    if (fields.length < 6) return fields[0] ?? line;
+    for (let i = 0; i < 5; i++) {
+      if (!validField(fields[i], FIELDS[i].min, FIELDS[i].max)) return fields[i];
+    }
+  }
+  return null;
+}
 const USAGE = 'uso: crontab [-u usuario] [-l | -e | -r]\n';
 const FIELDS = [
   { min: 0, max: 59 },
@@ -34,7 +55,18 @@ function validField(value: string, min: number, max: number): boolean {
 
 export const crontab: CommandHandler = {
   name: 'crontab',
-  execute: (args, flags = []) => {
+  execute: (args, flags = [], stdin) => {
+    // `crontab -`: instalar crontab desde stdin (guardado en el spool del usuario)
+    if (args.includes('-')) {
+      const text = stdin ?? '';
+      const bad = validateCrontabText(text);
+      if (bad !== null) {
+        return { stdout: '', stderr: `crontab: campo inválido '${bad}'`, exitCode: 1 };
+      }
+      const store = useTerminalStore.getState() as any;
+      store.createFile?.(spoolPath(args, flags), text.endsWith('\n') || text === '' ? text : text + '\n');
+      return { stdout: '', stderr: '', exitCode: 0 };
+    }
     if (args.length >= 6) {
       const fields = args.slice(0, 5);
       const command = [...args.slice(5), ...flags].join(' ');
@@ -47,7 +79,9 @@ export const crontab: CommandHandler = {
     }
 
     if (flags.includes('-l')) {
-      return { stdout: LIST, stderr: '', exitCode: 0 };
+      const store = useTerminalStore.getState() as any;
+      const content = store.readFile?.(spoolPath(args, flags));
+      return { stdout: content ?? LIST, stderr: '', exitCode: 0 };
     }
     if (flags.includes('-e') || flags.includes('-r')) {
       return { stdout: '', stderr: '', exitCode: 0 };

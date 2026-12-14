@@ -11,6 +11,8 @@ export interface ExecuteOptions {
   _depth?: number;
   /** salta expansión de variables y detección de script (usado por el intérprete) */
   skipStringExpansion?: boolean;
+  /** stdin inicial para el pipeline (usado por subshells `(...) | cmd` del intérprete) */
+  stdin?: string;
 }
 
 type SegmentOp = '&&' | '||' | ';' | null;
@@ -303,6 +305,7 @@ export function executeCommand(input: string, opts: ExecuteOptions = {}): Comman
   }
 
   let lastResult: CommandOutput = { stdout: '', stderr: '', exitCode: 0 };
+  let pendingStdin = opts.stdin;
 
   for (const { cmd, op } of parts) {
     if (op === '&&' && lastResult.exitCode !== 0) break;
@@ -322,7 +325,8 @@ export function executeCommand(input: string, opts: ExecuteOptions = {}): Comman
     });
     if (pipeline.length === 0) continue;
 
-    const result = executePipeline(pipeline, segment);
+    const result = executePipeline(pipeline, segment, pendingStdin);
+    pendingStdin = undefined;
     if (background && result.exitCode === 0) {
       lastResult = { ...result, stdout: `[1]+ ${segment} &\n` + result.stdout };
     } else {
@@ -334,12 +338,12 @@ export function executeCommand(input: string, opts: ExecuteOptions = {}): Comman
   return lastResult;
 }
 
-function executePipeline(pipeline: ParsedCommand[], segmentRaw: string): CommandOutput {
+function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialStdin?: string): CommandOutput {
   if (pipeline.length === 0) {
     return { stdout: '', stderr: '', exitCode: 0 };
   }
 
-  let currentInput: string | undefined;
+  let currentInput: string | undefined = initialStdin;
   let lastResult: CommandOutput = { stdout: '', stderr: '', exitCode: 0 };
 
   for (let i = 0; i < pipeline.length; i++) {

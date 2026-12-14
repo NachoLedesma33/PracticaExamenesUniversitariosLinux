@@ -16,44 +16,48 @@ export const sortCmd: CommandHandler = {
   name: 'sort',
   execute: (args, flags, stdin) => {
     const store = useTerminalStore.getState();
-    const reverse = flags.includes('-r') || flags.includes('--reverse');
-    const numeric = flags.includes('-n') || flags.includes('--numeric-sort');
-    const fold = flags.includes('-f') || flags.includes('--ignore-case');
-    const unique = flags.includes('-u');
+    // Flags combinados (-nr, -rn...): la letra puede venir agrupada
+    const hasLetter = (ch: string) => flags.some((f) => /^-[a-zA-Z]/.test(f) && !f.startsWith('--') && f.slice(1).includes(ch));
+    const reverse = hasLetter('r') || flags.includes('--reverse');
+    const numeric = hasLetter('n') || flags.includes('--numeric-sort');
+    const fold = hasLetter('f') || flags.includes('--ignore-case');
+    const unique = hasLetter('u');
     const keySpecs: ReturnType<typeof parseKeySpec>[] = [];
     let separator: string | undefined;
     let outputFile: string | undefined;
 
-    for (let i = 0; i < flags.length; i++) {
-      const flag = flags[i];
-      if (/^-k.+$/.test(flag) && flag.length > 2) keySpecs.push(parseKeySpec(flag.slice(2)));
-      else if (flag === '-t' && i + 1 < flags.length) separator = flags[++i];
+    // Formas pegadas: -k3, -t:, -oARCHIVO
+    for (const flag of flags) {
+      if (/^-k\d/.test(flag)) keySpecs.push(parseKeySpec(flag.slice(2)));
       else if (/^-t./s.test(flag) && flag.length > 2) separator = flag.slice(2);
-      else if (flag === '-o' && i + 1 < flags.length) outputFile = flags[++i];
-      else if (/^-o./s.test(flag) && flag.length > 2) outputFile = flag.slice(2);
-      else if (/^-k\d/.test(flag)) keySpecs.push(parseKeySpec(flag.slice(2)));
+      else if (/^-o./s.test(flag) && flag.length > 2 && !/^-o$/.test(flag)) outputFile = flag.slice(2);
     }
 
-    const fileArgs: string[] = [];
-    let pendingKey = flags.includes('-k');
-    let pendingSep = flags.includes('-t') && separator === undefined;
-    let pendingOut = flags.includes('-o') && outputFile === undefined;
-    for (let i = 0; i < args.length; i++) {
-      if (pendingSep) { separator = args[i]; pendingSep = false; continue; }
-      if (pendingOut) { outputFile = args[i]; pendingOut = false; continue; }
-      if (pendingKey && /^\d+[a-z]*$/.test(args[i])) {
-        keySpecs.push(parseKeySpec(args[i]));
-        pendingKey = false;
-      } else if (args[i] === '-k' && i + 1 < args.length) {
-        keySpecs.push(parseKeySpec(args[++i]));
-      } else if (args[i] === '-t' && i + 1 < args.length && separator === undefined) {
-        separator = args[++i];
-      } else if (args[i] === '-o' && i + 1 < args.length && outputFile === undefined) {
-        outputFile = args[++i];
+    // El parser separa flags y args: los valores de -t/-k/-o quedan en args,
+    // en el mismo orden en que aparecen sus flags. Se consumen en ese orden.
+    const slots: Array<'sep' | 'key' | 'out'> = [];
+    for (const flag of flags) {
+      if (flag === '-t') slots.push('sep');
+      else if (flag === '-k') slots.push('key');
+      else if (flag === '-o') slots.push('out');
+    }
+    const remaining = [...args];
+    for (const slot of slots) {
+      if (remaining.length === 0) break;
+      if (slot === 'key') {
+        // El valor de -k siempre empieza con dígito (2, 2n, 3.1...): se lo
+        // busca entre los args restantes para no comerse un archivo que
+        // el parser haya dejado primero (p. ej. `sort datos -k 2n`).
+        const j = remaining.findIndex((a) => /^\d/.test(a));
+        const val = j >= 0 ? remaining.splice(j, 1)[0] : remaining.shift()!;
+        keySpecs.push(parseKeySpec(val));
+      } else if (slot === 'sep') {
+        separator = remaining.shift();
       } else {
-        fileArgs.push(args[i]);
+        outputFile = remaining.shift();
       }
     }
+    const fileArgs = remaining;
     const filePaths = fileArgs.filter((a) => !a.startsWith('-'));
 
     let content: string | null = null;
@@ -89,7 +93,7 @@ export const sortCmd: CommandHandler = {
           cmp = aVal.localeCompare(bVal);
         }
         if (numeric && !ks.numeric && keySpecs.length === 0) cmp = (parseFloat(a) || 0) - (parseFloat(b) || 0);
-        if (ks.reverse) cmp = -cmp;
+        if (ks.reverse || reverse) cmp = -cmp;
         if (cmp !== 0) return cmp;
       }
       if (keySpecs.length === 0) {
@@ -100,7 +104,7 @@ export const sortCmd: CommandHandler = {
         return reverse ? -cmp : cmp;
       }
       let last = a.localeCompare(b);
-      if (reverse && keySpecs.every((k) => !k.reverse)) last = -last;
+      if (reverse || keySpecs.some((k) => k.reverse)) last = -last;
       return last;
     };
 

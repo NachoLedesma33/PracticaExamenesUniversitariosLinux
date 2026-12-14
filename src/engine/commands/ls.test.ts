@@ -18,7 +18,8 @@ describe('ls', () => {
     const result = ls.execute([], ['-i'])
 
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain(`${inode.toString().padStart(5)} notas.txt`)
+    // ls real alinea la columna al i-nodo más ancho del listado (sin espacio inicial si es el máximo)
+    expect(result.stdout).toContain(`${inode} notas.txt`)
   })
 
   it('shows hidden files with -a', () => {

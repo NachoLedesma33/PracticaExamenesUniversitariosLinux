@@ -14,6 +14,7 @@ import { PARCIAL_2_CHALLENGES } from './parcial2';
 import { PARCIAL_3_CHALLENGES } from './parcial3';
 import { EXAMEN_FINAL_CHALLENGES } from './final';
 import { AUDITORIA_CHALLENGES } from './auditoria';
+import { VARIANTE_CHALLENGES } from './variantes';
 
 const HOME = '/home/usuario';
 
@@ -821,4 +822,5 @@ Gracias por utilizar nuestro programa !!!`,
   ...PARCIAL_3_CHALLENGES,
   ...EXAMEN_FINAL_CHALLENGES,
   ...AUDITORIA_CHALLENGES,
+  ...VARIANTE_CHALLENGES,
 ];

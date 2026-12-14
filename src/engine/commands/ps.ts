@@ -27,6 +27,7 @@ export const ps: CommandHandler = {
     const ttyFilter = ttyIdx >= 0 ? args.find((a) => a !== userFilter && a !== pidFilter) : undefined;
 
     let rows = [...ROWS];
+    if (flags.includes('-r')) rows = rows.filter((r) => r.stat.startsWith('R'));
     if (userFilter) rows = rows.filter((r) => r.user === userFilter);
     if (pidFilter) rows = rows.filter((r) => String(r.pid) === pidFilter);
     if (ttyFilter) rows = rows.filter((r) => r.tty === ttyFilter);
@@ -44,20 +45,28 @@ export const ps: CommandHandler = {
       return r.cmd;
     };
 
+    const efFmt = flags.includes('-f');
     let header: string;
     let lines: string[];
-    if (longFmt) {
+    if (efFmt) {
+      // Formato real de `ps -ef`: UID PID PPID C STIME TTY TIME CMD
+      header = 'UID        PID  PPID  C STIME TTY          TIME CMD';
+      lines = rows.map((r) => `${r.user.padEnd(10)} ${String(r.pid).padStart(5)} ${String(r.ppid).padStart(4)}  0 ${r.stime} ${r.tty.padEnd(8)}   ${r.time} ${cmdShown(r, true)}`);
+    } else if (longFmt) {
       header = 'F S   UID   PID  PPID  C PRI  NI  ADDR SZ  WCHAN  TTY          TIME CMD';
       lines = rows.map((r) => `0 ${r.stat[0]}  ${r.uid}  ${r.pid}  ${r.ppid}  0  80   0  -   512 -      ${r.tty.padEnd(12)} ${r.time} ${cmdShown(r, false)}`);
     } else if (auxLike || userFilter || pidFilter) {
-      header = 'USER       PID  PPID  %CPU %MEM    STIME TTY          TIME CMD';
-      lines = rows.map((r) => `${r.user.padEnd(10)} ${String(r.pid).padStart(5)} ${String(r.ppid).padStart(4)}  ${r.cpu}  ${r.mem}   ${r.stime} ${r.tty.padEnd(12)} ${r.time} ${cmdShown(r, true)}`);
+      // Formato real de `ps aux`: USER PID %CPU %MEM VSZ RSS TTY STAT STIME TIME COMMAND
+      header = 'USER       PID %CPU %MEM    VSZ   RSS TTY      STAT STIME   TIME COMMAND';
+      lines = rows.map((r) => `${r.user.padEnd(10)} ${String(r.pid).padStart(5)} ${r.cpu}  ${r.mem}  51200  2048 ${r.tty.padEnd(8)} ${r.stat.padEnd(4)} ${r.stime} ${r.time} ${cmdShown(r, true)}`);
     } else {
       header = '  PID TTY          TIME CMD';
       lines = rows.map((r) => ` ${String(r.pid).padStart(4)} ${r.tty.padEnd(9)}${r.time} ${cmdShown(r, false)}`);
     }
 
     const out = noHeaders ? lines.join('\n') + (lines.length ? '\n' : '') : [header, ...lines].join('\n') + '\n';
+    // `ps -p <pid>` con pid inexistente: exit 1 (como procps)
+    if (pidFilter && rows.length === 0) return { stdout: out, stderr: '', exitCode: 1 };
     return { stdout: out, stderr: '', exitCode: 0 };
   },
 };

@@ -62,6 +62,13 @@ interface Ctx {
   interactive: boolean;
   /** Opciones de shell activas (set -o / set -e...), para `[[ -o nombre ]]`. */
   options: Set<string>;
+  /** Variables declaradas enteras (`declare -i`): se evalúan como aritmética al asignar. */
+  intVars: Set<string>;
+  /** Variables de solo lectura (`declare -r`). */
+  readonlyVars: Set<string>;
+  /** PID del último trabajo lanzado con `&` ($!). */
+  lastBgPid?: number;
+  bgCounter: number;
 }
 
 const MAX_STEPS = 10000;
@@ -222,10 +229,14 @@ function parseBlock(lines: string[], start: number, stopWords: string[]): { stmt
         const bodyLines: string[] = [];
         if (rest && rest !== ';;') bodyLines.push(rest);
         i++;
-        while (i < lines.length && firstWord(lines[i]) !== 'esac') {
+        let caseDepth = 0;
+        while (i < lines.length && (caseDepth > 0 || firstWord(lines[i]) !== 'esac')) {
           const l = lines[i];
-          if (isCasePatternLine(l, bodyLines)) break;
-          if (l.endsWith(';;')) {
+          // `case` anidado: sus patrones/esac pertenecen al cuerpo, no cortan esta rama
+          if (caseDepth === 0 && isCasePatternLine(l, bodyLines)) break;
+          if (firstWord(l) === 'case') caseDepth++;
+          else if (firstWord(l) === 'esac' && caseDepth > 0) caseDepth--;
+          if (caseDepth === 0 && l.endsWith(';;')) {
             const before = l.slice(0, -2).trim();
             if (before) bodyLines.push(before);
             i++;
@@ -259,7 +270,7 @@ function isCasePatternLine(l: string, bodyLinesSoFar: string[]): boolean {
 
 // ---------- expansión ----------
 function expandCtx(ctx: Ctx): ExpandContext {
-  return { vars: ctx.vars, args: ctx.args, scriptName: ctx.scriptName, lastExitCode: ctx.lastExitCode };
+  return { vars: ctx.vars, args: ctx.args, scriptName: ctx.scriptName, lastExitCode: ctx.lastExitCode, lastBgPid: ctx.lastBgPid };
 }
 
 function execSub(ctx: Ctx, cmd: string): string {
@@ -293,7 +304,10 @@ function evalTest(ctx: Ctx, raw: string): number {
   const tokens = splitWords(expanded);
   let t = tokens;
   if (t[0] === 'test') t = t.slice(1);
-  else if (t[0] === '[') { t = t.slice(1); if (t[t.length - 1] === ']') t = t.slice(0, -1); }
+  else if (t[0] === '[') t = t.slice(1);
+  // Cortar en el `]` de cierre o en un redirect (`[ ... ] 2>/dev/null`)
+  const cutIdx = t.findIndex((tok) => tok === ']' || /^\d?>>?/.test(tok));
+  if (cutIdx >= 0) t = t.slice(0, cutIdx);
   return evaluateTestTokens(t, { vars: ctx.vars, args: ctx.args, options: ctx.options }) ? 0 : 1;
 }
 
@@ -351,6 +365,38 @@ function applySetOptions(ctx: Ctx, line: string): void {
   }
 }
 
+/** Índice del `)` que cierra el `(` en `openIdx` (respeta comillas), o -1. */
+function matchingParen(s: string, openIdx: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = openIdx; i < s.length; i++) {
+    const c = s[i];
+    if (quote) { if (c === quote) quote = null; continue; }
+    if (c === "'" || c === '"') { quote = c; continue; }
+    if (c === '(') depth++;
+    else if (c === ')') { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+
+function splitSemicolons(s: string): string[] {
+  const parts: string[] = [];
+  let cur = '';
+  let quote: string | null = null;
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) { cur += c; if (c === quote) quote = null; continue; }
+    if (c === "'" || c === '"') { quote = c; cur += c; continue; }
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    if (c === ';' && depth === 0) { parts.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+
 // ---------- ejecución de sentencias simples ----------
 function runSimple(ctx: Ctx, rawLine: string): number {
   tick(ctx);
@@ -380,19 +426,52 @@ function runSimple(ctx: Ctx, rawLine: string): number {
   };
 
   // asignaciones y declare/export
-  const assign = line.match(/^(?:(export|declare)\s+(?:-[a-zA-Z]+\s+)?)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s);
+  const assign = line.match(/^(?:(export|declare)\s+((?:-[a-zA-Z]+\s+)*))?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s);
   if (assign && !/\s=/.test(line.slice(0, line.indexOf('=')))) {
-    const value = expand(ctx, assign[3]).trim();
-    ctx.vars[assign[2]] = value;
+    const name = assign[3];
+    const declFlags = assign[2] ?? '';
+    if (assign[1] === 'declare') {
+      if (declFlags.includes('-i')) ctx.intVars.add(name);
+      if (declFlags.includes('-r')) ctx.readonlyVars.add(name);
+    }
+    if (ctx.readonlyVars.has(name) && assign[1] !== 'declare') {
+      ctx.stderr.push(`bash: ${name}: variable de solo lectura\n`);
+      return finish(1);
+    }
+    if (ctx.intVars.has(name) || declFlags.includes('-i')) {
+      // declare -i: el RHS se evalúa como expresión aritmética (p. ej. n=$n+10)
+      ctx.vars[name] = String(evalArithmetic(assign[4].replace(/["']/g, ''), ctx.vars));
+    } else {
+      ctx.vars[name] = expand(ctx, assign[4]).trim();
+    }
     return finish(0);
   }
-  const declareNoAssign = line.match(/^(?:export|declare)\s+(?:-[a-zA-Z]+\s+)?([A-Za-z_][A-Za-z0-9_]*)$/);
-  if (declareNoAssign) return finish(0);
+  const declareNoAssign = line.match(/^(?:export|declare)\s+((?:-[a-zA-Z]+\s+)*)([A-Za-z_][A-Za-z0-9_]*)\s*$/);
+  if (declareNoAssign) {
+    if (line.startsWith('declare')) {
+      if (declareNoAssign[1].includes('-i')) ctx.intVars.add(declareNoAssign[2]);
+      if (declareNoAssign[1].includes('-r')) ctx.readonlyVars.add(declareNoAssign[2]);
+    }
+    return finish(0);
+  }
   if (/^(export|declare)\s/.test(line)) {
-    // export A=1 B=2
-    for (const part of line.replace(/^(export|declare)\s+(?:-[a-zA-Z]+\s+)?/, '').split(/\s+/)) {
+    // export A=1 B=2 (con flags como declare -i A=1)
+    const flagsPart = line.match(/^(?:export|declare)\s+((?:-[a-zA-Z]+\s+)*)/)?.[1] ?? '';
+    for (const part of line.replace(/^(export|declare)\s+(?:-[a-zA-Z]+\s+)*/, '').split(/\s+/)) {
       const m = part.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
-      if (m) ctx.vars[m[1]] = expand(ctx, m[2]);
+      if (m) {
+        if (flagsPart.includes('-i')) { ctx.intVars.add(m[1]); ctx.vars[m[1]] = String(evalArithmetic(m[2].replace(/["']/g, ''), ctx.vars)); }
+        else ctx.vars[m[1]] = expand(ctx, m[2]);
+        if (flagsPart.includes('-r')) ctx.readonlyVars.add(m[1]);
+      }
+    }
+    return finish(0);
+  }
+  if (firstWord(line) === 'unset') {
+    for (const name of splitWords(line).slice(1)) {
+      delete ctx.vars[name];
+      ctx.intVars.delete(name);
+      ctx.readonlyVars.delete(name);
     }
     return finish(0);
   }
@@ -419,13 +498,13 @@ function runSimple(ctx: Ctx, rawLine: string): number {
   if (w0 === 'read') {
     const parts = splitWords(line);
     let prompt = '';
-    let varName = 'REPLY';
+    const varNames: string[] = [];
     let idx = 1;
     while (idx < parts.length) {
       const p = parts[idx];
       if (p === '-p') { prompt = parts[idx + 1] ?? ''; idx += 2; }
       else if (p.startsWith('-')) idx++;
-      else { varName = p; idx++; }
+      else { varNames.push(p); idx++; }
     }
     // El prompt puede venir entrecomillado con espacios: recuperar del texto crudo
     const pm = line.match(/-p\s+("[^"]*"|'[^']*'|\S+)/);
@@ -437,7 +516,15 @@ function runSimple(ctx: Ctx, rawLine: string): number {
     const val = ctx.inputQueue.shift();
     const eof = val === undefined;
     if (eof) ctx.readEOF = true;
-    ctx.vars[varName] = val ?? '';
+    if (varNames.length <= 1) {
+      ctx.vars[varNames[0] ?? 'REPLY'] = val ?? '';
+    } else {
+      // read v1 v2 v3: reparte la línea por espacios; el resto va a la última
+      const words = (val ?? '').split(/\s+/).filter((w) => w.length > 0);
+      varNames.forEach((name, vi) => {
+        ctx.vars[name] = vi < varNames.length - 1 ? (words[vi] ?? '') : words.slice(vi).join(' ');
+      });
+    }
     // Igual que bash: EOF (sin líneas) -> exit 1; línea vacía -> exit 0.
     return finish(eof ? 1 : 0);
   }
@@ -446,10 +533,52 @@ function runSimple(ctx: Ctx, rawLine: string): number {
     throw new FlowSignal('exit', Number.isFinite(n) ? n : 0);
   }
 
+  // Subshell: `(crontab -l 2>/dev/null; echo "$linea") | crontab -`
+  if (line.startsWith('(')) {
+    const close = matchingParen(line, 0);
+    if (close > 0) {
+      const inner = line.slice(1, close);
+      const rest = line.slice(close + 1).trim();
+      const savedVars = ctx.vars;
+      const savedStdout = ctx.stdout;
+      ctx.vars = { ...ctx.vars };
+      ctx.stdout = [];
+      let code = 0;
+      for (const seg of splitSemicolons(inner)) {
+        if (seg.trim()) code = runSimple(ctx, seg);
+      }
+      const captured = ctx.stdout.join('');
+      ctx.vars = savedVars;
+      ctx.stdout = savedStdout;
+      if (!rest) {
+        if (captured) ctx.stdout.push(captured);
+        return finish(code);
+      }
+      if (rest.startsWith('|')) {
+        const outer = expandText(rest.slice(1).trim(), expandCtx(ctx), (c) => execSub(ctx, c), true);
+        const r = executeCommand(outer, { skipStringExpansion: true, stdin: captured });
+        if (r.stdout) ctx.stdout.push(r.stdout);
+        if (r.stderr) ctx.stderr.push(r.stderr.endsWith('\n') ? r.stderr : r.stderr + '\n');
+        return finish(r.exitCode);
+      }
+      if (captured) ctx.stdout.push(captured);
+      return finish(runSimple(ctx, rest));
+    }
+  }
+
+  // Background (`cmd &`): se ejecuta igual y queda registrado en $!
+  let execLine = line;
+  let background = false;
+  if (!execLine.endsWith('&&') && /(^|\s)&\s*$/.test(execLine)) {
+    background = true;
+    execLine = execLine.replace(/\s*&\s*$/, '');
+  }
+
   // keepQuotes: el parser del executor interpreta las comillas (si se quitan
   // antes, un `|` entrecomillado se vuelve pipeline y `\n` pierde la barra).
-  const expandedLine = expandText(line, expandCtx(ctx), (c) => execSub(ctx, c), true);
+  const expandedLine = expandText(execLine, expandCtx(ctx), (c) => execSub(ctx, c), true);
   const r = executeCommand(expandedLine, { skipStringExpansion: true });
+  if (background) ctx.lastBgPid = 5000 + ++ctx.bgCounter;
   if (r.stdout) ctx.stdout.push(r.stdout);
   if (r.stderr) ctx.stderr.push(r.stderr.endsWith('\n') ? r.stderr : r.stderr + '\n');
   return finish(r.exitCode);
@@ -564,6 +693,9 @@ export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
     readEOF: false,
     interactive: opts.interactive ?? false,
     options: new Set<string>(),
+    intVars: new Set<string>(),
+    readonlyVars: new Set<string>(),
+    bgCounter: 0,
   };
   let exitCode = 0;
   let paused = false;

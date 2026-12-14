@@ -38,7 +38,7 @@ export const ls: CommandHandler = {
   aliases: ['ls'],
   execute: (args, flags) => {
     const store = useTerminalStore.getState();
-    const showAll = flags.includes('-a') || flags.includes('--all');
+    const showAll = flags.includes('-a') || flags.includes('-A') || flags.includes('--all');
     const longFormat = flags.includes('-l');
     const showInode = flags.includes('-i');
     const reverse = flags.includes('-r') || flags.includes('--reverse');
@@ -88,11 +88,13 @@ export const ls: CommandHandler = {
       if (longFormat) {
         out += `total ${display.length}\n`;
       }
+      // Ancho de la columna de i-nodos: el del mayor i-nodo listado (como ls real)
+      const inodeWidth = display.reduce((w, n) => Math.max(w, String(childOf(n)?.inode ?? 0).length), 1);
       const lines = display.map((name) => {
         const child = childOf(name);
         const label = name + (classify && !longFormat ? '' : child?.type === 'd' && !longFormat && !classify ? '' : '');
         if (showInode) {
-          const ino = (child?.inode?.toString().padStart(5) ?? '    0');
+          const ino = (child?.inode?.toString().padStart(inodeWidth) ?? '0'.padStart(inodeWidth));
           return longFormat ? `${ino} ${formatLong(child, name)}` : `${ino} ${formatEntry(child, name)}`;
         }
         void label;
@@ -130,8 +132,7 @@ export const ls: CommandHandler = {
       if (dirOnly || node.type !== 'd') {
         const label = args.length > 0 ? arg : resolved;
         let line = formatEntry(node, label);
-        if (showInode && !longFormat) line = `${node.inode.toString().padStart(5)} ${line}`;
-        if (showInode && longFormat) line = `${node.inode.toString().padStart(5)} ${line}`;
+        if (showInode) line = `${node.inode.toString()} ${line}`;
         if (multiple && !firstSection) output += '\n';
         output += line + '\n';
         firstSection = false;

@@ -192,6 +192,8 @@ const BIN: VFSNode = d('bin', {
   'uncompress': f('uncompress', '[binario simulado]'),
   'yes': f('yes', '[binario simulado]'),
 }, true);
+// En un Linux real los binarios de /bin son ejecutables por todos (rwxr-xr-x)
+for (const n of Object.values(BIN.children!)) n.permissions.mode = 'rwxr-xr-x';
 
 const DEV: VFSNode = d('dev', {
   'null': devNode('null', 'c'),
@@ -239,7 +241,7 @@ const VAR: VFSNode = d('var', {
   spool: d('spool', {
     cron: d('cron', {
       crontabs: d('crontabs', {
-        'usuario': f('usuario', '# crontab del usuario\n0 2 * * * /usr/local/bin/backup.sh\n'),
+        'usuario': f('usuario', '# Crontab del usuario\n30 18 * 5 3 ps\n*/30 * 20 * * ps\n40 8 1-5 * * ps\n45 18 */3 8,10,12 * ps\n'),
       }, true),
     }, true),
     mail: d('mail', {
