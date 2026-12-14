@@ -7,6 +7,8 @@ export interface ScriptOptions {
   scriptName: string;
   args: string[];
   inputQueue?: string[];
+  /** Si true, `read` sin líneas en cola pausa la ejecución (modo interactivo). */
+  interactive?: boolean;
 }
 
 export interface ScriptResult {
@@ -14,6 +16,10 @@ export interface ScriptResult {
   stderr: string;
   exitCode: number;
   vars: Record<string, string>;
+  /** true si la ejecución quedó esperando un `read` (solo con interactive). */
+  paused?: boolean;
+  /** Prompt del `read` que espera entrada (para mostrarlo en la UI). */
+  pausedPrompt?: string;
 }
 
 type Stmt =
@@ -32,6 +38,15 @@ class FlowSignal {
   }
 }
 
+/** Señal interna: el script interactivo llegó a un `read` y espera una línea. */
+class PauseForInput extends Error {
+  prompt: string;
+  constructor(prompt: string) {
+    super('pause-for-input');
+    this.prompt = prompt;
+  }
+}
+
 interface Ctx {
   vars: Record<string, string>;
   args: string[];
@@ -44,6 +59,7 @@ interface Ctx {
   subDepth: number;
   /** true cuando un `read` se quedó sin líneas (EOF de stdin). */
   readEOF: boolean;
+  interactive: boolean;
 }
 
 const MAX_STEPS = 10000;
@@ -409,6 +425,9 @@ function runSimple(ctx: Ctx, rawLine: string): number {
     const pm = line.match(/-p\s+("[^"]*"|'[^']*'|\S+)/);
     if (pm) prompt = expand(ctx, pm[1].replace(/^["']|["']$/g, ''));
     if (prompt) ctx.stdout.push(prompt);
+    if (ctx.interactive && ctx.inputQueue.length === 0) {
+      throw new PauseForInput(prompt);
+    }
     const val = ctx.inputQueue.shift();
     const eof = val === undefined;
     if (eof) ctx.readEOF = true;
@@ -524,24 +543,31 @@ export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
     steps: 0,
     subDepth: 0,
     readEOF: false,
+    interactive: opts.interactive ?? false,
   };
   let exitCode = 0;
+  let paused = false;
+  let pausedPrompt = '';
   try {
     execBlock(ctx, parsed.stmts);
     exitCode = ctx.lastExitCode;
   } catch (e) {
-    if (e instanceof FlowSignal) {
+    if (e instanceof PauseForInput) {
+      paused = true;
+      pausedPrompt = e.prompt;
+      exitCode = ctx.lastExitCode;
+    } else if (e instanceof FlowSignal) {
       exitCode = e.type === 'exit' ? e.code : ctx.lastExitCode;
     } else {
       ctx.stderr.push(`bash: error interno: ${(e as Error)?.message ?? e}\n`);
       exitCode = 1;
     }
   }
-  if (ctx.steps > MAX_STEPS) {
+  if (!paused && ctx.steps > MAX_STEPS) {
     ctx.stderr.push('bash: bucle infinito detectado (límite de pasos alcanzado)\n');
     exitCode = 1;
   }
-  return { stdout: ctx.stdout.join(''), stderr: ctx.stderr.join(''), exitCode, vars: { ...ctx.vars } };
+  return { stdout: ctx.stdout.join(''), stderr: ctx.stderr.join(''), exitCode, vars: { ...ctx.vars }, paused, pausedPrompt };
 }
 
 export { evalArithmetic };

@@ -152,8 +152,35 @@ export function getScriptFileForCommand(input: string): ScriptFileRef | null {
   return ref && ref.content !== null ? ref : null;
 }
 
-function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput | null {
+/** Error de ejecución directa (./script sin +x, shebang inválido) o null si puede correr. */
+export function directExecutionError(ref: ScriptFileRef): CommandOutput | null {
+  if (ref.viaShell || ref.content === null) return null;
   const store = useTerminalStore.getState() as any;
+  const node = store.getNodeResolved?.(ref.resolved) ?? store.getNode(ref.resolved);
+  const mode: any = node?.permissions?.mode;
+  const hasExec =
+    typeof mode === 'number' ? (mode & 0o111) !== 0 : typeof mode === 'string' ? mode.includes('x') : false;
+  if (node?.type === '-' && !hasExec) {
+    return { stdout: '', stderr: `bash: ${ref.scriptPathArg}: Permiso denegado`, exitCode: 126 };
+  }
+  const firstLine = ref.content.split('\n')[0] ?? '';
+  if (firstLine.startsWith('#!')) {
+    const tokens = firstLine.slice(2).trim().split(/\s+/).filter(Boolean);
+    const interpToken = tokens[0] ?? '';
+    const interpCmd = interpToken.endsWith('/env') ? (tokens[1] ?? '') : interpToken;
+    const cmdBase = interpCmd.split('/').filter(Boolean).pop() ?? '';
+    if (cmdBase !== 'bash' && cmdBase !== 'sh') {
+      return {
+        stdout: '',
+        stderr: `bash: ${ref.scriptPathArg}: ${interpToken}: intérprete no encontrado`,
+        exitCode: 127,
+      };
+    }
+  }
+  return null;
+}
+
+function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput | null {
   const inputQueue = [...(opts.inputQueue ?? [])];
   const startsWithKeyword = /^(if|for|while|until|case|select)\b/.test(cmdInput.trimStart());
   const isMultiline = /\n/.test(cmdInput) || cmdInput.startsWith('#!') || startsWithKeyword;
@@ -171,36 +198,15 @@ function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput |
       exitCode: 127,
     };
   }
-  if (!ref.viaShell) {
-    // Ejecución directa (./script): requiere permiso +x y shebang válido.
-    const node = store.getNodeResolved?.(ref.resolved) ?? store.getNode(ref.resolved);
-    const mode: any = node?.permissions?.mode;
-    const hasExec =
-      typeof mode === 'number' ? (mode & 0o111) !== 0 : typeof mode === 'string' ? mode.includes('x') : false;
-    if (node?.type === '-' && !hasExec) {
-      return { stdout: '', stderr: `bash: ${ref.scriptPathArg}: Permiso denegado`, exitCode: 126 };
-    }
-    const firstLine = ref.content.split('\n')[0] ?? '';
-    if (firstLine.startsWith('#!')) {
-      const tokens = firstLine.slice(2).trim().split(/\s+/).filter(Boolean);
-      const interpToken = tokens[0] ?? '';
-      const interpCmd = interpToken.endsWith('/env') ? (tokens[1] ?? '') : interpToken;
-      const cmdBase = interpCmd.split('/').filter(Boolean).pop() ?? '';
-      if (cmdBase !== 'bash' && cmdBase !== 'sh') {
-        return {
-          stdout: '',
-          stderr: `bash: ${ref.scriptPathArg}: ${interpToken}: intérprete no encontrado`,
-          exitCode: 127,
-        };
-      }
-    }
-  }
+  // Ejecución directa (./script): requiere permiso +x y shebang válido.
+  const directErr = directExecutionError(ref);
+  if (directErr) return directErr;
   const r = runScriptText(ref.content, { scriptName: ref.scriptPathArg, args: ref.args, inputQueue });
   persistScriptVars(r.vars);
   return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
 }
 
-function persistScriptVars(vars: Record<string, string>): void {
+export function persistScriptVars(vars: Record<string, string>): void {
   const store = useTerminalStore.getState() as any;
   const defaults = defaultVars();
   const changed: Record<string, string> = {};
