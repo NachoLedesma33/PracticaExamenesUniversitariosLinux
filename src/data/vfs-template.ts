@@ -101,12 +101,24 @@ const HOME: VFSNode = d('home', {
   }),
 });
 
+const CRON_BACKUP: VFSNode = f('backup-diario', '#!/bin/sh\n# Backup diario de los documentos del usuario\ntar -czf /tmp/backup-$(date +%F).tar.gz /home/usuario/documentos\n');
+CRON_BACKUP.permissions = { owner: 'root', group: 'root', mode: 'rwxr-xr-x' };
+
 const ETC: VFSNode = d('etc', {
   'passwd': f('passwd', 'root:x:0:0:root:/root:/bin/bash\nusuario:x:1000:1000:Usuario,,,:/home/usuario:/bin/bash\n'),
   'shadow': f('shadow', 'root:$6$xyz:19700:0:99999:7:::\nusuario:$6$abc:19700:0:99999:7:::\n'),
   'hostname': f('hostname', 'sopractica\n'),
   'os-release': f('os-release', 'NAME="SO-practica"\nVERSION="1.0"\nID=sopractica\n'),
   'group': f('group', 'root:x:0:\nusuarios:x:100:usuario\nalumnos10:x:210:\nalu20:x:340:\ncurso:x:500:\n'),
+  'hosts': f('hosts', '127.0.0.1 localhost\n127.0.1.1 sopractica\n::1 localhost ip6-localhost ip6-loopback\n'),
+  'fstab': f('fstab', '# /etc/fstab: tabla de sistemas de archivos\nUUID=1111-2222 / ext4 defaults 0 1\nUUID=3333-4444 /home ext4 defaults 0 2\ntmpfs /tmp tmpfs defaults 0 0\n'),
+  'motd': f('motd', 'Bienvenido a sopractica (entorno de practica de Sistemas Operativos).\nUltimo acceso: ver /var/log/auth.log\n'),
+  'shells': f('shells', '/bin/sh\n/bin/bash\n/bin/dash\n/usr/bin/rbash\n'),
+  'resolv.conf': f('resolv.conf', 'nameserver 8.8.8.8\nnameserver 1.1.1.1\n'),
+  'sysctl.conf': f('sysctl.conf', '# Parametros del kernel\nvm.swappiness = 10\nnet.ipv4.ip_forward = 0\n'),
+  'cron.d': d('cron.d', {
+    'backup-diario': CRON_BACKUP,
+  }, true),
 }, true);
 
 const BIN: VFSNode = d('bin', {
@@ -208,11 +220,53 @@ const VAR: VFSNode = d('var', {
     'syslog': f('syslog', 'Jan 01 00:00:00 systemd[1]: Starting system...\nJan 01 00:00:01 kernel[0]: Linux version 6.1.0\nJan 01 00:00:02 sshd[123]: Server listening on 0.0.0.0 port 22\n'),
     'auth.log': f('auth.log', 'Jan 01 00:05:00 sshd[456]: Accepted publickey for usuario\nJan 01 00:10:00 sudo[789]: usuario : TTY=pts/0 ; COMMAND=/bin/rm\n'),
     'dmesg': f('dmesg', '[    0.000000] Booting Linux\n[    0.001000] CPU: x86_64\n[    0.002000] Memory: 2048M\n'),
+    'messages': f('messages', 'Jan 01 00:00:03 cron[200]: (root) CMD (run-parts /etc/cron.hourly)\nJan 01 00:15:00 cron[201]: (root) CMD (cd / && run-parts --report /etc/cron.daily)\nJan 01 01:00:00 systemd[1]: cron.service finished\n'),
+    'kern.log': f('kern.log', '[    3.100000] EXT4-fs (sda1): mounted filesystem\n[    4.200000] audit: type=1400 audit(1704067200:1): apparmor="STATUS"\n'),
+    'dpkg.log': f('dpkg.log', '2026-01-01 09:00:01 install bash:amd64 <none> 5.2.15-2\n2026-01-01 09:00:03 install coreutils:amd64 <none> 9.1-1\n2026-01-01 09:00:05 status installed bash:amd64 5.2.15-2\n'),
   }),
-  tmp: d('tmp', {}),
+  tmp: d('tmp', {
+    'archivo-var-tmp.txt': f('archivo-var-tmp.txt', 'archivo temporal persistente en /var/tmp\n'),
+    'prueba-var.tmp': f('prueba-var.tmp', 'temporal de var\n'),
+  }, true),
+  cache: d('cache', {
+    apt: d('apt', {
+      'archives': d('archives', {
+        'lock': f('lock', ''),
+      }, true),
+      'pkgcache.bin': f('pkgcache.bin', '[cache binaria simulada]\n'),
+    }, true),
+  }, true),
+  spool: d('spool', {
+    cron: d('cron', {
+      crontabs: d('crontabs', {
+        'usuario': f('usuario', '# crontab del usuario\n0 2 * * * /usr/local/bin/backup.sh\n'),
+      }, true),
+    }, true),
+    mail: d('mail', {
+      'usuario': f('usuario', 'From root@sopractica  Mon Jan  1 00:00:00 2026\nSubject: Bienvenida\n\nBienvenido al entorno de practica.\n'),
+    }, true),
+  }, true),
+  lib: d('lib', {
+    dpkg: d('dpkg', {
+      'status': f('status', 'Package: bash\nStatus: install ok installed\nVersion: 5.2.15-2\n\nPackage: coreutils\nStatus: install ok installed\nVersion: 9.1-1\n'),
+    }, true),
+  }, true),
 }, true);
 
+// Par de hardlinks de ejemplo: mismo i-nodo (find -inum los encuentra a ambos)
+const PRUEBA_TMP: VFSNode = f('prueba.txt', 'archivo de prueba en /tmp\nsegunda linea\ntercera linea\n');
+const PRUEBA_TMP_HARDLINK: VFSNode = { ...PRUEBA_TMP, name: 'prueba-hardlink.txt' };
+
 const TMP: VFSNode = d('tmp', {
+  'prueba.txt': PRUEBA_TMP,
+  'prueba-hardlink.txt': PRUEBA_TMP_HARDLINK,
+  'temporal.log': f('temporal.log', '2026-01-01 10:00:00 proceso temporal iniciado\n2026-01-01 10:00:05 escribiendo archivo temporal\n'),
+  'descarga-parcial.tmp': f('descarga-parcial.tmp', '[descarga parcial simulada]\n'),
+  '.sesion.tmp': f('.sesion.tmp', 'archivo oculto temporal\n'),
+  'sesiones': d('sesiones', {
+    'sesion-ana.txt': f('sesion-ana.txt', 'sesion de ana\n'),
+    'sesion-usuario.txt': f('sesion-usuario.txt', 'sesion de usuario\n'),
+  }, true),
   'tuberia': specialNode('tuberia', 'p'),
   'socket': specialNode('socket', 's'),
 }, true);
@@ -224,8 +278,77 @@ const MEDIA: VFSNode = d('media', {
     'apuntes': f('apuntes', 'Contenido del archivo apuntes en el pendrive KINGSTON.\n'),
   }),
 }, true);
-const OPT: VFSNode = d('opt', {}, true);
-const SYS: VFSNode = d('sys', {}, true);
+const OPT: VFSNode = d('opt', {
+  'aplicaciones': d('aplicaciones', {
+    'README.md': f('README.md', '# Aplicaciones opcionales del sistema\n'),
+  }, true),
+  'servidor': d('servidor', {
+    'app.sh': fPerm('app.sh', '#!/bin/bash\necho "Servidor de practica iniciado"\n', 'rwxr-xr-x'),
+  }, true),
+}, true);
+OPT.children!['servidor']!.children!['app.sh']!.permissions = { owner: 'root', group: 'root', mode: 'rwxr-xr-x' };
+const SYS: VFSNode = d('sys', {
+  'kernel': d('kernel', {
+    'hostname': f('hostname', 'sopractica\n'),
+    'ostype': f('ostype', 'Linux\n'),
+    'osrelease': f('osrelease', '6.1.0\n'),
+  }, true),
+  'devices': d('devices', {}, true),
+}, true);
+
+const PROC: VFSNode = d('proc', {
+  'cpuinfo': f('cpuinfo', 'processor\t: 0\nvendor_id\t: GenuineIntel\nmodel name\t: CPU de practica\ncpu MHz\t\t: 2400.000\n\nprocessor\t: 1\nvendor_id\t: GenuineIntel\nmodel name\t: CPU de practica\ncpu MHz\t\t: 2400.000\n'),
+  'meminfo': f('meminfo', 'MemTotal:       16328248 kB\nMemFree:         2195456 kB\nMemAvailable:    5271552 kB\nBuffers:          123456 kB\nCached:          4883448 kB\nSwapTotal:       2097152 kB\nSwapFree:        1629696 kB\n'),
+  'version': f('version', 'Linux version 6.1.0 (gcc) #1 SMP PREEMPT_DYNAMIC\n'),
+  'uptime': f('uptime', '12345.67 23456.78\n'),
+}, true);
+
+const ROOT_HOME: VFSNode = d('root', {
+  '.bashrc': f('.bashrc', 'export PS1="root@\\h:\\w# "\n'),
+  'notas-admin.txt': f('notas-admin.txt', 'Notas del administrador: revisar /var/log/auth.log\n'),
+}, true);
+ROOT_HOME.children!['.bashrc']!.permissions = { owner: 'root', group: 'root', mode: 'rw-r--r--' };
+ROOT_HOME.children!['notas-admin.txt']!.permissions = { owner: 'root', group: 'root', mode: 'rw-r--r--' };
+
+const USR: VFSNode = d('usr', {
+  'share': d('share', {
+    'doc': d('doc', {
+      'sopractica': d('sopractica', {
+        'README': f('README', 'Entorno de practica de Sistemas Operativos.\n'),
+      }, true),
+    }, true),
+    'dict': d('dict', {
+      'words': f('words', 'casa\nperro\ngato\nlinux\nsistema\nusuario\narchivo\ncarpeta\nproceso\nmemoria\n'),
+    }, true),
+  }, true),
+  'local': d('local', {
+    'bin': d('bin', {}, true),
+    'share': d('share', {}, true),
+  }, true),
+  'lib': d('lib', {
+    'libpractica.so': f('libpractica.so', '[biblioteca simulada]\n'),
+  }, true),
+}, true);
+
+const BOOT: VFSNode = d('boot', {
+  'config-6.1.0': f('config-6.1.0', 'CONFIG_EXT4_FS=y\nCONFIG_TMPFS=y\nCONFIG_SWAP=y\n'),
+  'vmlinuz-6.1.0': f('vmlinuz-6.1.0', '[kernel simulado]\n'),
+  'initrd.img-6.1.0': f('initrd.img-6.1.0', '[initrd simulado]\n'),
+  'grub': d('grub', {
+    'grub.cfg': f('grub.cfg', 'set default=0\nmenuentry "SO Practica" {\n  linux /vmlinuz-6.1.0 root=/dev/sda1 ro\n  initrd /initrd.img-6.1.0\n}\n'),
+  }, true),
+}, true);
+
+const SRV: VFSNode = d('srv', {
+  'www': d('www', {
+    'index.html': f('index.html', '<!DOCTYPE html>\n<html><body><h1>Sopractica</h1></body></html>\n'),
+  }, true),
+}, true);
+
+const RUN: VFSNode = d('run', {
+  'sshd.pid': f('sshd.pid', '123\n'),
+  'user': d('user', {}, true),
+}, true);
 
 let globalInode = 1000;
 
@@ -241,17 +364,25 @@ export function setGlobalInode(value: number): void {
   globalInode = value;
 }
 
-function deepCloneNode(node: VFSNode): VFSNode {
+function deepCloneNode(node: VFSNode, inodeMap: Map<number, number> = new Map()): VFSNode {
+  // I-nodos compartidos en el template (hardlinks) quedan compartidos tras clonar.
+  let inode: number;
+  if (node.inode === 1) inode = 1;
+  else if (inodeMap.has(node.inode)) inode = inodeMap.get(node.inode)!;
+  else {
+    inode = getNextInode();
+    inodeMap.set(node.inode, inode);
+  }
   const cloned: VFSNode = {
     ...node,
     permissions: { ...node.permissions },
-    inode: node.inode === 1 ? 1 : getNextInode(),
+    inode,
     attributes: node.attributes ? [...node.attributes] : undefined,
   };
   if (node.type === 'd' && node.children) {
     const clonedChildren: Record<string, VFSNode> = {};
     for (const [key, child] of Object.entries(node.children)) {
-      clonedChildren[key] = deepCloneNode(child);
+      clonedChildren[key] = deepCloneNode(child, inodeMap);
     }
     cloned.children = clonedChildren;
   }
@@ -280,6 +411,12 @@ export function createVFS(): VFS {
         'media': MEDIA,
         'opt': OPT,
         'sys': SYS,
+        'proc': PROC,
+        'root': ROOT_HOME,
+        'usr': USR,
+        'boot': BOOT,
+        'srv': SRV,
+        'run': RUN,
       },
     }),
   };

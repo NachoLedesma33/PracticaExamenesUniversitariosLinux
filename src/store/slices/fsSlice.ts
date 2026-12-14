@@ -3,7 +3,8 @@ import type { VFS, VFSNode } from '../../types';
 import { createVFS, getNextInode, setGlobalInode } from '../../data/vfs-template';
 import { normalizePath, basename, applyUmask } from '../../utils';
 
-const STORAGE_KEY_VFS = 'so-ejercitacion:vfs:v2';
+// v3: template enriquecido (dirs del sistema poblados); el VFS guardado viejo ocultaria los nodos nuevos.
+const STORAGE_KEY_VFS = 'so-ejercitacion:vfs:v3';
 const STORAGE_KEY_INODE = 'so-ejercitacion:inode';
 const UNSAFE_SEGMENTS = ['__proto__', 'constructor', 'prototype'];
 
