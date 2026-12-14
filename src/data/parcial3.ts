@@ -1,8 +1,9 @@
 import type { Challenge } from '../types';
+import type { StoreType } from '../store/useTerminalStore';
 
 const HOME = '/home/usuario';
 
-function goHome(s: any) { s.setCwd(HOME); }
+function goHome(s: StoreType) { s.setCwd(HOME); }
 
 export const PARCIAL_3_CHALLENGES: Challenge[] = [
 
@@ -152,8 +153,8 @@ export const PARCIAL_3_CHALLENGES: Challenge[] = [
     id: 'p3-19', category: 'PARCIAL 3 - Usuarios y Grupos',
     instruction: 'Eliminar el usuario "pepe" y previamente asignarle a "usu40" la propiedad de sus archivos.',
     hint: 'find -uid chown, luego userdel',
-    solutionHint: 'find / -uid 710 -type f -exec chown usu40 {} \;\nuserdel pepe',
-    executionCommand: 'find / -uid 710 -type f -exec chown usu40 {} \;\nuserdel pepe',
+    solutionHint: 'find / -uid 710 -type f -exec chown usu40 {} ;\nuserdel pepe',
+    executionCommand: 'find / -uid 710 -type f -exec chown usu40 {} ;\nuserdel pepe',
     expectedOutput: 'Paso 1: Buscar todos los archivos de pepe (UID 710) y reasignarlos a usu40:\n$ find / -uid 710 -type f -exec chown usu40 {} \\;\n(No hay salida si es exitoso)\n\nPaso 2: Eliminar al usuario pepe:\n$ userdel pepe\n(pepe es eliminado de /etc/passwd)\n\nVerificación:\n$ id pepe\nid: pepe: no such user\n\nPor qué este orden:\n1. Si se elimina el usuario primero, sus archivos quedan huérfanos (UID sin nombre).\n2. Es buena práctica reasignar los archivos a otro usuario antes de borrar.',
     initialState: goHome, validationType: 'text', expectedCommandRegex: /find.*-uid.*chown.*userdel|chown.*usu40.*userdel.*pepe/i, commands: ['find', 'chown', 'userdel'], difficulty: 'difícil',
   },
@@ -361,7 +362,7 @@ export const PARCIAL_3_CHALLENGES: Challenge[] = [
     instruction: 'Escribir un programa que permita mostrar los atributos de los archivos ordinarios que hay en un directorio. Utilizar parámetros posicionales.',
     hint: 'ls -l con parámetro posicional $1, controlar $# -eq 1',
     solutionHint: '#!/bin/bash\nif [ $# -eq 1 ]\nthen\n    if [ -d "$1" ]\n    then\n        ls -l "$1" | grep \'^-\'\n    else\n        echo "$1 no es un directorio válido."\n    fi\nelse\n    echo "Uso: $0 <directorio>"\nfi',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /ls.*-l.*grep.*\^-|\$\#.*-eq.*1.*ls.*-l/i, commands: ['ls'], difficulty: 'medio',
+    initialState: goHome, validationType: 'text', expectedCommandRegex: /ls.*-l.*grep.*\^-|\$#.*-eq.*1.*ls.*-l/i, commands: ['ls'], difficulty: 'medio',
   },
   {
     id: 'p3-46', category: 'PARCIAL 3 - Swap',

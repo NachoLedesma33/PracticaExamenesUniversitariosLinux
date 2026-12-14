@@ -4,7 +4,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 export const newgrp: CommandHandler = {
   name: 'newgrp',
   execute: (args) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const group = args[0];
     if (!group) return { stdout: '', stderr: 'newgrp: falta el grupo', exitCode: 1 };
     const groupContent: string = store.readFile('/etc/group') ?? '';

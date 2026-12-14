@@ -10,7 +10,7 @@ export const realpath: CommandHandler = {
     if (targets.length === 0) {
       return { stdout: '', stderr: 'realpath: falta el operando', exitCode: 1 };
     }
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const noStrict = flags.includes('-m');
     const out: string[] = [];
     for (const t of targets) {

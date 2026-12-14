@@ -4,7 +4,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 export const chsh: CommandHandler = {
   name: 'chsh',
   execute: (args, flags = []) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
 
     if (flags.includes('-l') || flags.includes('--list-shells')) {
       const shells = store.readFile('/etc/shells');

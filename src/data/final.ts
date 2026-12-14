@@ -1,8 +1,9 @@
 import type { Challenge } from '../types';
+import type { StoreType } from '../store/useTerminalStore';
 
 const HOME = '/home/usuario';
 
-function goHome(s: any) { s.setCwd(HOME); }
+function goHome(s: StoreType) { s.setCwd(HOME); }
 
 const CREAR_EJECUTAR = "Crea el script con: cat > script.sh << 'EOF' ... EOF  |  Luego: chmod +x script.sh  |  Ejecutá con: ./script.sh";
 
@@ -39,7 +40,7 @@ while true; do
       read -p "Archivo/dir: " r
       mkdir -p /home/usuario/resguardo
       cp -r "$r" /home/usuario/resguardo/
-      echo "\$(date) Backup de \$r por \$(whoami)" >> /home/usuario/bitacora.txt
+      echo "$(date) Backup de $r por $(whoami)" >> /home/usuario/bitacora.txt
       ;;
     b|B)
       cat /home/usuario/bitacora.txt 2>/dev/null || echo "Sin registros"
@@ -48,9 +49,9 @@ while true; do
       read -s -p "Pass: " p
       echo
       [ \${#p} -ge 8 ] && echo "OK long" || echo "Faltan chars"
-      echo "\$p" | grep -q [A-Z] && echo "OK mayús" || echo "Falta mayús"
-      echo "\$p" | grep -q [0-9] && echo "OK num" || echo "Falta num"
-      echo "\$p" | grep -q '[@#\$%]' && echo "OK símbolo" || echo "Falta símbolo"
+      echo "$p" | grep -q [A-Z] && echo "OK mayús" || echo "Falta mayús"
+      echo "$p" | grep -q [0-9] && echo "OK num" || echo "Falta num"
+      echo "$p" | grep -q '[@#$%]' && echo "OK símbolo" || echo "Falta símbolo"
       ;;
     d|D)
       groups
@@ -119,7 +120,7 @@ while true; do
       [ \${#pass} -ge 8 ] && echo "✅ Longitud: \${#pass} caracteres" || { echo "❌ Longitud: \${#pass} caracteres (mín 8)"; ok=false; }
       echo "$pass" | grep -q [A-Z] && echo "✅ Contiene mayúscula" || { echo "❌ Falta mayúscula"; ok=false; }
       echo "$pass" | grep -q [0-9] && echo "✅ Contiene número" || { echo "❌ Falta número"; ok=false; }
-      echo "$pass" | grep -q '[@#\$%^&+=]' && echo "✅ Contiene símbolo" || { echo "❌ Falta símbolo"; ok=false; }
+      echo "$pass" | grep -q '[@#$%^&+=]' && echo "✅ Contiene símbolo" || { echo "❌ Falta símbolo"; ok=false; }
       $ok && echo "✅ CONTRASEÑA SEGURA" || echo "❌ CONTRASEÑA DÉBIL"
       pausar
       ;;
@@ -211,7 +212,7 @@ reporte() {
     [ "$c" != "s" ] && echo "Cancelado" && return
   fi
   {
-    echo "REPORTE - \$(date)"
+    echo "REPORTE - $(date)"
     uptime
     free -h
     df -h
@@ -239,8 +240,8 @@ while true; do
     b|B) ps aux --sort=-%cpu | head -6 ;;
     c|C)
       df -h | tail -n+2 | while read l; do
-        u=\$(echo "\$l" | awk '{print \$5}' | cut -d% -f1)
-        [ "\$u" -gt 80 ] && echo "ALERTA: \$l"
+        u=$(echo "$l" | awk '{print $5}' | cut -d% -f1)
+        [ "$u" -gt 80 ] && echo "ALERTA: $l"
       done
       ;;
     d|D) find /home -name "*.txt" -mtime -1 -ls 2>/dev/null ;;
@@ -452,15 +453,15 @@ while true; do
       ;;
     d|D)
       cut -d: -f1 /etc/passwd
-      echo "Total: \$(wc -l < /etc/passwd)"
+      echo "Total: $(wc -l < /etc/passwd)"
       ;;
     e|E)
       read -s -p "Pass: " p
       echo
       [ \${#p} -ge 8 ] && echo "OK long" || echo "Faltan chars"
-      echo "\$p" | grep -q [A-Z] && echo "OK mayús" || echo "Falta mayús"
-      echo "\$p" | grep -q [0-9] && echo "OK num" || echo "Falta num"
-      echo "\$p" | grep -q '[@#\$%]' && echo "OK símbolo" || echo "Falta símbolo"
+      echo "$p" | grep -q [A-Z] && echo "OK mayús" || echo "Falta mayús"
+      echo "$p" | grep -q [0-9] && echo "OK num" || echo "Falta num"
+      echo "$p" | grep -q '[@#$%]' && echo "OK símbolo" || echo "Falta símbolo"
       ;;
     f|F) exit 0 ;;
   esac
@@ -548,7 +549,7 @@ while true; do
       [ \${#pass} -ge 8 ] && echo "✅ Longitud: \${#pass}" || { echo "❌ Longitud: \${#pass} (mín 8)"; ok=false; }
       echo "$pass" | grep -q [A-Z] && echo "✅ Tiene mayúscula" || { echo "❌ Falta mayúscula"; ok=false; }
       echo "$pass" | grep -q [0-9] && echo "✅ Tiene número" || { echo "❌ Falta número"; ok=false; }
-      echo "$pass" | grep -q '[@#\$%^&+=]' && echo "✅ Tiene símbolo" || { echo "❌ Falta símbolo"; ok=false; }
+      echo "$pass" | grep -q '[@#$%^&+=]' && echo "✅ Tiene símbolo" || { echo "❌ Falta símbolo"; ok=false; }
       $ok && echo "✅ CONTRASEÑA SEGURA" || echo "❌ CONTRASEÑA DÉBIL"
       pausar
       ;;
@@ -623,8 +624,8 @@ Tareas:
     hint: `Usá: grep -c, grep "Failed" | awk '{print $9}' | sort | uniq -c | sort -rn, while, case, if [ -f ]. ${CREAR_EJECUTAR}`,
     solutionHint: `#!/bin/bash
 LOG="/var/log/auth.log"
-if [ ! -f "\$LOG" ]; then
-  echo "No existe \$LOG"
+if [ ! -f "$LOG" ]; then
+  echo "No existe $LOG"
   exit 1
 fi
 pausar() {
@@ -632,13 +633,13 @@ pausar() {
 }
 reporte() {
   {
-    echo "REPORTE SEGURIDAD - \$(date)"
-    echo "Exitosos: \$(grep -c Accepted \$LOG)"
-    echo "Fallidos: \$(grep -c Failed \$LOG)"
+    echo "REPORTE SEGURIDAD - $(date)"
+    echo "Exitosos: $(grep -c Accepted $LOG)"
+    echo "Fallidos: $(grep -c Failed $LOG)"
     echo "Top usuarios:"
-    grep Failed "\$LOG" 2>/dev/null | awk '{print \$9}' | sort | uniq -c | sort -rn | head -5
+    grep Failed "$LOG" 2>/dev/null | awk '{print $9}' | sort | uniq -c | sort -rn | head -5
     echo "Top IPs:"
-    grep Failed "\$LOG" 2>/dev/null | awk '{print \$11}' | sort | uniq -c | sort -rn | head -5
+    grep Failed "$LOG" 2>/dev/null | awk '{print $11}' | sort | uniq -c | sort -rn | head -5
   } > /home/usuario/reporte_seguridad.txt
   echo "Reporte generado"
 }
@@ -653,11 +654,11 @@ while true; do
   read -p "Opción: " op
   case $op in
     a|A)
-      echo "Exitosos: \$(grep -c Accepted \$LOG)"
-      echo "Fallidos: \$(grep -c Failed \$LOG)"
+      echo "Exitosos: $(grep -c Accepted $LOG)"
+      echo "Fallidos: $(grep -c Failed $LOG)"
       ;;
-    b|B) grep Failed "\$LOG" 2>/dev/null | awk '{print \$9}' | sort | uniq -c | sort -rn | head -5 ;;
-    c|C) grep Failed "\$LOG" 2>/dev/null | awk '{print \$11}' | sort | uniq -c | sort -rn | head -5 ;;
+    b|B) grep Failed "$LOG" 2>/dev/null | awk '{print $9}' | sort | uniq -c | sort -rn | head -5 ;;
+    c|C) grep Failed "$LOG" 2>/dev/null | awk '{print $11}' | sort | uniq -c | sort -rn | head -5 ;;
     d|D) reporte ;;
     e|E) exit 0 ;;
   esac
@@ -819,16 +820,16 @@ Tareas:
     hint: `Usá: tar czf, tar xzf, tar tzf, date +%Y%m%d, ls -lh, du -h, tail -n +6, while, case. ${CREAR_EJECUTAR}`,
     solutionHint: `#!/bin/bash
 BDIR="/home/usuario/backups"
-mkdir -p "\$BDIR"
+mkdir -p "$BDIR"
 pausar() {
   read -p "Presione [Enter] para continuar..."
 }
 backup() {
   read -p "Directorio: " d
-  f="\$BDIR/backup_\$(basename "\$d")_\$(date +%Y%m%d_%H%M).tar.gz"
-  tar czf "\$f" "\$d" 2>/dev/null && echo "Creado: \$f" || echo "Error"
-  ls -t "\$BDIR"/backup_*.tar.gz 2>/dev/null | tail -n +6 | while read x; do
-    rm -f "\$x"
+  f="$BDIR/backup_$(basename "$d")_$(date +%Y%m%d_%H%M).tar.gz"
+  tar czf "$f" "$d" 2>/dev/null && echo "Creado: $f" || echo "Error"
+  ls -t "$BDIR"/backup_*.tar.gz 2>/dev/null | tail -n +6 | while read x; do
+    rm -f "$x"
   done
 }
 while true; do
@@ -843,14 +844,14 @@ while true; do
   read -p "Opción: " op
   case $op in
     a|A) backup ;;
-    b|B) ls -lh "\$BDIR"/backup_*.tar.gz 2>/dev/null || echo "No hay backups" ;;
+    b|B) ls -lh "$BDIR"/backup_*.tar.gz 2>/dev/null || echo "No hay backups" ;;
     c|C)
       read -p "Archivo: " f
-      tar tzf "\$f" > /dev/null 2>&1 && echo "Integro" || echo "Daniado"
+      tar tzf "$f" > /dev/null 2>&1 && echo "Integro" || echo "Daniado"
       ;;
     d|D)
       read -p "Archivo: " f
-      tar xzf "\$f" 2>/dev/null && echo "Restaurado" || echo "Error"
+      tar xzf "$f" 2>/dev/null && echo "Restaurado" || echo "Error"
       ;;
     e|E) echo "30 2 * * * /home/usuario/script.sh" ;;
     f|F) exit 0 ;;
@@ -1030,7 +1031,7 @@ pausar() {
   read -p "Presione [Enter] para continuar..."
 }
 escanear() {
-  find "\$AUDIT" -type f -perm /o+w -ls 2>/dev/null
+  find "$AUDIT" -type f -perm /o+w -ls 2>/dev/null
 }
 while true; do
   clear
@@ -1045,18 +1046,18 @@ while true; do
     a|A)
       echo "Archivos world-writable:"
       escanear
-      echo "Total: \$(escanear | wc -l)"
+      echo "Total: $(escanear | wc -l)"
       ;;
     b|B)
       read -p "Corregir todos a 750? (s/N): " c
       [ "$c" != "s" ] && echo "Cancelado" && continue
-      escanear | awk '{print \$NF}' | while read f; do
-        chmod 750 "\$f"
+      escanear | awk '{print $NF}' | while read f; do
+        chmod 750 "$f"
       done
       echo "Corregidos"
       ;;
-    c|C) cat "\$REPORTE" 2>/dev/null || echo "Sin reporte" ;;
-    d|D) echo "Inseguros: \$(escanear | wc -l)" ;;
+    c|C) cat "$REPORTE" 2>/dev/null || echo "Sin reporte" ;;
+    d|D) echo "Inseguros: $(escanear | wc -l)" ;;
     e|E) exit 0 ;;
   esac
   pausar
@@ -1252,20 +1253,20 @@ while true; do
   read -p "Opción: " op
   case $op in
     a|A)
-      ps aux | tail -n+2 | awk '{print \$2, \$3"%", \$4"%", \$11}'
-      echo "Total: \$(ps aux | tail -n+2 | wc -l)"
+      ps aux | tail -n+2 | awk '{print $2, $3"%", $4"%", $11}'
+      echo "Total: $(ps aux | tail -n+2 | wc -l)"
       ;;
     b|B)
       read -p "Nombre: " n
-      ps aux | grep -i "\$n" | grep -v grep || echo "No encontrado"
+      ps aux | grep -i "$n" | grep -v grep || echo "No encontrado"
       ;;
     c|C)
       read -p "PID: " p
-      if ps aux | awk -v pid="\$p" '\$2 == pid' | grep -q .; then
-        read -p "¿Matar PID \$p? (s/N): " c
-        [ "\$c" = "s" ] && kill "\$p" && echo "Matado" || echo "Cancelado"
+      if ps aux | awk -v pid="$p" '$2 == pid' | grep -q .; then
+        read -p "¿Matar PID $p? (s/N): " c
+        [ "$c" = "s" ] && kill "$p" && echo "Matado" || echo "Cancelado"
       else
-        echo "El PID \$p no existe"
+        echo "El PID $p no existe"
       fi
       ;;
     d|D)
@@ -1300,7 +1301,7 @@ while true; do
       echo "--- LISTADO DE PROCESOS ---"
       echo "PID   %CPU  %MEM  COMANDO"
       echo "----------------------------------------"
-      ps aux | tail -n+2 | awk '{printf "%-5s %-5s %-5s %s\n", \$2, \$3, \$4, \$11}'
+      ps aux | tail -n+2 | awk '{printf "%-5s %-5s %-5s %s\n", $2, $3, $4, $11}'
       echo ""
       echo "Total de procesos: $(ps aux | tail -n+2 | wc -l)"
       pausar
@@ -1314,7 +1315,7 @@ while true; do
       if [ -z "$resultado" ]; then
         echo "No se encontraron procesos con el nombre '$nombre'"
       else
-        echo "$resultado" | awk '{printf "PID: %-5s CPU: %-4s MEM: %-4s CMD: %s\n", \$2, \$3, \$4, \$11}'
+        echo "$resultado" | awk '{printf "PID: %-5s CPU: %-4s MEM: %-4s CMD: %s\n", $2, $3, $4, $11}'
       fi
       pausar
       ;;
@@ -1323,7 +1324,7 @@ while true; do
       read -p "Ingrese el PID a matar: " pid
       existe=$(ps aux | awk -v p="$pid" '$2 == p {print}')
       if [ -n "$existe" ]; then
-        proceso=$(echo "$existe" | awk '{print \$11}')
+        proceso=$(echo "$existe" | awk '{print $11}')
         echo "Proceso seleccionado: PID $pid ($proceso)"
         read -p "¿Está seguro de matar este proceso? (s/N): " conf
         if [ "$conf" = "s" ] || [ "$conf" = "S" ]; then
@@ -1346,7 +1347,7 @@ while true; do
       echo "--- TOP 5 PROCESOS POR CPU ---"
       echo "PID   %CPU  %MEM  COMANDO"
       echo "----------------------------------------"
-      ps aux --sort=-%cpu | head -6 | tail -5 | awk '{printf "%-5s %-5s %-5s %s\n", \$2, \$3, \$4, \$11}'
+      ps aux --sort=-%cpu | head -6 | tail -5 | awk '{printf "%-5s %-5s %-5s %s\n", $2, $3, $4, $11}'
       pausar
       ;;
     e|E)
@@ -1418,15 +1419,15 @@ pausar() {
 }
 reporte() {
   {
-    echo "REPORTE DE RECURSOS - \$(date)"
+    echo "REPORTE DE RECURSOS - $(date)"
     echo "--- MEMORIA ---"
     free -h
     echo "--- DISCO ---"
     df -h
     echo "--- VMSTAT ---"
     vmstat
-  } > "\$REPORTE"
-  echo "Reporte generado en \$REPORTE"
+  } > "$REPORTE"
+  echo "Reporte generado en $REPORTE"
 }
 while true; do
   clear
@@ -1441,19 +1442,19 @@ while true; do
     a|A)
       free -h
       echo ""
-      echo "Swap total: \$(free -h | grep Swap | awk '{print \$2}')"
+      echo "Swap total: $(free -h | grep Swap | awk '{print $2}')"
       ;;
     b|B)
-      df -h | awk '{print \$1, \$5, \$6}'
+      df -h | awk '{print $1, $5, $6}'
       echo ""
-      df -h | tail -n+2 | awk '{print \$5}' | cut -d% -f1 | while read p; do
-        [ "\$p" -gt 80 ] && echo "ALERTA: Partición al \$p%"
+      df -h | tail -n+2 | awk '{print $5}' | cut -d% -f1 | while read p; do
+        [ "$p" -gt 80 ] && echo "ALERTA: Partición al $p%"
       done
       ;;
     c|C)
       vmstat
       echo ""
-      echo "Promedio de carga: \$(vmstat | tail -1 | awk '{print \$13, \$14, \$15}')"
+      echo "Promedio de carga: $(vmstat | tail -1 | awk '{print $13, $14, $15}')"
       ;;
     d|D) reporte ;;
     e|E) exit 0 ;;
@@ -1473,7 +1474,7 @@ reporte() {
     echo "=========================================="
     echo "   REPORTE DE RECURSOS DEL SISTEMA"
     echo "=========================================="
-    echo "Generado: \$(date)"
+    echo "Generado: $(date)"
     echo ""
     echo "--- MEMORIA RAM ---"
     free -h
@@ -1485,8 +1486,8 @@ reporte() {
     vmstat
     echo ""
     echo "=========================================="
-  } > "\$REPORTE"
-  echo "✅ Reporte generado: \$REPORTE"
+  } > "$REPORTE"
+  echo "✅ Reporte generado: $REPORTE"
 }
 
 while true; do
@@ -1517,18 +1518,18 @@ while true; do
       echo "--- PARTICIONES Y USO ---"
       echo "DISPOSITIVO    USO%    MONTADO"
       echo "----------------------------------------"
-      df -h | tail -n+2 | awk '{printf "%-14s %-7s %s\n", \$1, \$5, \$6}'
+      df -h | tail -n+2 | awk '{printf "%-14s %-7s %s\n", $1, $5, $6}'
       echo ""
       echo "--- ALERTAS ---"
       alertas=0
-      df -h | tail -n+2 | awk '{print \$5, \$6}' | while read pct punto; do
-        pct_n=\$(echo "\$pct" | cut -d% -f1)
-        if [ "\$pct_n" -gt 80 ]; then
-          echo "⚠️  ALERTA: \$punto al \$pct_n%"
-          alertas=\$((alertas + 1))
+      df -h | tail -n+2 | awk '{print $5, $6}' | while read pct punto; do
+        pct_n=$(echo "$pct" | cut -d% -f1)
+        if [ "$pct_n" -gt 80 ]; then
+          echo "⚠️  ALERTA: $punto al $pct_n%"
+          alertas=$((alertas + 1))
         fi
       done
-      [ "\$alertas" -eq 0 ] && echo "✅ No hay particiones críticas"
+      [ "$alertas" -eq 0 ] && echo "✅ No hay particiones críticas"
       pausar
       ;;
     c|C)
@@ -1628,20 +1629,20 @@ while true; do
       ;;
     b|B)
       echo "Archivos mayores a 10MB:"
-      archivos=\$(find /home -type f -size +10M 2>/dev/null)
-      if [ -n "\$archivos" ]; then
-        echo "\$archivos" | while read f; do
-          echo "\$(du -sh "\$f" 2>/dev/null | awk '{print \$1}') - \$f"
+      archivos=$(find /home -type f -size +10M 2>/dev/null)
+      if [ -n "$archivos" ]; then
+        echo "$archivos" | while read f; do
+          echo "$(du -sh "$f" 2>/dev/null | awk '{print $1}') - $f"
         done
       else
         echo "No se encontraron archivos grandes"
       fi
       ;;
     c|C)
-      df -hT | awk '{print \$1, \$2, \$7}'
+      df -hT | awk '{print $1, $2, $7}'
       ;;
     d|D)
-      df -i | awk '{print \$1, \$5}'
+      df -i | awk '{print $1, $5}'
       ;;
     e|E) exit 0 ;;
   esac
@@ -1674,7 +1675,7 @@ while true; do
       echo "----------------------------------------"
       du -sh /home/* 2>/dev/null | sort -rh | head -10
       echo ""
-      echo "Total en /home: $(du -sh /home 2>/dev/null | awk '{print \$1}')"
+      echo "Total en /home: $(du -sh /home 2>/dev/null | awk '{print $1}')"
       pausar
       ;;
     b|B)
@@ -1683,7 +1684,7 @@ while true; do
       archivos=$(find /home -type f -size +10M 2>/dev/null)
       if [ -n "$archivos" ]; then
         echo "$archivos" | while read archivo; do
-          tamano=$(du -h "$archivo" 2>/dev/null | awk '{print \$1}')
+          tamano=$(du -h "$archivo" 2>/dev/null | awk '{print $1}')
           echo "  $tamano  $archivo"
         done
         echo ""
@@ -1697,7 +1698,7 @@ while true; do
       echo ""
       echo "--- PARTICIONES MONTADAS ---"
       df -hT | head -1
-      df -hT | tail -n+2 | awk '{printf "%-15s %-6s %s\n", \$1, \$2, \$7}'
+      df -hT | tail -n+2 | awk '{printf "%-15s %-6s %s\n", $1, $2, $7}'
       pausar
       ;;
     d|D)
@@ -1705,7 +1706,7 @@ while true; do
       echo "--- USO DE INODOS ---"
       echo "DISPOSITIVO    USO%"
       echo "----------------------------------------"
-      df -i | tail -n+2 | awk '{printf "%-14s %s\n", \$1, \$5}'
+      df -i | tail -n+2 | awk '{printf "%-14s %s\n", $1, $5}'
       pausar
       ;;
     e|E)
@@ -1787,11 +1788,11 @@ while true; do
   case $op in
     a|A)
       read -p "Ruta del script: " s
-      if [ -f "\$s" ]; then
-        (crontab -l 2>/dev/null; echo "30 2 * * * \$s") | crontab -
+      if [ -f "$s" ]; then
+        (crontab -l 2>/dev/null; echo "30 2 * * * $s") | crontab -
         echo "Backup diario programado a las 2:30"
       else
-        echo "El script \$s no existe"
+        echo "El script $s no existe"
       fi
       ;;
     b|B)
@@ -1807,7 +1808,7 @@ while true; do
       ;;
     d|D)
       read -p "Número de tarea a eliminar (dígito): " n
-      atrm "\$n" 2>/dev/null && echo "Tarea \$n eliminada" || echo "No se pudo eliminar"
+      atrm "$n" 2>/dev/null && echo "Tarea $n eliminada" || echo "No se pudo eliminar"
       ;;
     e|E) exit 0 ;;
   esac
@@ -1975,7 +1976,7 @@ Tareas:
     hint: `Usá: tar czf, tar xzf, tar tzf, zip -r -P, unzip -P, du -sh, date +%Y%m%d, while, case. ${CREAR_EJECUTAR}`,
     solutionHint: `#!/bin/bash
 DIR="/home/usuario/archivos"
-mkdir -p "\$DIR"
+mkdir -p "$DIR"
 pausar() {
   read -p "Presione [Enter] para continuar..."
 }
@@ -1991,43 +1992,43 @@ while true; do
   case $op in
     a|A)
       read -p "Directorio: " d
-      if [ -d "\$d" ]; then
-        f="\$DIR/backup_\$(date +%Y%m%d_%H%M).tar.gz"
-        orig=\$(du -sh "\$d" | awk '{print \$1}')
-        tar czf "\$f" "\$d" 2>/dev/null
-        comp=\$(du -sh "\$f" | awk '{print \$1}')
-        echo "Original: \$orig | Comprimido: \$comp"
+      if [ -d "$d" ]; then
+        f="$DIR/backup_$(date +%Y%m%d_%H%M).tar.gz"
+        orig=$(du -sh "$d" | awk '{print $1}')
+        tar czf "$f" "$d" 2>/dev/null
+        comp=$(du -sh "$f" | awk '{print $1}')
+        echo "Original: $orig | Comprimido: $comp"
       else
         echo "No existe"
       fi
       ;;
     b|B)
       read -p "Directorio: " d
-      if [ -d "\$d" ]; then
-        f="\$DIR/backup_\$(date +%Y%m%d_%H%M).zip"
+      if [ -d "$d" ]; then
+        f="$DIR/backup_$(date +%Y%m%d_%H%M).zip"
         read -s -p "Contraseña: " p
         echo
-        zip -r -P "\$p" "\$f" "\$d" 2>/dev/null
-        echo "Creado: \$f"
+        zip -r -P "$p" "$f" "$d" 2>/dev/null
+        echo "Creado: $f"
       else
         echo "No existe"
       fi
       ;;
     c|C)
       read -p "Archivo: " f
-      if [ ! -f "\$f" ]; then echo "No existe"; continue; fi
-      case "\$f" in
-        *.tar.gz|*.tgz) tar xzf "\$f" 2>/dev/null && echo "Extraído tar.gz" ;;
-        *.zip) read -s -p "Contraseña: " p; echo; unzip -P "\$p" "\$f" 2>/dev/null && echo "Extraído zip" ;;
+      if [ ! -f "$f" ]; then echo "No existe"; continue; fi
+      case "$f" in
+        *.tar.gz|*.tgz) tar xzf "$f" 2>/dev/null && echo "Extraído tar.gz" ;;
+        *.zip) read -s -p "Contraseña: " p; echo; unzip -P "$p" "$f" 2>/dev/null && echo "Extraído zip" ;;
         *) echo "Formato no soportado" ;;
       esac
       ;;
     d|D)
       read -p "Archivo: " f
-      if [ ! -f "\$f" ]; then echo "No existe"; continue; fi
-      case "\$f" in
-        *.tar.gz|*.tgz) tar tzf "\$f" | head -20 ;;
-        *.zip) unzip -l "\$f" 2>/dev/null | head -20 ;;
+      if [ ! -f "$f" ]; then echo "No existe"; continue; fi
+      case "$f" in
+        *.tar.gz|*.tgz) tar tzf "$f" | head -20 ;;
+        *.zip) unzip -l "$f" 2>/dev/null | head -20 ;;
         *) echo "Formato no soportado" ;;
       esac
       ;;
@@ -2051,12 +2052,12 @@ comprimir_tar() {
   fi
   fecha=$(date +%Y%m%d_%H%M)
   nombre_base=$(basename "$directorio")
-  salida="$ARCHIVOS/\${nombre_base}_\$fecha.tar.gz"
+  salida="$ARCHIVOS/\${nombre_base}_$fecha.tar.gz"
   echo "📦 Comprimiendo $directorio ..."
-  orig=$(du -sh "$directorio" | awk '{print \$1}')
+  orig=$(du -sh "$directorio" | awk '{print $1}')
   tar czf "$salida" "$directorio" 2>/dev/null
   if [ $? -eq 0 ]; then
-    comp=$(du -sh "$salida" | awk '{print \$1}')
+    comp=$(du -sh "$salida" | awk '{print $1}')
     echo "✅ Creado: $salida"
     echo "   Tamaño original: $orig"
     echo "   Tamaño comprimido: $comp"
@@ -2073,7 +2074,7 @@ comprimir_zip() {
   fi
   fecha=$(date +%Y%m%d_%H%M)
   nombre_base=$(basename "$directorio")
-  salida="$ARCHIVOS/\${nombre_base}_\$fecha.zip"
+  salida="$ARCHIVOS/\${nombre_base}_$fecha.zip"
   read -s -p "Ingrese contraseña: " pass
   echo ""
   echo "📦 Comprimiendo $directorio ..."
@@ -2236,36 +2237,36 @@ while true; do
     a|A)
       escanear
       echo ""
-      echo "Total world-writable: \$(find /home -type f -perm /o+w 2>/dev/null | wc -l)"
-      echo "Total setuid: \$(find /home -type f -perm /4000 2>/dev/null | wc -l)"
-      echo "Total setgid: \$(find /home -type f -perm /2000 2>/dev/null | wc -l)"
+      echo "Total world-writable: $(find /home -type f -perm /o+w 2>/dev/null | wc -l)"
+      echo "Total setuid: $(find /home -type f -perm /4000 2>/dev/null | wc -l)"
+      echo "Total setgid: $(find /home -type f -perm /2000 2>/dev/null | wc -l)"
       ;;
     b|B)
       read -p "Archivo: " f
-      if [ -f "\$f" ]; then
+      if [ -f "$f" ]; then
         read -p "Nuevo dueño:grupo (ej: admin:seguridad): " d
-        chown "\$d" "\$f" 2>/dev/null && echo "Cambiado" || echo "Error"
+        chown "$d" "$f" 2>/dev/null && echo "Cambiado" || echo "Error"
       else
         echo "No existe"
       fi
       ;;
     c|C)
       read -p "Usuario: " u
-      useradd -m "\$u" 2>/dev/null && echo "Usuario \$u creado" || echo "Ya existe o error"
+      useradd -m "$u" 2>/dev/null && echo "Usuario $u creado" || echo "Ya existe o error"
       read -p "Grupo secundario: " g
-      groupadd "\$g" 2>/dev/null
-      usermod -aG "\$g" "\$u" 2>/dev/null && echo "Asignado a \$g" || echo "Error al asignar grupo"
+      groupadd "$g" 2>/dev/null
+      usermod -aG "$g" "$u" 2>/dev/null && echo "Asignado a $g" || echo "Error al asignar grupo"
       ;;
     d|D)
       {
-        echo "REPORTE DE SEGURIDAD - \$(date)"
+        echo "REPORTE DE SEGURIDAD - $(date)"
         escanear
         echo ""
-        echo "World-writable: \$(find /home -type f -perm /o+w 2>/dev/null | wc -l)"
-        echo "Setuid: \$(find /home -type f -perm /4000 2>/dev/null | wc -l)"
-        echo "Setgid: \$(find /home -type f -perm /2000 2>/dev/null | wc -l)"
-      } > "\$REPORTE"
-      echo "Reporte generado en \$REPORTE"
+        echo "World-writable: $(find /home -type f -perm /o+w 2>/dev/null | wc -l)"
+        echo "Setuid: $(find /home -type f -perm /4000 2>/dev/null | wc -l)"
+        echo "Setgid: $(find /home -type f -perm /2000 2>/dev/null | wc -l)"
+      } > "$REPORTE"
+      echo "Reporte generado en $REPORTE"
       ;;
     e|E) exit 0 ;;
   esac
@@ -2289,7 +2290,7 @@ escanear() {
   ww=$(find /home -type f -perm /o+w 2>/dev/null)
   if [ -n "$ww" ]; then
     echo "$ww" | while read f; do
-      ls -la "$f" 2>/dev/null | awk '{printf "   %s %s\n", \$1, \$NF}'
+      ls -la "$f" 2>/dev/null | awk '{printf "   %s %s\n", $1, $NF}'
     done
   else
     echo "   No se encontraron archivos world-writable."
@@ -2300,7 +2301,7 @@ escanear() {
   suid=$(find /home -type f -perm /4000 2>/dev/null)
   if [ -n "$suid" ]; then
     echo "$suid" | while read f; do
-      ls -la "$f" 2>/dev/null | awk '{printf "   %s %s\n", \$1, \$NF}'
+      ls -la "$f" 2>/dev/null | awk '{printf "   %s %s\n", $1, $NF}'
     done
   else
     echo "   No se encontraron archivos SUID."
@@ -2311,7 +2312,7 @@ escanear() {
   sgid=$(find /home -type f -perm /2000 2>/dev/null)
   if [ -n "$sgid" ]; then
     echo "$sgid" | while read f; do
-      ls -la "$f" 2>/dev/null | awk '{printf "   %s %s\n", \$1, \$NF}'
+      ls -la "$f" 2>/dev/null | awk '{printf "   %s %s\n", $1, $NF}'
     done
   else
     echo "   No se encontraron archivos SGID."
@@ -2325,12 +2326,12 @@ cambiar_duenio() {
     return
   fi
   echo ""
-  echo "Dueño actual: $(ls -la "$archivo" | awk '{print \$3":"\$4}')"
+  echo "Dueño actual: $(ls -la "$archivo" | awk '{print $3":"$4}')"
   read -p "Nuevo dueño y grupo (formato: usuario:grupo): " duenio
   chown "$duenio" "$archivo" 2>/dev/null
   if [ $? -eq 0 ]; then
     echo "✅ Propietario cambiado a '$duenio'"
-    ls -la "$archivo" | awk '{print "   " \$1, \$3":"\$4, \$NF}'
+    ls -la "$archivo" | awk '{print "   " $1, $3":"$4, $NF}'
   else
     echo "❌ Error: usuario o grupo inválido"
   fi

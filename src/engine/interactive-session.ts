@@ -18,7 +18,7 @@ const SNAPSHOT_KEYS = [
 ] as const;
 
 export function snapshotStore(): Record<string, unknown> {
-  const s = useTerminalStore.getState() as any;
+  const s = useTerminalStore.getState();
   const snap: Record<string, unknown> = {};
   for (const k of SNAPSHOT_KEYS) snap[k] = structuredClone(s[k]);
   return snap;

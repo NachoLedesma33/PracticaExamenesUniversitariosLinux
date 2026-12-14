@@ -11,8 +11,8 @@ export const atq: CommandHandler = {
     if (unknown) {
       return { stdout: '', stderr: `atq: opción desconocida '${unknown}'`, exitCode: 1 };
     }
-    const store = useTerminalStore.getState() as any;
-    const jobs: any[] = store.atJobs ?? [];
+    const store = useTerminalStore.getState();
+    const jobs = store.atJobs ?? [];
     const lines = jobs.map((j) => `${j.id}\t${j.time} ${j.user}`);
     return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: '', exitCode: 0 };
   },

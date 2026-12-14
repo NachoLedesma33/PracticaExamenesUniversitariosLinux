@@ -6,7 +6,7 @@ import { revalidateCurrentChallenge } from '../engine/validation';
 type ViMode = 'normal' | 'insert' | 'command';
 
 function initialContent(): string {
-  const s = useTerminalStore.getState() as any;
+  const s = useTerminalStore.getState();
   const sess = s.editorSession;
   return sess ? (s.readFile(sess.path) ?? '') : '';
 }
@@ -40,7 +40,7 @@ export function TextEditor() {
 
   if (!session) return null;
 
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const node = store.getNode(session.path);
   const isDir = node?.type === 'd';
 

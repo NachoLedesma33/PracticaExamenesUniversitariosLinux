@@ -53,8 +53,8 @@ export function parseAtTime(args: string[]): { when: Date; consumed: number } | 
 export const at: CommandHandler = {
   name: 'at',
   execute: (args, flags = [], stdin) => {
-    const store = useTerminalStore.getState() as any;
-    const jobs: any[] = store.atJobs ?? [];
+    const store = useTerminalStore.getState();
+    const jobs = store.atJobs ?? [];
 
     if (flags.includes('-l')) {
       const lines = jobs.map((j) => `${j.id}\t${j.time} ${j.user}`);

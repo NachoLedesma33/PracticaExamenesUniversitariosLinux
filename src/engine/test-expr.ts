@@ -59,7 +59,7 @@ export function evaluateTestTokens(tokens: string[], opts: TestExprOptions = {})
     // Operadores de archivo: operando vacío nunca es válido
     // (resolvePath(cwd, "") daría el cwd: un directorio, engañoso).
     if (v === '') return false;
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const resolved = resolvePath(store.cwd, v);
     const node = typeof store.getNodeResolved === 'function' ? store.getNodeResolved(resolved) : store.getNode(resolved);
     const rawNode = store.getNode(resolved);
@@ -90,7 +90,7 @@ export function evaluateTestTokens(tokens: string[], opts: TestExprOptions = {})
   function evalBinary(a: string, op: string, b: string): boolean {
     if (op === '-nt' || op === '-ot' || op === '-ef') {
       if (a === '' || b === '') return false;
-      const store = useTerminalStore.getState() as any;
+      const store = useTerminalStore.getState();
       const get = (p: string) =>
         (typeof store.getNodeResolved === 'function' ? store.getNodeResolved(resolvePath(store.cwd, p)) : null) ??
         store.getNode(resolvePath(store.cwd, p));

@@ -14,7 +14,7 @@ function loadChallenge(id: string) {
   store.importChallenges([ch]);
   store.setCurrentChallenge(ch.id);
   if (ch.initialState) {
-    ch.initialState(useTerminalStore.getState() as any);
+    ch.initialState(useTerminalStore.getState());
   }
   return ch;
 }

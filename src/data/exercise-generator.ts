@@ -1,9 +1,10 @@
 import type { Challenge } from '../types'
+import type { StoreType } from '../store/useTerminalStore';
 import { fileExists, dirExists, fileContains, fileMode, cwdIs, allOf } from '../utils/validators'
 import { resolvePath } from '../utils'
 
 const HOME = '/home/usuario'
-const goHome = (s: any) => s.setCwd(HOME)
+const goHome = (s: StoreType) => s.setCwd(HOME)
 
 // ─── Generate all template-based exercises ──────────────────
 
@@ -59,9 +60,9 @@ export function generateAll(): Challenge[] {
       instruction: `Crea un archivo vacío llamado "${file}" en /home/usuario.`,
       hint: `touch ${file}`,
       solutionHint: `touch ${file}`,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, file)) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, file)) },
       validationType: 'state',
-      validateState: (s: any) => {
+      validateState: (s: StoreType) => {
         const n = s.getNode(resolvePath(HOME, file))
         return n && n.type === '-' ? null : `El archivo ${file} no existe.`
       },
@@ -79,7 +80,7 @@ export function generateAll(): Challenge[] {
       instruction: `Crea un directorio llamado "${dir}" en /home/usuario.`,
       hint: `mkdir ${dir}`,
       solutionHint: `mkdir ${dir}`,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, dir)) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, dir)) },
       validationType: 'state',
       validateState: dirExists(dir),
       commands: ['mkdir'],
@@ -100,7 +101,7 @@ export function generateAll(): Challenge[] {
       instruction: `Crea la estructura de directorios /home/usuario/${v.path} en un solo comando.`,
       hint: v.hint,
       solutionHint: v.hint,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, v.path.split('/')[0])) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, v.path.split('/')[0])) },
       validationType: 'state',
       validateState: dirExists(v.path),
       commands: ['mkdir'],
@@ -123,7 +124,7 @@ export function generateAll(): Challenge[] {
       instruction: v.instr,
       hint: v.hint,
       solutionHint: v.hint,
-      initialState: (s: any) => {
+      initialState: (s: StoreType) => {
         goHome(s)
         s.removeNode(resolvePath(HOME, destPath))
       },
@@ -147,9 +148,9 @@ export function generateAll(): Challenge[] {
       instruction: `Copia todo el directorio "${v.src}" a "${v.dest}" recursivamente.`,
       hint: v.hint,
       solutionHint: v.hint,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, v.dest)) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, v.dest)) },
       validationType: 'state',
-      validateState: (s: any) => {
+      validateState: (s: StoreType) => {
         const n = s.getNode(resolvePath(s.cwd, v.dest))
         return n && n.type === 'd' ? null : `El directorio ${v.dest} no existe.`
       },
@@ -171,14 +172,14 @@ export function generateAll(): Challenge[] {
       instruction: `Renombra "${v.src}" a "${v.dest}".`,
       hint: v.hint,
       solutionHint: v.hint,
-      initialState: (s: any) => {
+      initialState: (s: StoreType) => {
         goHome(s)
         s.removeNode(resolvePath(HOME, v.dest))
       },
       validationType: 'state',
       validateState: allOf(
         fileExists(v.dest),
-        (s: any) => s.getNode(resolvePath(s.cwd, v.src)) ? `El archivo original ${v.src} no debería existir.` : null,
+        (s: StoreType) => s.getNode(resolvePath(s.cwd, v.src)) ? `El archivo original ${v.src} no debería existir.` : null,
       ),
       commands: ['mv'],
       category: 'Archivos',
@@ -200,7 +201,7 @@ export function generateAll(): Challenge[] {
       solutionHint: `rm ${v.file}`,
       initialState: goHome,
       validationType: 'state',
-      validateState: (s: any) => {
+      validateState: (s: StoreType) => {
         const n = s.getNode(resolvePath(s.cwd, v.file))
         return n ? `El archivo ${v.file} todavía existe.` : null
       },
@@ -224,7 +225,7 @@ export function generateAll(): Challenge[] {
       solutionHint: `rm -r ${v.dir}`,
       initialState: goHome,
       validationType: 'state',
-      validateState: (s: any) => {
+      validateState: (s: StoreType) => {
         const n = s.getNode(resolvePath(s.cwd, v.dir))
         return n ? `El directorio ${v.dir} todavía existe.` : null
       },
@@ -401,7 +402,7 @@ export function generateAll(): Challenge[] {
       instruction: v.instr,
       hint: v.hint,
       solutionHint: v.hint,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, v.file)) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, v.file)) },
       validationType: 'state',
       validateState: fileExists(v.file),
       commands: [v.cmd.split(/\s+/)[0]],
@@ -466,7 +467,7 @@ export function generateAll(): Challenge[] {
       instruction: `Ejecuta el siguiente comando: "${v.full}"`,
       hint: v.hint,
       solutionHint: v.hint,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, v.file)) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, v.file)) },
       validationType: 'both',
       expectedCommandRegex: /\|.*>/,
       validateState: fileExists(v.file),
@@ -489,7 +490,7 @@ export function generateAll(): Challenge[] {
       solutionHint: `chmod +x ${v.file}`,
       initialState: goHome,
       validationType: 'state',
-      validateState: (s: any) => {
+      validateState: (s: StoreType) => {
         const resolved = resolvePath(s.cwd, v.file)
         const node = s.getNode(resolved)
         if (!node) return `El archivo ${v.file} no existe.`
@@ -539,7 +540,7 @@ export function generateAll(): Challenge[] {
       solutionHint: `chmod ${v.mode} ${v.file}`,
       initialState: goHome,
       validationType: 'state',
-      validateState: (s: any) => {
+      validateState: (s: StoreType) => {
         const resolved = resolvePath(s.cwd, v.file)
         const node = s.getNode(resolved)
         if (!node) return `El archivo ${v.file} no existe.`
@@ -626,7 +627,7 @@ export function generateAll(): Challenge[] {
       instruction: `Crea un archivo "${v.file}" que contenga "${v.text}" usando un solo comando.`,
       hint: `echo "${v.text}" > ${v.file}`,
       solutionHint: `echo "${v.text}" > ${v.file}`,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, v.file)) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, v.file)) },
       validationType: 'state',
       validateState: fileContains(v.file, v.text),
       commands: ['echo'],
@@ -646,7 +647,7 @@ export function generateAll(): Challenge[] {
       instruction: `Une el contenido de ${v.files.join(' y ')} en un nuevo archivo "${v.out}".`,
       hint: `cat ${v.files.join(' ')} > ${v.out}`,
       solutionHint: `cat ${v.files.join(' ')} > ${v.out}`,
-      initialState: (s: any) => { goHome(s); s.removeNode(resolvePath(HOME, v.out)) },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode(resolvePath(HOME, v.out)) },
       validationType: 'state',
       validateState: fileExists(v.out),
       commands: ['cat'],
@@ -765,16 +766,16 @@ export function generateAll(): Challenge[] {
       id: 'gen-u4-gzip', category: 'U4 - Compresión y División', difficulty: 'fácil',
       instruction: 'Comprimí `notas.txt` con gzip (debe quedar `notas.txt.gz` y desaparecer el original).',
       hint: '`gzip notas.txt`.', solutionHint: 'gzip notas.txt',
-      initialState: (s: any) => { goHome(s); s.removeNode('/home/usuario/notas.txt.gz'); s.createFile('/home/usuario/notas.txt', 'Apuntes de la materia.\n'); },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode('/home/usuario/notas.txt.gz'); s.createFile('/home/usuario/notas.txt', 'Apuntes de la materia.\n'); },
       validationType: 'state',
-      validateState: allOf(fileExists('notas.txt.gz'), (s: any) => s.getNode('/home/usuario/notas.txt') ? 'notas.txt debió desaparecer.' : null),
+      validateState: allOf(fileExists('notas.txt.gz'), (s: StoreType) => s.getNode('/home/usuario/notas.txt') ? 'notas.txt debió desaparecer.' : null),
       commands: ['gzip'],
     },
     {
       id: 'gen-u4-split', category: 'U4 - Compresión y División', difficulty: 'medio',
       instruction: 'Dividí `letras` en partes de 10 líneas con prefijo `parte_`.',
       hint: '`split -l 10 letras parte_`.', solutionHint: 'split -l 10 letras parte_',
-      initialState: (s: any) => { goHome(s); for (const p of ['parte_aa', 'parte_ab', 'parte_ac']) s.removeNode(`/home/usuario/${p}`); },
+      initialState: (s: StoreType) => { goHome(s); for (const p of ['parte_aa', 'parte_ab', 'parte_ac']) s.removeNode(`/home/usuario/${p}`); },
       validationType: 'state',
       validateState: allOf(fileExists('parte_aa'), fileExists('parte_ab'), fileExists('parte_ac')),
       commands: ['split'],
@@ -799,7 +800,7 @@ export function generateAll(): Challenge[] {
       id: 'gen-u7-umask', category: 'U7 - Atributos y Seguridad', difficulty: 'medio',
       instruction: 'Cambiá la máscara a `027` y creá `privado.txt` (modo `rw-r-----`).',
       hint: '`umask 027 && touch privado.txt`.', solutionHint: 'umask 027 && touch privado.txt',
-      initialState: (s: any) => { goHome(s); s.removeNode('/home/usuario/privado.txt'); s.updateSession?.({ umask: '022' }); },
+      initialState: (s: StoreType) => { goHome(s); s.removeNode('/home/usuario/privado.txt'); s.updateSession?.({ umask: '022' }); },
       validationType: 'state', validateState: fileMode('privado.txt', 'rw-r-----'),
       commands: ['umask'],
     },
@@ -807,9 +808,9 @@ export function generateAll(): Challenge[] {
       id: 'gen-u7-lsattr', category: 'U7 - Atributos y Seguridad', difficulty: 'medio',
       instruction: 'Marcá `notas.txt` como inmutable y mostrá sus atributos.',
       hint: '`chattr +i notas.txt && lsattr notas.txt`.', solutionHint: 'chattr +i notas.txt && lsattr notas.txt',
-      initialState: (s: any) => { goHome(s); const n = s.getNode('/home/usuario/notas.txt'); if (n) s.setNode('/home/usuario/notas.txt', { ...n, attributes: [] }); },
+      initialState: (s: StoreType) => { goHome(s); const n = s.getNode('/home/usuario/notas.txt'); if (n) s.setNode('/home/usuario/notas.txt', { ...n, attributes: [] }); },
       validationType: 'state',
-      validateState: (s: any) => {
+      validateState: (s: StoreType) => {
         const n = s.getNode('/home/usuario/notas.txt');
         return (n?.attributes ?? []).includes('i') ? null : 'notas.txt no tiene el atributo i.';
       },
@@ -835,9 +836,9 @@ export function generateAll(): Challenge[] {
       id: 'gen-u12-wall', category: 'U12 - Comunicación', difficulty: 'fácil',
       instruction: 'Mandá un mensaje a todos los usuarios conectados: `Aviso importante`.',
       hint: '`wall "Aviso importante"`.', solutionHint: 'wall "Aviso importante"',
-      initialState: (s: any) => { goHome(s); s.updateSession?.({ messagesLog: [] }); },
+      initialState: (s: StoreType) => { goHome(s); s.updateSession?.({ messagesLog: [] }); },
       validationType: 'state',
-      validateState: (s: any) => (s.messagesLog ?? []).some((m: string) => m.includes('Aviso importante')) ? null : 'El mensaje no quedó registrado.',
+      validateState: (s: StoreType) => (s.messagesLog ?? []).some((m: string) => m.includes('Aviso importante')) ? null : 'El mensaje no quedó registrado.',
       commands: ['wall'],
     },
     {

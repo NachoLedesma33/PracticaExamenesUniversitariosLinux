@@ -48,7 +48,7 @@ export function parseUseraddArgs(args: string[], flags: string[]): UseraddParsed
 }
 
 export function createUser(parsed: UseraddParsed): { stdout: string; stderr: string; exitCode: number } {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const { username } = parsed;
   if (!username) return { stdout: '', stderr: 'useradd: faltan operandos', exitCode: 1 };
 

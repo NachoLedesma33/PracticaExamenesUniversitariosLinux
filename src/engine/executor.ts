@@ -99,7 +99,7 @@ export interface ScriptFileRef {
 
 /** Parsea `./script`, `bash|sh|source|. script`, `bash -x script`, `bash -c 'cmd'` (una línea, sin operadores). */
 export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const trimmed = cmdInput.trim();
   if (!trimmed || trimmed.includes('\n')) return null;
   const parts = splitWordsSimple(trimmed);
@@ -160,9 +160,9 @@ export function getScriptFileForCommand(input: string): ScriptFileRef | null {
 /** Error de ejecución directa (./script sin +x, shebang inválido) o null si puede correr. */
 export function directExecutionError(ref: ScriptFileRef): CommandOutput | null {
   if (ref.viaShell || ref.content === null) return null;
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const node = store.getNodeResolved?.(ref.resolved) ?? store.getNode(ref.resolved);
-  const mode: any = node?.permissions?.mode;
+  const mode = node?.permissions?.mode;
   const hasExec =
     typeof mode === 'number' ? (mode & 0o111) !== 0 : typeof mode === 'string' ? mode.includes('x') : false;
   if (node?.type === '-' && !hasExec) {
@@ -212,7 +212,7 @@ function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput |
 }
 
 export function persistScriptVars(vars: Record<string, string>): void {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const defaults = defaultVars();
   const changed: Record<string, string> = {};
   for (const [k, v] of Object.entries(vars)) {
@@ -226,7 +226,7 @@ export function persistScriptVars(vars: Record<string, string>): void {
 function confirmPromptsFor(cmd: ParsedCommand): string[] | null {
   if (!['rm', 'cp', 'mv'].includes(cmd.name)) return null;
   if (!cmd.flags.includes('-i')) return null;
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   if (cmd.name === 'rm') {
     return cmd.args.map((a) => `rm: eliminar '${a}'? `);
   }
@@ -252,7 +252,7 @@ export function executeCommand(input: string, opts: ExecuteOptions = {}): Comman
     return { stdout: '', stderr: '', exitCode: 0 };
   }
 
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
 
   // Respuesta a un prompt -i pendiente (rm/cp/mv interactivo)
   if (depth === 0 && store.pendingConfirm && !/\s/.test(cmdInput) && /^(s|y|n|sí|si|no|yes)(\.)?$/i.test(cmdInput)) {
@@ -360,13 +360,13 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
     // Confirmación interactiva -i
     const prompts = confirmPromptsFor(cmd);
     if (prompts && prompts.length > 0 && confirmQueue.length === 0) {
-      const store = useTerminalStore.getState() as any;
+      const store = useTerminalStore.getState();
       store.updateSession?.({ pendingConfirm: { command: segmentRaw, prompts } });
       return { stdout: prompts.join('\n') + '\n', stderr: '', exitCode: 0 };
     }
 
     if (cmd.inputRedirect !== undefined && currentInput === undefined) {
-      const store = useTerminalStore.getState() as any;
+      const store = useTerminalStore.getState();
       const content = store.readFile(resolvePath(store.cwd, cmd.inputRedirect));
       if (content === null) {
         return { stdout: '', stderr: `${cmd.inputRedirect}: No existe el archivo o el directorio`, exitCode: 1 };
@@ -406,7 +406,7 @@ function targetBlockedForWrite(
   targetPath: string,
   type: '>' | '>>',
 ): string | null {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const node = store.getNode(targetPath);
   if (!node) return null;
   if (node.attributes?.includes('i')) return `${targetPath}: Permiso denegado (archivo inmutable)`;
@@ -417,7 +417,7 @@ function targetBlockedForWrite(
 function applyRedirect(cmd: ParsedCommand, result: CommandOutput): CommandOutput {
   if (!cmd.redirect || result.exitCode !== 0) return result;
 
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const resolved = resolvePath(store.cwd, cmd.redirect.target);
   const target = store.getNode(resolved);
 
@@ -446,7 +446,7 @@ function applyStderrRedirect(cmd: ParsedCommand, result: CommandOutput): Command
   if (cmd.stderrRedirect === 'merge') {
     return { ...result, stdout: result.stdout + result.stderr, stderr: '' };
   }
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const resolved = resolvePath(store.cwd, cmd.stderrRedirect.target);
   const text = result.stderr ?? '';
   const ok = cmd.stderrRedirect.type === '>>'

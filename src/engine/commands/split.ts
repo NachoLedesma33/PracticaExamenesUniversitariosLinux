@@ -27,7 +27,7 @@ function parseSize(raw: string): number {
 export const split: CommandHandler = {
   name: 'split',
   execute: (args, flags, stdin) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const numeric = flags.includes('-n');
     void numeric;
 
@@ -49,7 +49,6 @@ export const split: CommandHandler = {
     const aInline = flagVal('-a');
 
     // valores separados quedan en args al principio (el parser los deja como operands)
-    let file: string | undefined;
     let prefix: string | undefined;
 
     const positional = [...args];
@@ -72,7 +71,7 @@ export const split: CommandHandler = {
       if (v) suffixLen = parseInt(v, 10) || 2;
     }
 
-    file = positional.shift();
+    const file = positional.shift();
     prefix = positional.shift();
 
     let content: string;
@@ -83,7 +82,6 @@ export const split: CommandHandler = {
     } else if (stdin !== undefined) {
       content = stdin;
       prefix = prefix ?? file;
-      file = undefined;
     } else {
       return { stdout: '', stderr: 'split: uso: split [-l N|-b N] archivo [prefijo]', exitCode: 1 };
     }

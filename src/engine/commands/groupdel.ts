@@ -4,7 +4,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 export const groupdel: CommandHandler = {
   name: 'groupdel',
   execute: (args) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const name = args[0];
     if (!name) return { stdout: '', stderr: 'groupdel: faltan operandos', exitCode: 1 };
     const groupNode = store.getNode('/etc/group');

@@ -1,19 +1,20 @@
 import type { Challenge } from '../types';
+import type { StoreType } from '../store/useTerminalStore';
 import { fileExists, dirExists, fileContains, fileMode, allOf, sameInode, fileContentMatch } from '../utils/validators';
 import { resolvePath } from '../utils';
 
 const HOME = '/home/usuario';
 
-function goHome(s: any) { s.setCwd(HOME); }
+function goHome(s: StoreType) { s.setCwd(HOME); }
 function clean(paths: string[]) {
-  return (s: any) => { goHome(s); for (const p of paths) s.removeNode(p.startsWith('/') ? p : `${HOME}/${p}`); };
+  return (s: StoreType) => { goHome(s); for (const p of paths) s.removeNode(p.startsWith('/') ? p : `${HOME}/${p}`); };
 }
 function writeFiles(files: Record<string, string>) {
-  return (s: any) => { goHome(s); for (const [p, c] of Object.entries(files)) s.createFile(p.startsWith('/') ? p : `${HOME}/${p}`, c); };
+  return (s: StoreType) => { goHome(s); for (const [p, c] of Object.entries(files)) s.createFile(p.startsWith('/') ? p : `${HOME}/${p}`, c); };
 }
-function compose(...fns: ((s: any) => void)[]) { return (s: any) => { for (const f of fns) f(s); }; }
+function compose(...fns: ((s: StoreType) => void)[]) { return (s: StoreType) => { for (const f of fns) f(s); }; }
 function cleanAttrs(path: string, content: string) {
-  return (s: any) => {
+  return (s: StoreType) => {
     goHome(s);
     const abs = path.startsWith('/') ? path : `${HOME}/${path}`;
     const node = s.getNode(abs);
@@ -22,7 +23,7 @@ function cleanAttrs(path: string, content: string) {
   };
 }
 function appendPasswdUser(username: string) {
-  return (s: any) => {
+  return (s: StoreType) => {
     goHome(s);
     const n = s.getNode('/etc/passwd');
     if (!n) return;
@@ -236,7 +237,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Escribí un script que calcule el porcentaje de archivos regulares sobre el total de entradas del directorio `/tmp/datos8` (8 entradas, 5 regulares) y lo muestre como `62%`. Usá aritmética entera.',
     hint: 'Total con `find "$dir" -maxdepth 1 | wc -l`, regulares con `-type f`, y `$((reg * 100 / total))`.',
     solutionHint: '#!/bin/bash\ndir=$1\ntotal=$(find "$dir" -maxdepth 1 | wc -l)\nreg=$(find "$dir" -maxdepth 1 -type f | wc -l)\necho "$((reg * 100 / total))%"',
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       s.removeNode('/tmp/datos8');
       s.createDir('/tmp/datos8');
@@ -328,7 +329,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     hint: '`tar -rvf backup.tar nuevo.txt` y luego `tar -xvf backup.tar -C /tmp/restore`.',
     solutionHint: 'tar -rvf backup.tar nuevo.txt && mkdir -p /tmp/restore && tar -xvf backup.tar -C /tmp/restore',
     initialState: compose(
-      (s: any) => { goHome(s); s.removeNode('/tmp/restore'); },
+      (s: StoreType) => { goHome(s); s.removeNode('/tmp/restore'); },
       writeFiles({
         'backup.tar': 'TAR1:' + JSON.stringify({ entries: [{ path: 'viejo.txt', type: '-', content: 'contenido viejo\n' }] }),
         'nuevo.txt': 'contenido nuevo\n',
@@ -413,7 +414,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Buscá el archivo con número de i-nodo `1003` dentro de `/home/usuario` y mostrá su ruta.',
     hint: '`find /home/usuario -inum 1003`.',
     solutionHint: 'find /home/usuario -inum 1003',
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       const n = s.getNode('/home/usuario/notas.txt');
       if (n) s.setNode('/home/usuario/notas.txt', { ...n, inode: 1003 });
@@ -476,7 +477,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Cambiá la máscara a `027` y creá `privado.txt`. Verificá que el grupo no tenga permisos de escritura ni lectura.',
     hint: '`umask 027 && touch privado.txt`. El modo esperado es `rw-r-----`.',
     solutionHint: 'umask 027 && touch privado.txt',
-    initialState: compose(clean(['privado.txt']), (s: any) => { goHome(s); s.updateSession?.({ umask: '022' }); }),
+    initialState: compose(clean(['privado.txt']), (s: StoreType) => { goHome(s); s.updateSession?.({ umask: '022' }); }),
     validationType: 'state', validateState: fileMode('privado.txt', 'rw-r-----'),
     commands: ['umask'],
   },
@@ -516,7 +517,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Aplicá `754` a `proyecto` y después el equivalente simbólico `u=rwx,g=rx,o=`. Verificá que el modo final sea el mismo.',
     hint: '`chmod 754 proyecto && chmod u=rwx,g=rx,o= proyecto && ls -ld proyecto`.',
     solutionHint: 'chmod 754 proyecto && chmod u=rwx,g=rx,o= proyecto && ls -ld proyecto',
-    initialState: (s: any) => { goHome(s); if (!s.getNode('/home/usuario/proyecto')) s.createDir('/home/usuario/proyecto'); },
+    initialState: (s: StoreType) => { goHome(s); if (!s.getNode('/home/usuario/proyecto')) s.createDir('/home/usuario/proyecto'); },
     validationType: 'state',
     validateState: allOf(dirExists('proyecto'), fileMode('proyecto', 'rwxr-x---')),
     commands: ['chmod'],
@@ -544,7 +545,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Cambiá la contraseña de `usuario` con `passwd`. En este simulador debe actualizarse `/etc/shadow`.',
     hint: '`passwd usuario`.',
     solutionHint: 'passwd usuario',
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       const n = s.getNode('/etc/shadow');
       if (n) {
@@ -583,7 +584,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Programá un reinicio dentro de 10 minutos con el mensaje `mantenimiento`. Después cancelalo.',
     hint: '`shutdown -r +10 "mantenimiento" && shutdown -c`.',
     solutionHint: 'shutdown -r +10 "mantenimiento" && shutdown -c',
-    initialState: (s: any) => { goHome(s); s.updateSession?.({ scheduledShutdown: null }); },
+    initialState: (s: StoreType) => { goHome(s); s.updateSession?.({ scheduledShutdown: null }); },
     validationType: 'state',
     validateState: (s) => s.scheduledShutdown ? 'El apagado/reinicio sigue programado; cancelalo con shutdown -c.' : null,
     commands: ['shutdown'],
@@ -609,12 +610,12 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Programá `ps -ef > /tmp/procesos.txt` para dentro de 30 minutos y listá la cola con `atq`.',
     hint: 'Pasale el comando por stdin: `echo "ps -ef > /tmp/procesos.txt" | at now + 30 minutes && atq`.',
     solutionHint: 'echo "ps -ef > /tmp/procesos.txt" | at now + 30 minutes && atq',
-    initialState: (s: any) => { goHome(s); s.updateSession?.({ atJobs: [] }); },
+    initialState: (s: StoreType) => { goHome(s); s.updateSession?.({ atJobs: [] }); },
     validationType: 'state',
     validateState: (s) => {
       const jobs = s.atJobs ?? [];
       if (jobs.length < 1) return 'La cola de at está vacía.';
-      if (!jobs.some((j: any) => String(j.cmd).includes('ps -ef'))) return 'Ningún trabajo de at contiene ps -ef.';
+      if (!jobs.some((j) => String(j.cmd).includes('ps -ef'))) return 'Ningún trabajo de at contiene ps -ef.';
       return null;
     },
     commands: ['echo', 'at'],
@@ -624,7 +625,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Cerrá la sesión actual.',
     hint: '`logout`.',
     solutionHint: 'logout',
-    initialState: (s: any) => { goHome(s); s.setUser?.('usuario'); },
+    initialState: (s: StoreType) => { goHome(s); s.setUser?.('usuario'); },
     validationType: 'state',
     validateState: (s) => s.user ? 'La sesión sigue abierta.' : null,
     commands: ['logout'],
@@ -684,21 +685,21 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Remontá `/` en solo lectura, desmontá el pendrive `/media/KINGSTON` y después desmontá todo lo desmontable.',
     hint: '`mount -o remount,ro / && umount /media/KINGSTON && umount -a`.',
     solutionHint: 'mount -o remount,ro / && umount /media/KINGSTON && umount -a',
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       const mounts = [...(s.mounts ?? [])];
-      if (!mounts.some((m: any) => m.target === '/media/KINGSTON')) {
+      if (!mounts.some((m) => m.target === '/media/KINGSTON')) {
         mounts.push({ source: '/dev/sdc1', target: '/media/KINGSTON', type: 'vfat', options: 'rw' });
       }
-      const root = mounts.find((m: any) => m.target === '/');
+      const root = mounts.find((m) => m.target === '/');
       if (root) root.options = String(root.options).replace(/\bro\b/g, 'rw');
       s.updateSession?.({ mounts });
     },
     validationType: 'state',
     validateState: (s) => {
       const mounts = s.mounts ?? [];
-      if (mounts.some((m: any) => m.target === '/media/KINGSTON')) return 'El pendrive KINGSTON sigue montado.';
-      const root = mounts.find((m: any) => m.target === '/');
+      if (mounts.some((m) => m.target === '/media/KINGSTON')) return 'El pendrive KINGSTON sigue montado.';
+      const root = mounts.find((m) => m.target === '/');
       if (root && !String(root.options).includes('ro')) return 'El sistema raíz no quedó en solo lectura.';
       return null;
     },
@@ -712,7 +713,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     validationType: 'both', expectedCommandRegex: /fdisk\s+-l.*mke2fs\s+-t\s+ext4\s+\/dev\/sdb1/,
     validateState: (s) => {
       const mounts = s.mounts ?? [];
-      return mounts.some((m: any) => m.source === '/dev/sdb1' && m.type === 'ext4') ? null : 'No se registró el formateo de /dev/sdb1 como ext4.';
+      return mounts.some((m) => m.source === '/dev/sdb1' && m.type === 'ext4') ? null : 'No se registró el formateo de /dev/sdb1 como ext4.';
     },
     commands: ['fdisk', 'mke2fs'],
   },
@@ -729,7 +730,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Mandá `informe.txt` a la impresora `laser`, listá la cola y cancelá el trabajo enviado.',
     hint: '`lpr -P laser informe.txt && lpq && lprm 1` (el primer trabajo tiene id 1).',
     solutionHint: 'lpr -P laser informe.txt && lpq && lprm 1',
-    initialState: compose(writeFiles({ 'informe.txt': 'Informe para imprimir\n' }), (s: any) => { goHome(s); s.updateSession?.({ printQueue: [] }); }),
+    initialState: compose(writeFiles({ 'informe.txt': 'Informe para imprimir\n' }), (s: StoreType) => { goHome(s); s.updateSession?.({ printQueue: [] }); }),
     validationType: 'state',
     validateState: (s) => (s.printQueue ?? []).length > 0 ? 'La cola de impresión no quedó vacía.' : null,
     commands: ['lpr'],
@@ -770,7 +771,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Creá el grupo `ventas` con GID 600 y después eliminálo.',
     hint: '`groupadd -g 600 ventas && groupdel ventas`.',
     solutionHint: 'groupadd -g 600 ventas && groupdel ventas',
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       const n = s.getNode('/etc/group');
       if (n) s.setNode('/etc/group', { ...n, content: (n.content ?? '').split('\n').filter((l: string) => l.split(':')[0] !== 'ventas').join('\n') });
@@ -811,7 +812,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Bloqueá los mensajes con `mesg n`, intentá escribirle a `usuario` (debe fallar), después habilitá con `mesg y` y volvé a escribirle.',
     hint: '`mesg n; write usuario "hola"; mesg y && write usuario "hola"`.',
     solutionHint: 'mesg n; write usuario "hola"; mesg y && write usuario "hola"',
-    initialState: (s: any) => { goHome(s); s.updateSession?.({ mesgEnabled: true, mailboxes: {} }); },
+    initialState: (s: StoreType) => { goHome(s); s.updateSession?.({ mesgEnabled: true, mailboxes: {} }); },
     validationType: 'state',
     validateState: (s) => {
       if (!s.mesgEnabled) return 'Los mensajes quedaron deshabilitados (mesg y).';
@@ -825,7 +826,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     instruction: 'Mandá un correo con asunto `Aviso` a `ana` leyendo el cuerpo de `aviso.txt`.',
     hint: '`mail -s "Aviso" ana < aviso.txt`.',
     solutionHint: 'mail -s "Aviso" ana < aviso.txt',
-    initialState: compose(writeFiles({ 'aviso.txt': 'Reunion manana a las 10\n' }), (s: any) => { goHome(s); s.updateSession?.({ mailboxes: {} }); }),
+    initialState: compose(writeFiles({ 'aviso.txt': 'Reunion manana a las 10\n' }), (s: StoreType) => { goHome(s); s.updateSession?.({ mailboxes: {} }); }),
     validationType: 'state',
     validateState: (s) => {
       const box = String(s.mailboxes?.ana ?? '');
@@ -918,7 +919,7 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
 ];
 
 function appendPasswdUserRemover(username: string) {
-  return (s: any) => {
+  return (s: StoreType) => {
     goHome(s);
     const n = s.getNode('/etc/passwd');
     if (n) {

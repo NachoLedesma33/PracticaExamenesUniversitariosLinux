@@ -74,11 +74,20 @@ export function parseMarkdownToChallenges(md: string, sourceName: string = 'Impo
   return challenges;
 }
 
-export function parseJsonToChallenges(json: string, sourceName: string = 'Importados'): Challenge[] {
-  const data = JSON.parse(json);
-  const arr = Array.isArray(data) ? data : [data];
+interface ImportedChallenge {
+  instruction?: string; title?: string; consigna?: string;
+  solutionHint?: string; solution?: string; comando?: string; codigo?: string; code?: string;
+  hint?: string; pista?: string; descripcion?: string;
+  category?: string; categoria?: string;
+  difficulty?: string; dificultad?: string;
+  commands?: string[]; comandos?: string[];
+}
 
-  return arr.map((item: any, i: number) => {
+export function parseJsonToChallenges(json: string, sourceName: string = 'Importados'): Challenge[] {
+  const data = JSON.parse(json) as ImportedChallenge | ImportedChallenge[];
+  const arr: ImportedChallenge[] = Array.isArray(data) ? data : [data];
+
+  return arr.map((item, i: number) => {
     const instruction = item.instruction || item.title || item.consigna || '';
     const solutionHint = item.solutionHint || item.solution || item.comando || item.codigo || item.code || '';
     const hint = item.hint || item.pista || item.descripcion || undefined;

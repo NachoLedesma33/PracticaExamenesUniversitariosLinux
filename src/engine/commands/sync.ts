@@ -4,7 +4,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 export const sync: CommandHandler = {
   name: 'sync',
   execute: () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.updateSession?.({ lastSyncAt: Date.now() });
     return { stdout: '', stderr: '', exitCode: 0 };
   },

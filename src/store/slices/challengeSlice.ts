@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { Challenge, ChallengeResult, ValidationResult } from '../../types';
 import { challenges as challengeData } from '../../data/challenges';
+import type { StoreType } from '../useTerminalStore';
 
 export interface ChallengeSlice {
   challenges: Challenge[];
@@ -31,7 +32,7 @@ export const createChallengeSlice: StateCreator<ChallengeSlice> = (set, get) => 
     if (id) {
       const challenge = get().challenges.find((c) => c.id === id);
       if (challenge?.initialState) {
-        challenge.initialState(get() as any);
+        challenge.initialState(get() as unknown as StoreType);
       }
     }
   },

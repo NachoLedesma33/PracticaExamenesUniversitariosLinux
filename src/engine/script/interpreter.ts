@@ -618,7 +618,7 @@ function execStmt(ctx: Ctx, s: Stmt): void {
     case 'simple': runSimple(ctx, s.text); return;
     case 'if': {
       for (const br of s.branches) {
-        if (runSimple(ctx, br.cond) === 0) { execBlock(ctx, br.body); ctx.lastExitCode = ctx.lastExitCode; return; }
+        if (runSimple(ctx, br.cond) === 0) { execBlock(ctx, br.body); return; }
       }
       if (s.elseBody) execBlock(ctx, s.elseBody);
       return;
@@ -677,7 +677,7 @@ function execStmt(ctx: Ctx, s: Stmt): void {
 }
 
 export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const lines = logicalLines(text);
   const parsed = parseBlock(lines, 0, []);
   const ctx: Ctx = {
@@ -697,7 +697,7 @@ export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
     readonlyVars: new Set<string>(),
     bgCounter: 0,
   };
-  let exitCode = 0;
+  let exitCode: number;
   let paused = false;
   let pausedPrompt = '';
   try {

@@ -11,15 +11,15 @@ beforeEach(() => {
 
 describe('template poblado (entorno realista)', () => {
   it('/tmp tiene archivos regulares y el par hardlink comparte i-nodo', () => {
-    const s = useTerminalStore.getState() as any;
+    const s = useTerminalStore.getState();
     const a = s.getNode('/tmp/prueba.txt');
     const b = s.getNode('/tmp/prueba-hardlink.txt');
     expect(a?.type).toBe('-');
     expect(b?.type).toBe('-');
-    expect(a.inode).toBe(b.inode);
+    expect(a!.inode).toBe(b!.inode);
     expect(s.getNode('/tmp/tuberia')?.type).toBe('p');
     expect(s.getNode('/tmp/socket')?.type).toBe('s');
-    const r = executeCommand(`find /tmp -inum ${a.inode}`);
+    const r = executeCommand(`find /tmp -inum ${a!.inode}`);
     expect(r.stdout).toContain('prueba.txt');
     expect(r.stdout).toContain('prueba-hardlink.txt');
   });
@@ -32,7 +32,7 @@ describe('template poblado (entorno realista)', () => {
   });
 
   it('directorios del sistema con contenido base', () => {
-    const s = useTerminalStore.getState() as any;
+    const s = useTerminalStore.getState();
     const files = [
       '/var/log/messages',
       '/var/log/kern.log',

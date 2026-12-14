@@ -21,7 +21,7 @@ function loadChallenge(id: string) {
   store.importChallenges([ch]);
   store.setCurrentChallenge(ch.id);
   if (ch.initialState) {
-    ch.initialState(useTerminalStore.getState() as any);
+    ch.initialState(useTerminalStore.getState());
   }
   return ch;
 }
@@ -37,7 +37,7 @@ describe('Parcial 1 — Exercise Integration', () => {
   it('E7.1: p1-01 (login) — state validates user', () => {
     const ch = loadChallenge('p1-01');
     useTerminalStore.getState().setUser('alumnoxx');
-    expect(ch.validateState?.(useTerminalStore.getState() as any)).toBeNull();
+    expect(ch.validateState?.(useTerminalStore.getState())).toBeNull();
   });
 
   it('E7.2: p1-02 (mkdir) — mkdir dire/lista creates directory', async () => {

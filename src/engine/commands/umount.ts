@@ -5,8 +5,8 @@ import { resolvePath } from '../../utils';
 export const umount: CommandHandler = {
   name: 'umount',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
-    let mounts: any[] = [...(store.mounts ?? [])];
+    const store = useTerminalStore.getState();
+    let mounts = [...(store.mounts ?? [])];
 
     if (flags.includes('-a') || flags.includes('--all')) {
       mounts = mounts.filter((m) => m.target === '/' || m.target === '/home');

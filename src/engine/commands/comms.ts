@@ -1,14 +1,15 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import type { StoreType } from '../../store/useTerminalStore';
 
-function logMessage(store: any, prefix: string, msg: string) {
+function logMessage(store: StoreType, prefix: string, msg: string) {
   store.updateSession?.({ messagesLog: [...(store.messagesLog ?? []), `${prefix}: ${msg}`] });
 }
 
 export const wall: CommandHandler = {
   name: 'wall',
   execute: (args, _flags, stdin) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const msg = stdin?.trim() ? stdin.trim() : args.join(' ');
     if (!msg) return { stdout: '', stderr: 'wall: falta el mensaje', exitCode: 1 };
     logMessage(store, 'wall', msg);
@@ -19,7 +20,7 @@ export const wall: CommandHandler = {
 export const rwall: CommandHandler = {
   name: 'rwall',
   execute: (args, _flags, stdin) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const msg = stdin?.trim() ? stdin.trim() : args.join(' ');
     if (!msg) return { stdout: '', stderr: 'rwall: falta el mensaje', exitCode: 1 };
     logMessage(store, 'rwall', msg);
@@ -30,7 +31,7 @@ export const rwall: CommandHandler = {
 export const writeCmd: CommandHandler = {
   name: 'write',
   execute: (args, _flags, stdin) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const user = args[0];
     if (!user) return { stdout: '', stderr: 'write: falta el usuario destino', exitCode: 1 };
     if (!store.mesgEnabled) {
@@ -49,7 +50,7 @@ export const writeCmd: CommandHandler = {
 export const mesg: CommandHandler = {
   name: 'mesg',
   execute: (args) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const arg = (args[0] ?? '').toLowerCase();
     if (!arg) {
       return { stdout: `is ${store.mesgEnabled ? 'y' : 'n'}\n`, stderr: '', exitCode: 0 };
@@ -69,7 +70,7 @@ export const mesg: CommandHandler = {
 export const mail: CommandHandler = {
   name: 'mail',
   execute: (args, flags, stdin) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const rest = [...args];
     let subject = '';
     if (flags.includes('-s')) {

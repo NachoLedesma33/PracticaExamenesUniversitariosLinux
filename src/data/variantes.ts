@@ -1,4 +1,5 @@
 import type { Challenge } from '../types';
+import type { StoreType } from '../store/useTerminalStore';
 
 // Variantes de examen pasadas por el usuario (scripts completos con menú).
 // Cada consigna reproduce el comportamiento del script de referencia:
@@ -7,7 +8,7 @@ import type { Challenge } from '../types';
 
 const HOME = '/home/usuario';
 
-function goHome(s: any) {
+function goHome(s: StoreType) {
   s.setCwd(HOME);
 }
 
@@ -84,7 +85,7 @@ do
     esac
     echo ""
 done`,
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       s.createDir('/home/usuario/scripts12');
       s.createFile('/home/usuario/scripts12/uno.sh', '#!/bin/bash\necho uno\n');
@@ -262,7 +263,7 @@ do
     esac
     echo ""
 done`,
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       s.createFile('/home/usuario/vacio.txt', '');
       s.createDir('/home/usuario/perm10');
@@ -285,7 +286,7 @@ done`,
   // ============ VARIANTE 9 ============
   {
     id: 'var-09', category: 'Variantes de parcial - Scripting', difficulty: 'difícil',
-    instruction: 'Escribí el menú de la VARIANTE 9: a) leer N (>0, revalidando) y luego N números; informar mayor, menor y % entero de múltiplos de 5; b) % de uso y punto de montaje de `df` con `tr -s`/`cut`; c) contar elementos ocultos de `$HOME` con `ls -la` y `grep -c "^\."`; d) salir. La validación prueba a con N inválido (0) y después 3 números (10, -5, 15: los tres múltiplos de 5, 100%), b, c y d.',
+    instruction: 'Escribí el menú de la VARIANTE 9: a) leer N (>0, revalidando) y luego N números; informar mayor, menor y % entero de múltiplos de 5; b) % de uso y punto de montaje de `df` con `tr -s`/`cut`; c) contar elementos ocultos de `$HOME` con `ls -la` y `grep -c "^."`; d) salir. La validación prueba a con N inválido (0) y después 3 números (10, -5, 15: los tres múltiplos de 5, 100%), b, c y d.',
     hint: 'En a) el primero inicializa mayor/menor. `%` entero entre paréntesis aritméticos: `$((num % 5))`.',
     solutionHint: `#!/bin/bash
 
@@ -833,7 +834,7 @@ do
     esac
     echo ""
 done`,
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       s.createDir('/home/usuario/vacios3');
       s.createFile('/home/usuario/vacios3/v1.txt', '');
@@ -1016,7 +1017,7 @@ do
     esac
     echo ""
 done`,
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       s.createDir('/home/usuario/links1');
       s.createFile('/home/usuario/links1/f1.txt', 'uno\n');
@@ -1639,7 +1640,7 @@ do
     esac
     echo ""
 done`,
-    initialState: (s: any) => {
+    initialState: (s: StoreType) => {
       goHome(s);
       s.createDir('/home/usuario/u6dir');
       s.createFile('/home/usuario/u6dir/a.txt', 'linea con root aqui\nsin patron util\notra linea\n');

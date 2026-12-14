@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 function menuSession() {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   store.createFile('/home/usuario/archivo', MENU);
   const ref = getScriptFileForCommand('sh archivo')!;
   return createInteractiveSession('sh archivo', ref.scriptPathArg, ref.content ?? '', ref.args);
@@ -116,7 +116,7 @@ describe('interactive step-by-step execution', () => {
   });
 
   it('efectos secundarios: corren una sola vez al terminar (replay desde snapshot)', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.createFile(
       '/home/usuario/efecto.sh',
       'echo linea >> /home/usuario/salida.txt\nread -p "x: " v\necho "Listo $v"\n',
@@ -133,7 +133,7 @@ describe('interactive step-by-step execution', () => {
   });
 
   it('cancelar (Ctrl+C) descarta los efectos del script', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.createFile(
       '/home/usuario/efecto.sh',
       'echo linea >> /home/usuario/salida.txt\nread -p "x: " v\n',
@@ -147,7 +147,7 @@ describe('interactive step-by-step execution', () => {
   });
 
   it('las variables del script persisten al terminar', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.createFile(
       '/home/usuario/vars.sh',
       'MI_VAR=ok\nread -p "x: " v\necho "v=$v"\n',
@@ -159,11 +159,11 @@ describe('interactive step-by-step execution', () => {
     sess.inputs.push('dato');
     const s = interactiveStep(sess);
     expect(s.finished).toBe(true);
-    expect((useTerminalStore.getState() as any).shellVars?.MI_VAR).toBe('ok');
+    expect((useTerminalStore.getState()).shellVars?.MI_VAR).toBe('ok');
   });
 
   it('directExecutionError bloquea ./script sin +x antes de la sesion', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.createFile('/home/usuario/prueba2.sh', '#!/bin/bash\nread -p "x: " v\necho $v\n');
     executeCommand('chmod a-x prueba2.sh');
     const ref = getScriptFileForCommand('./prueba2.sh')!;

@@ -16,7 +16,7 @@ function stripExt(file: string, ext: string): string {
 }
 
 function gzipOne(args: string[], flags: string[], stdin: string | undefined, marker: string, ext: string, cmdName: string): { stdout: string; stderr: string; exitCode: number } {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const decompress = flags.includes('-d') || flags.includes('--decompress');
   const keep = flags.includes('-k') || flags.includes('--keep');
   const toStdout = flags.includes('-c') || flags.includes('--stdout');
@@ -74,7 +74,7 @@ export const zcat: CommandHandler = {
   name: 'zcat',
   execute: (args, _flags, stdin) => {
     void _flags;
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     if (args.length === 0) {
       if (stdin === undefined) return { stdout: '', stderr: 'zcat: uso: zcat archivo.gz', exitCode: 1 };
       const text = decode(stdin, 'GZ1:') ?? decode(stdin, 'Z1:') ?? stdin;

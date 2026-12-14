@@ -34,7 +34,7 @@ function expandSet(spec: string): string[] {
 export const tr: CommandHandler = {
   name: 'tr',
   execute: (args, flags, stdin) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const squeeze = flags.includes('-s') || flags.includes('--squeeze-repeats');
     const del = flags.includes('-d') || flags.includes('--delete');
     const complement = flags.includes('-c') || flags.includes('-C') || flags.includes('--complement');

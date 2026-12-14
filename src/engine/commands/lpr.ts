@@ -1,15 +1,16 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import type { PrintJob } from '../../store/slices/sessionSlice';
 import { resolvePath } from '../../utils';
 
-function nextId(queue: any[]): number {
+function nextId(queue: PrintJob[]): number {
   return queue.length > 0 ? Math.max(...queue.map((j) => j.id)) + 1 : 1;
 }
 
 export const lpr: CommandHandler = {
   name: 'lpr',
   execute: (args, flags, stdin) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     let printer = 'lp';
     const rest = [...args];
     if (flags.includes('-P')) {
@@ -33,8 +34,8 @@ export const lpq: CommandHandler = {
   name: 'lpq',
   execute: (args, flags) => {
     void args; void flags;
-    const store = useTerminalStore.getState() as any;
-    const queue: any[] = store.printQueue ?? [];
+    const store = useTerminalStore.getState();
+    const queue = store.printQueue ?? [];
     if (queue.length === 0) {
       return { stdout: 'lpq: no hay trabajos en la cola\n', stderr: '', exitCode: 0 };
     }
@@ -46,8 +47,8 @@ export const lpq: CommandHandler = {
 export const lprm: CommandHandler = {
   name: 'lprm',
   execute: (args) => {
-    const store = useTerminalStore.getState() as any;
-    const queue: any[] = [...(store.printQueue ?? [])];
+    const store = useTerminalStore.getState();
+    const queue = [...(store.printQueue ?? [])];
     if (args.length === 0) return { stdout: '', stderr: 'lprm: falta el id del trabajo', exitCode: 1 };
     if (args[0] === '-') {
       store.updateSession?.({ printQueue: [] });
@@ -65,8 +66,8 @@ export const lprm: CommandHandler = {
 export const lpc: CommandHandler = {
   name: 'lpc',
   execute: (args) => {
-    const store = useTerminalStore.getState() as any;
-    const queue: any[] = store.printQueue ?? [];
+    const store = useTerminalStore.getState();
+    const queue = store.printQueue ?? [];
     const action = (args[0] ?? 'status').toLowerCase();
     const printer = args[1] ?? 'lp';
     if (action === 'status') {

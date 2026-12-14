@@ -14,7 +14,7 @@ export function formatAttrs(node: VFSNode): string {
 export const lsattr: CommandHandler = {
   name: 'lsattr',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const targets = args.length > 0 ? args : [store.cwd];
     const recursive = flags.includes('-R') || flags.includes('-r');
     const lines: string[] = [];

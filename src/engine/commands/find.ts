@@ -1,12 +1,13 @@
 import type { CommandHandler, VFSNode } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { executeCommand } from '../executor';
 import { globToRegExp } from '../expansion';
 
 const DAY = 86400000;
 
-function parseGroupFile(store: any): Record<number, string> {
+function parseGroupFile(store: StoreType): Record<number, string> {
   const groups: Record<number, string> = {};
   const node = store.getNode('/etc/group');
   if (!node?.content) return groups;
@@ -20,7 +21,7 @@ function parseGroupFile(store: any): Record<number, string> {
   return groups;
 }
 
-function parsePasswdFile(store: any): Record<number, string> {
+function parsePasswdFile(store: StoreType): Record<number, string> {
   const users: Record<number, string> = {};
   const node = store.getNode('/etc/passwd');
   if (!node?.content) return users;
@@ -95,7 +96,7 @@ function matchesAge(spec: string, ts: number | undefined, now: number): boolean 
 }
 
 export function findRecursive(
-  dir: string, store: any,
+  dir: string, store: StoreType,
   namePattern?: string, typeFilter?: string, permFilter?: string,
   gidFilter?: number, uidFilter?: number, sizeFilter?: string,
   opts?: Partial<FindOpts>,
@@ -233,7 +234,7 @@ export const find: CommandHandler = {
     const runSearch = (o: FindOpts): string[] =>
       findRecursive(startDir, store, o.namePattern, o.typeFilters[0], o.permFilter, o.gidFilter, o.uidFilter, o.sizeFilter, o);
 
-    let results = runSearch(opts);
+    const results = runSearch(opts);
     if (secondType) {
       const o2: FindOpts = { ...opts, typeFilters: [secondType] };
       const extra = runSearch(o2);

@@ -1,3 +1,5 @@
+import type { StoreType } from '../store/useTerminalStore';
+
 export interface Challenge {
   id: string;
   instruction: string;
@@ -7,7 +9,7 @@ export interface Challenge {
   solutionHint: string;
   executionCommand?: string;
   expectedOutput?: string;
-  initialState?: (store: any) => void;
+  initialState?: (store: StoreType) => void;
   validationType: 'command' | 'state' | 'both' | 'text' | 'script';
   /** Solo para validationType 'script': argumentos posicionales ($1...) de la corrida de validación. */
   scriptArgs?: string[];
@@ -21,7 +23,7 @@ export interface Challenge {
   /** 'script': si la consigna prohíbe interactive input, se rechaza cualquier `read`. */
   forbidRead?: boolean;
   expectedCommandRegex?: RegExp;
-  validateState?: (store: any) => string | null;
+  validateState?: (store: StoreType) => string | null;
   commands: string[];
   category: string;
   difficulty: 'fácil' | 'medio' | 'difícil';

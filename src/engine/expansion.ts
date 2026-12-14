@@ -20,7 +20,7 @@ export interface ExpandContext {
 }
 
 export function defaultVars(): Record<string, string> {
-  const s = useTerminalStore.getState() as any;
+  const s = useTerminalStore.getState();
   return {
     HOME: '/home/usuario',
     USER: s.user || 'usuario',
@@ -373,11 +373,11 @@ export function globToRegExp(pattern: string): RegExp {
 }
 
 export function hasGlobChars(s: string): boolean {
-  return /[*?\[]/.test(s);
+  return /[*?[]/.test(s);
 }
 
 function expandOneGlob(arg: string): string[] {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const slash = arg.lastIndexOf('/');
   const dirPart = slash >= 0 ? arg.slice(0, slash) : '';
   const basePattern = slash >= 0 ? arg.slice(slash + 1) : arg;

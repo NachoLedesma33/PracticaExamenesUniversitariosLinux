@@ -1,10 +1,11 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath, missingFileOutput, basename } from '../../utils';
 
 interface TarEntry { path: string; type: 'f' | 'd'; content: string }
 
-function collectEntries(store: any, absPath: string, relBase: string, out: TarEntry[]): boolean {
+function collectEntries(store: StoreType, absPath: string, relBase: string, out: TarEntry[]): boolean {
   const node = store.getNode(absPath);
   if (!node) return false;
   const rel = relBase;
@@ -35,7 +36,7 @@ function readManifest(content: string | null): TarEntry[] | null {
 export const tar: CommandHandler = {
   name: 'tar',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
 
     let rest = [...args];
     let modeLetters = '';

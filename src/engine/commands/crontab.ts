@@ -6,7 +6,7 @@ const LIST = '# Crontab del usuario\n30 18 * 5 3 ps\n*/30 * 20 * * ps\n40 8 1-5 
 function spoolPath(args: string[], flags: string[]): string {
   const uIdx = flags.indexOf('-u');
   const user = uIdx >= 0 ? args[0] : undefined;
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   return `/var/spool/cron/crontabs/${user ?? store.user ?? 'usuario'}`;
 }
 
@@ -63,7 +63,7 @@ export const crontab: CommandHandler = {
       if (bad !== null) {
         return { stdout: '', stderr: `crontab: campo inválido '${bad}'`, exitCode: 1 };
       }
-      const store = useTerminalStore.getState() as any;
+      const store = useTerminalStore.getState();
       store.createFile?.(spoolPath(args, flags), text.endsWith('\n') || text === '' ? text : text + '\n');
       return { stdout: '', stderr: '', exitCode: 0 };
     }
@@ -79,7 +79,7 @@ export const crontab: CommandHandler = {
     }
 
     if (flags.includes('-l')) {
-      const store = useTerminalStore.getState() as any;
+      const store = useTerminalStore.getState();
       const content = store.readFile?.(spoolPath(args, flags));
       return { stdout: content ?? LIST, stderr: '', exitCode: 0 };
     }

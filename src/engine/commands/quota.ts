@@ -4,7 +4,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 export const quota: CommandHandler = {
   name: 'quota',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const userArg = args.find((a) => !a.startsWith('/'));
     const username = flags.includes('-u') && userArg ? userArg : (store.user || 'usuario');
     if (flags.includes('-v') || flags.includes('--verbose')) {

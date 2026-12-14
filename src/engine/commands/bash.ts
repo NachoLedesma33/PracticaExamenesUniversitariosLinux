@@ -5,7 +5,7 @@ import { runScriptText } from '../script/interpreter';
 import { defaultVars } from '../expansion';
 
 function persistVars(vars: Record<string, string>): void {
-  const store = useTerminalStore.getState() as any;
+  const store = useTerminalStore.getState();
   const defaults = defaultVars();
   const changed: Record<string, string> = {};
   for (const [k, v] of Object.entries(vars)) {
@@ -20,7 +20,7 @@ function shellHandler(name: string, persist: boolean): CommandHandler {
   return {
     name,
     execute: (args, flags, stdin) => {
-      const store = useTerminalStore.getState() as any;
+      const store = useTerminalStore.getState();
       const inputQueue = stdin ? stdin.split('\n') : [];
       if (inputQueue.length > 0 && inputQueue[inputQueue.length - 1] === '') inputQueue.pop();
 

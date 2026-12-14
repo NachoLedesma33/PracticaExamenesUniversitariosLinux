@@ -1,12 +1,13 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 
 function fileKB(len: number): number {
   return Math.max(1, Math.ceil(len / 1024));
 }
 
-function sizeKB(store: any, absPath: string): number {
+function sizeKB(store: StoreType, absPath: string): number {
   const node = store.getNode(absPath);
   if (!node) return 0;
   if (node.type === 'd') {
@@ -28,7 +29,7 @@ function fmtHuman(kb: number): string {
 export const du: CommandHandler = {
   name: 'du',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const human = flags.includes('-h') || flags.includes('--human-readable');
     const summary = flags.includes('-s') || flags.includes('--summarize');
     const bytes = flags.includes('-b') || flags.includes('--bytes');

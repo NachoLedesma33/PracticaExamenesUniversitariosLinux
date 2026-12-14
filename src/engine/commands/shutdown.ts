@@ -4,7 +4,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 export const shutdown: CommandHandler = {
   name: 'shutdown',
   execute: (args, flags = []) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
 
     if (flags.includes('-c') || flags.includes('--cancel')) {
       if (!store.scheduledShutdown) {
@@ -20,10 +20,7 @@ export const shutdown: CommandHandler = {
     const messageArgs = args.filter((a) => a !== timeArg);
     const message = messageArgs.join(' ');
 
-    let when = 'now';
-    if (timeArg === 'now' || timeArg === undefined) when = 'now';
-    else if (/^\+\d+$/.test(timeArg)) when = timeArg;
-    else when = timeArg;
+    const when = !timeArg || timeArg === 'now' ? 'now' : timeArg;
 
     const scheduled = `${reboot ? 'reboot' : halt ? 'halt' : 'shutdown'} ${when}${message ? `: ${message}` : ''}`;
     store.updateSession?.({ scheduledShutdown: scheduled });

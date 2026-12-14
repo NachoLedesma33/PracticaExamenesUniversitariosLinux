@@ -5,8 +5,8 @@ import { resolvePath } from '../../utils';
 export const mount: CommandHandler = {
   name: 'mount',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
-    let mounts: any[] = [...(store.mounts ?? [])];
+    const store = useTerminalStore.getState();
+    const mounts = [...(store.mounts ?? [])];
 
     const tIdx = flags.indexOf('-t');
     const typeFilter = tIdx >= 0 ? args[0] : undefined;

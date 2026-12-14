@@ -11,8 +11,8 @@ export const atrm: CommandHandler = {
     if (!job) {
       return { stdout: '', stderr: 'atrm: se esperaba id de trabajo', exitCode: 1 };
     }
-    const store = useTerminalStore.getState() as any;
-    const jobs: any[] = [...(store.atJobs ?? [])];
+    const store = useTerminalStore.getState();
+    const jobs = [...(store.atJobs ?? [])];
     const idx = jobs.findIndex((j) => String(j.id) === job);
     if (idx < 0) {
       return { stdout: '', stderr: `atrm: trabajo inexistente '${job}'`, exitCode: 1 };

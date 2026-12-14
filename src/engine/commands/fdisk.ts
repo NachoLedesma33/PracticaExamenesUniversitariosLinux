@@ -9,7 +9,7 @@ const DISKS: { dev: string; size: string; partitions: { name: string; type: stri
 export const fdisk: CommandHandler = {
   name: 'fdisk',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     void store;
     if (!flags.includes('-l') && !flags.includes('--list')) {
       const dev = args[0] ?? '';

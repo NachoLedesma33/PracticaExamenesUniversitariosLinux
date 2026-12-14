@@ -62,9 +62,9 @@ describe('test / [ en terminal', () => {
   });
 
   it('-N verdadero cuando mtime > atime', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const n = store.getNode('/home/usuario/datos.txt');
-    n.atime = (n.mtime ?? Date.now()) - 1000;
+    n!.atime = (n!.mtime ?? Date.now()) - 1000;
     expect(executeCommand('[ -N /home/usuario/datos.txt ]').exitCode).toBe(0);
   });
 });

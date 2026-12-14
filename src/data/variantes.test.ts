@@ -9,14 +9,14 @@ beforeEach(() => {
   const store = useTerminalStore.getState();
   store.resetFS();
   store.setCurrentChallenge(null);
-  (store as any).clearHistory?.();
+  store.clearHistory();
 });
 
 function loadChallenge(ch: Challenge) {
   const store = useTerminalStore.getState();
   store.importChallenges([ch]);
   store.setCurrentChallenge(ch.id);
-  if (ch.initialState) ch.initialState(store as any);
+  if (ch.initialState) ch.initialState(store);
   return store;
 }
 

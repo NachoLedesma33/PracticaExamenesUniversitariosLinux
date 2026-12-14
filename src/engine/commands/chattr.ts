@@ -5,7 +5,7 @@ import { resolvePath } from '../../utils';
 export const chattr: CommandHandler = {
   name: 'chattr',
   execute: (args, flags) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const recursive = flags.includes('-R') || flags.includes('-r');
 
     const ops: { sign: string; attrs: string }[] = [];

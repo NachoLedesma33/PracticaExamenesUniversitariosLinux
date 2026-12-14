@@ -43,7 +43,7 @@ describe('detectEditorCommand', () => {
 });
 
 describe('script file execution realism', () => {
-  const store = () => useTerminalStore.getState() as any;
+  const store = () => useTerminalStore.getState();
   const SCRIPT = '#!/bin/bash\nread -p "Nombre: " n\necho "Hola $n"\n';
 
   it('./script.sh without +x is permission denied (126)', () => {
@@ -95,7 +95,7 @@ describe('script file execution realism', () => {
 });
 
 describe('extensionless scripts and shell invocation', () => {
-  const store = () => useTerminalStore.getState() as any;
+  const store = () => useTerminalStore.getState();
   const PLAIN = '#!/bin/bash\necho hola-mundo\n';
 
   it('sin extension: ./hola exige +x; sh hola y bash hola corren sin +x', () => {
@@ -141,7 +141,7 @@ describe('extensionless scripts and shell invocation', () => {
 
 describe('editor save over the VFS', () => {
   it('createFile saves editor content and respects immutable attribute', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     expect(store.createFile('/home/usuario/nuevo.txt', 'linea 1\n')).toBe(true);
     expect(store.readFile('/home/usuario/nuevo.txt')).toBe('linea 1\n');
 
@@ -152,7 +152,7 @@ describe('editor save over the VFS', () => {
 });
 
 describe('interactive menu scripts (while + read + case)', () => {
-  const store = () => useTerminalStore.getState() as any;
+  const store = () => useTerminalStore.getState();
   const MENU = [
     '#!/bin/bash',
     'while true',
@@ -236,7 +236,7 @@ describe('interactive menu scripts (while + read + case)', () => {
 
 describe('swap detection pipeline (script del usuario)', () => {
   it('free | grep | tr -s | cut dentro de $() detecta la Swap', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     const script = [
       'swap_total=$(free -m | grep "^Swap:" | tr -s \' \' | cut -d \' \' -f 2)',
       'swap_libre=$(free -m | grep "^Swap:" | tr -s \' \' | cut -d \' \' -f 4)',
@@ -309,7 +309,7 @@ describe('variante 11 completa (script del usuario)', () => {
   ].join('\n');
 
   it('sin parametro: opcion b ejecuta la primera validacion (-z), no el elif', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.createFile('/home/usuario/variante11.sh', scriptVariante11);
     const r = executeCommand('bash variante11.sh', { inputQueue: ['b', 'c', '', 'usuario', 'a', 'd'] });
     expect(r.exitCode).toBe(0);
@@ -324,7 +324,7 @@ describe('variante 11 completa (script del usuario)', () => {
   });
 
   it('con archivo existente: opcion b busca por i-nodo en /tmp', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.createFile('/home/usuario/variante11.sh', scriptVariante11);
     store.createFile('/home/usuario/existe.txt', 'hola');
     const r = executeCommand('bash variante11.sh existe.txt', { inputQueue: ['b', 'd'] });
@@ -335,7 +335,7 @@ describe('variante 11 completa (script del usuario)', () => {
   });
 
   it('[ -z "" ] y [ -n "$v" ] conservan el operando vacio entrecomillado', () => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     store.createFile('/home/usuario/testz.sh', 'if [ -z "" ]; then\n  echo "vacio"\nfi\nv="x"\nif [ -n "$v" ]; then\n  echo "con-valor"\nfi\nif [ "$v" = "x" ]; then\n  echo "igual"\nfi\n');
     const r = executeCommand('bash testz.sh');
     expect(r.stdout).toContain('vacio');

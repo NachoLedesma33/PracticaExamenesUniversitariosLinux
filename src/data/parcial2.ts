@@ -1,8 +1,9 @@
 import type { Challenge } from '../types';
+import type { StoreType } from '../store/useTerminalStore';
 
 const HOME = '/home/usuario';
 
-function goHome(s: any) { s.setCwd(HOME); }
+function goHome(s: StoreType) { s.setCwd(HOME); }
 
 export const PARCIAL_2_CHALLENGES: Challenge[] = [
 
@@ -424,7 +425,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     solutionHint: 'Versión interactiva:\n#!/bin/bash\necho -n "Ingrese archivo: "\nread var10\nif [ -f "$var10" -a -w "$var10" ]; then\n    ls /bin >> "$var10"\n    more "$var10"\nelse\n    echo "No es archivo ordinario o no tiene permisos de escritura."\nfi\n\nVersión posicional:\n#!/bin/bash\nif [ $# -eq 1 ]; then\n    if [ -f "$1" -a -w "$1" ]; then\n        ls /bin >> "$1"\n        more "$1"\n    else\n        echo "$1 no es archivo ordinario o no tiene permisos."\n    fi\nelse\n    echo "Uso: $0 <nombre_archivo>"\nfi',
     executionCommand: './script.sh /home/usuario/archivo.txt',
     expectedOutput: 'ls /bin >> /home/usuario/archivo.txt\nmore /home/usuario/archivo.txt\n... (contenido actualizado del archivo con listado de comandos)',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /-f.*-w|ls.*>>|\$\#.*-eq/i, commands: [], difficulty: 'difícil',
+    initialState: goHome, validationType: 'text', expectedCommandRegex: /-f.*-w|ls.*>>|\$#.*-eq/i, commands: [], difficulty: 'difícil',
   },
   {
     id: 'p2-31', category: 'PARCIAL 2 - Shell Scripting',
@@ -433,7 +434,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     solutionHint: 'Versión interactiva:\n#!/bin/bash\necho -n "Ingrese archivo: "\nread var10\nif [ -f "$var10" ]; then\n    date >> "$var10"\n    more "$var10"\nelse\n    echo "No es un archivo ordinario."\nfi\n\nVersión posicional:\n#!/bin/bash\nif [ $# -eq 1 ]; then\n    if [ -f "$1" ]; then\n        date >> "$1"\n        more "$1"\n    else\n        echo "$1 no es ordinario."\n    fi\nelse\n    echo "Uso: $0 <archivo>"\nfi',
     executionCommand: './script.sh /home/usuario/archivo.txt',
     expectedOutput: 'date >> /home/usuario/archivo.txt\nmore /home/usuario/archivo.txt\nmar jun  4 10:30:00 ART 2026\n... (contenido del archivo con fecha agregada)',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /date.*>>.*archivo|\$\#.*-eq.*1|test.*-f/i, commands: [], difficulty: 'difícil',
+    initialState: goHome, validationType: 'text', expectedCommandRegex: /date.*>>.*archivo|\$#.*-eq.*1|test.*-f/i, commands: [], difficulty: 'difícil',
   },
   {
     id: 'p2-32', category: 'PARCIAL 2 - Shell Scripting',
@@ -463,8 +464,8 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
   {
     id: 'p2-38', category: 'PARCIAL 2 - Shell Scripting',
     instruction: 'Elaborar un shellscript para crear un archivo asignándole por contenido un listado en formato extendido de los archivos ordinarios con permiso de lectura y ejecución para el grupo y lectura para los otros que hay en un directorio. Luego con parámetros posicionales.',
-    hint: 'ls -l | grep "^-\|...r.xr..\|" > archivo',
-    solutionHint: 'Versión interactiva:\n#!/bin/bash\necho -n "Ingrese directorio: "\nread var10\nif [ -d "$var10" ]; then\n    echo -n "Ingrese nombre archivo: "\n    read var20\n    ls -l "$var10" | grep \'^-\|...r.xr..\' > "$var20"\n    cat "$var20"\nelse\n    echo "No es directorio."\nfi\n\nVersión posicional:\n#!/bin/bash\nif [ $# -eq 2 ]; then\n    if [ -d "$1" ]; then\n        ls -l "$1" | grep \'^-\|...r.xr..\' > "$2"\n        cat "$2"\n    fi\nelse\n    echo "Uso: $0 <directorio> <archivo>"\nfi',
+    hint: 'ls -l | grep "^-|...r.xr..|" > archivo',
+    solutionHint: 'Versión interactiva:\n#!/bin/bash\necho -n "Ingrese directorio: "\nread var10\nif [ -d "$var10" ]; then\n    echo -n "Ingrese nombre archivo: "\n    read var20\n    ls -l "$var10" | grep \'^-|...r.xr..\' > "$var20"\n    cat "$var20"\nelse\n    echo "No es directorio."\nfi\n\nVersión posicional:\n#!/bin/bash\nif [ $# -eq 2 ]; then\n    if [ -d "$1" ]; then\n        ls -l "$1" | grep \'^-|...r.xr..\' > "$2"\n        cat "$2"\n    fi\nelse\n    echo "Uso: $0 <directorio> <archivo>"\nfi',
     executionCommand: './script.sh /home/usuario salida.txt',
     expectedOutput: '-rw-r--r-- 1 usuario users 1024 ene 01 00:00 archivo1.txt\n-rw-r-xr-- 1 usuario users 2048 ene 01 00:00 archivo2.txt',
     initialState: goHome, validationType: 'text', expectedCommandRegex: /ls.*-l.*grep.*r\.x.*r\.\./i, commands: [], difficulty: 'difícil',
@@ -503,7 +504,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     solutionHint: '#!/bin/bash\nif [ $# -eq 3 ]; then\n    cat "$1" "$2" > "$3"\n    more "$3"\nelse\n    echo "Uso: $0 <archivo1> <archivo2> <archivo_destino>"\nfi\nEjemplo: sh prog1.sh archi20 archi30 nuevo2',
     executionCommand: './script.sh /home/usuario/a.txt /home/usuario/b.txt /home/usuario/union.txt',
     expectedOutput: 'Contenido de a.txt\nContenido de b.txt',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /cat.*\$1.*\$2.*>.*\$3|\$\#.*-eq.*3/i, commands: [], difficulty: 'medio',
+    initialState: goHome, validationType: 'text', expectedCommandRegex: /cat.*\$1.*\$2.*>.*\$3|\$#.*-eq.*3/i, commands: [], difficulty: 'medio',
   },
   {
     id: 'p2-53', category: 'PARCIAL 2 - Shell Scripting',
@@ -521,7 +522,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     solutionHint: '#!/bin/bash\nif [ $# -eq 2 ]; then\n    if [ -f "$1" ]; then\n        sort -r -k2,2 "$1" > "$2"\n        echo "Archivo ordenado $2 generado."\n    else\n        echo "Error: $1 no es regular."\n    fi\nelse\n    echo "Uso: $0 <origen> <destino>"\nfi',
     executionCommand: './script.sh /home/usuario/desordenado.txt /home/usuario/ordenado.txt',
     expectedOutput: 'Archivo ordenado /home/usuario/ordenado.txt generado.',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /sort.*-r.*-k2,2|\$\#.*-eq.*2/i, commands: [], difficulty: 'medio',
+    initialState: goHome, validationType: 'text', expectedCommandRegex: /sort.*-r.*-k2,2|\$#.*-eq.*2/i, commands: [], difficulty: 'medio',
   },
   {
     id: 'p2-55', category: 'PARCIAL 2 - Shell Scripting',
@@ -564,7 +565,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     solutionHint: '#!/bin/bash\necho -n "Ingrese archivo destino: "\nread archivo\nif [ -f "$archivo" -a -w "$archivo" ]; then\n    ls >> "$archivo"\n    echo "Listado agregado."\nelse\n    echo "No es regular o no tiene permisos de escritura."\nfi',
     executionCommand: './script.sh',
     expectedOutput: 'Ingrese archivo destino: /home/usuario/archivo.txt\nListado agregado.',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /ls >>.*archivo|\$\#|test.*-f.*-w/i, commands: [], difficulty: 'medio',
+    initialState: goHome, validationType: 'text', expectedCommandRegex: /ls >>.*archivo|\$#|test.*-f.*-w/i, commands: [], difficulty: 'medio',
   },
   {
     id: 'p2-64', category: 'PARCIAL 2 - Shell Scripting',
@@ -765,7 +766,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     solutionHint: '#!/bin/bash\nif [ $# -eq 2 ]; then\n    if [ -f "$1" ]; then\n        sort -r -k2,2 "$1" > "$2"\n        echo "Archivo ordenado $2 generado."\n    else\n        echo "Error: $1 no es regular."\n    fi\nelse\n    echo "Uso: $0 <origen> <destino>"\nfi',
     executionCommand: './script.sh /home/usuario/desordenado.txt /home/usuario/ordenado.txt',
     expectedOutput: 'Archivo ordenado /home/usuario/ordenado.txt generado.',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /sort.*-r.*-k2,2|\$\#.*-eq.*2/i, commands: [], difficulty: 'medio',
+    initialState: goHome, validationType: 'text', expectedCommandRegex: /sort.*-r.*-k2,2|\$#.*-eq.*2/i, commands: [], difficulty: 'medio',
   },
   {
     id: 'p2-102a', category: 'PARCIAL 2 - Monitoreo',

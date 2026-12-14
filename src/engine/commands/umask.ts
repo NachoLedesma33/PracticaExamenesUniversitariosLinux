@@ -4,7 +4,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 export const umask: CommandHandler = {
   name: 'umask',
   execute: (args) => {
-    const store = useTerminalStore.getState() as any;
+    const store = useTerminalStore.getState();
     if (args.length === 0) {
       return { stdout: `${store.umask ?? '0022'}\n`, stderr: '', exitCode: 0 };
     }

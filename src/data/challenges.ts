@@ -514,7 +514,7 @@ export const challenges: Challenge[] = [
     instruction: 'Agrega permiso de ejecución al archivo "script.sh" en descargas.',
     hint: 'Usa "chmod" con +x.',
     solutionHint: 'chmod +x descargas/script.sh',
-    initialState: (s) => { goHome(s); s.setNode(resolvePath(s.cwd, 'descargas/script.sh'), { ...s.getNode(resolvePath(s.cwd, 'descargas/script.sh')), permissions: { owner: 'usuario', group: 'usuarios', mode: 'rw-r--r--' } }); },
+    initialState: (s) => { goHome(s); const p = resolvePath(s.cwd, 'descargas/script.sh'); const n = s.getNode(p); if (n) s.setNode(p, { ...n, permissions: { owner: 'usuario', group: 'usuarios', mode: 'rw-r--r--' } }); },
     validationType: 'state',
     validateState: (s) => {
       const resolved = resolvePath(s.cwd, 'descargas/script.sh');
@@ -534,7 +534,7 @@ export const challenges: Challenge[] = [
     instruction: 'Cambia los permisos de "script.sh" a 644 (rw-r--r--).',
     hint: 'Usa chmod con 644.',
     solutionHint: 'chmod 644 descargas/script.sh',
-    initialState: (s) => { goHome(s); s.setNode(resolvePath(s.cwd, 'descargas/script.sh'), { ...s.getNode(resolvePath(s.cwd, 'descargas/script.sh')), permissions: { owner: 'usuario', group: 'usuarios', mode: 'rwxr-xr-x' } }); },
+    initialState: (s) => { goHome(s); const p = resolvePath(s.cwd, 'descargas/script.sh'); const n = s.getNode(p); if (n) s.setNode(p, { ...n, permissions: { owner: 'usuario', group: 'usuarios', mode: 'rwxr-xr-x' } }); },
     validationType: 'state',
     validateState: fileMode('descargas/script.sh', 'rw-r--r--'),
     commands: ['chmod'],
@@ -546,7 +546,7 @@ export const challenges: Challenge[] = [
     instruction: 'Saca el permiso de escritura al grupo del archivo "notas.txt".',
     hint: 'Usa chmod con g-w.',
     solutionHint: 'chmod g-w notas.txt',
-    initialState: (s) => { goHome(s); s.setNode(resolvePath(s.cwd, 'notas.txt'), { ...s.getNode(resolvePath(s.cwd, 'notas.txt')), permissions: { owner: 'usuario', group: 'usuarios', mode: 'rwxrw-r-x' } }); },
+    initialState: (s) => { goHome(s); const p = resolvePath(s.cwd, 'notas.txt'); const n = s.getNode(p); if (n) s.setNode(p, { ...n, permissions: { owner: 'usuario', group: 'usuarios', mode: 'rwxrw-r-x' } }); },
     validationType: 'state',
     validateState: (s) => {
       const resolved = resolvePath(s.cwd, 'notas.txt');
@@ -564,7 +564,7 @@ export const challenges: Challenge[] = [
     instruction: 'Cambia los permisos de "script.sh" a 755 (rwxr-xr-x).',
     hint: 'Usa chmod 755.',
     solutionHint: 'chmod 755 descargas/script.sh',
-    initialState: (s) => { goHome(s); s.setNode(resolvePath(s.cwd, 'descargas/script.sh'), { ...s.getNode(resolvePath(s.cwd, 'descargas/script.sh')), permissions: { owner: 'usuario', group: 'usuarios', mode: 'rw-r--r--' } }); },
+    initialState: (s) => { goHome(s); const p = resolvePath(s.cwd, 'descargas/script.sh'); const n = s.getNode(p); if (n) s.setNode(p, { ...n, permissions: { owner: 'usuario', group: 'usuarios', mode: 'rw-r--r--' } }); },
     validationType: 'state',
     validateState: fileMode('descargas/script.sh', 'rwxr-xr-x'),
     commands: ['chmod'],

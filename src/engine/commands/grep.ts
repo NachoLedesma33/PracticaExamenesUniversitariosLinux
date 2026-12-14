@@ -1,5 +1,6 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 
 function escapeRegExp(s: string): string {
@@ -60,8 +61,8 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
   const recursive = flags.includes('-r') || flags.includes('-R') || flags.includes('--recursive');
   const fromFile = flags.includes('-f') || flags.includes('--file');
 
-  let rest = [...args];
-  let patterns: string[] = [];
+  const rest = [...args];
+  let patterns: string[];
 
   if (fromFile) {
     const patFile = rest.shift();
@@ -139,7 +140,7 @@ export const fgrep: CommandHandler = {
   execute: (args, flags, stdin) => grepImpl(args, flags, stdin, { fixed: true }),
 };
 
-function findAllFiles(dir: string, store: any): string[] {
+function findAllFiles(dir: string, store: StoreType): string[] {
   const results: string[] = [];
   const entries = store.listDir(dir);
   if (!entries) return results;

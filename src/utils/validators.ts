@@ -1,6 +1,7 @@
 import { resolvePath } from './path-utils';
+import type { StoreType } from '../store/useTerminalStore';
 
-type Store = any;
+type Store = StoreType;
 
 function resolveNode(store: Store, path: string) {
   const resolved = resolvePath(store.cwd, path);
