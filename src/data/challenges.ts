@@ -601,7 +601,12 @@ export const challenges: Challenge[] = [
     instruction: 'Copia todos los archivos .md de /home/usuario a /home/usuario/documentos.',
     hint: 'Usa cp con *.md.',
     solutionHint: 'cp *.md documentos/',
-    initialState: goHome,
+    initialState: (s: any) => {
+      goHome(s);
+      if (!s.getNode('/home/usuario/README.md')) s.createFile('/home/usuario/README.md', '# Proyecto\nDocumento principal del proyecto.\n');
+      if (!s.getNode('/home/usuario/apuntes.md')) s.createFile('/home/usuario/apuntes.md', '# Apuntes\nNotas de la materia.\n');
+      if (!s.getNode('/home/usuario/documentos')) s.createDir('/home/usuario/documentos');
+    },
     validationType: 'state',
     validateState: fileExists('documentos/README.md'),
     commands: ['cp'],
