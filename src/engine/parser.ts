@@ -176,6 +176,14 @@ function parseSingleCommand(input: string): ParsedCommand | null {
       continue;
     }
 
+    // test / [: ningún token es flag ni redirect: los operadores (-f, =, <, >,
+    // -gt, -3...) son argumentos en orden. Sin esto, -f iría a flags, ">" a
+    // redirect y se perdería la estructura de la expresión.
+    if (name === 'test' || name === '[') {
+      pushArg(tokens[i]);
+      continue;
+    }
+
     if (t === '--') {
       optionsEnded = true;
     } else if (t === '>') {

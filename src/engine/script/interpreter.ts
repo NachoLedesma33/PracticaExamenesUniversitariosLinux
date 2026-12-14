@@ -1,7 +1,7 @@
 import { executeCommand } from '../executor';
 import { expandText, defaultVars, evalArithmetic, globToRegExp, expandGlobs, type ExpandContext } from '../expansion';
+import { evaluateTestTokens } from '../test-expr';
 import { useTerminalStore } from '../../store/useTerminalStore';
-import { resolvePath, canRead, canWrite, canExecute } from '../../utils';
 
 export interface ScriptOptions {
   scriptName: string;
@@ -60,6 +60,8 @@ interface Ctx {
   /** true cuando un `read` se quedó sin líneas (EOF de stdin). */
   readEOF: boolean;
   interactive: boolean;
+  /** Opciones de shell activas (set -o / set -e...), para `[[ -o nombre ]]`. */
+  options: Set<string>;
 }
 
 const MAX_STEPS = 10000;
@@ -141,6 +143,13 @@ function firstWord(s: string): string { return s.split(/\s+/)[0] ?? ''; }
 function parseBlock(lines: string[], start: number, stopWords: string[]): { stmts: Stmt[]; next: number; stopLine: string | null } {
   const stmts: Stmt[] = [];
   let i = start;
+  // `then <stmt>` / `do <stmt>` / `else <stmt>` en la misma línea: el resto
+  // queda como primera sentencia del cuerpo en vez de descartarse.
+  const consumeKeyword = (kwLength: number): void => {
+    const rest = lines[i].slice(kwLength).trim();
+    if (rest) lines[i] = rest;
+    else i++;
+  };
   while (i < lines.length) {
     const line = lines[i];
     const w = firstWord(line);
@@ -152,20 +161,20 @@ function parseBlock(lines: string[], start: number, stopWords: string[]): { stmt
       let elseBody: Stmt[] | null = null;
       let cond = line.replace(/^if\s+/, '').trim();
       i++;
-      if (i < lines.length && firstWord(lines[i]) === 'then') i++;
+      if (i < lines.length && firstWord(lines[i]) === 'then') consumeKeyword(4);
       let part = parseBlock(lines, i, ['elif', 'else', 'fi']);
       branches.push({ cond, body: part.stmts });
       i = part.next;
       while (i < lines.length && firstWord(lines[i]) === 'elif') {
         cond = lines[i].replace(/^elif\s+/, '').trim();
         i++;
-        if (i < lines.length && firstWord(lines[i]) === 'then') i++;
+        if (i < lines.length && firstWord(lines[i]) === 'then') consumeKeyword(4);
         part = parseBlock(lines, i, ['elif', 'else', 'fi']);
         branches.push({ cond, body: part.stmts });
         i = part.next;
       }
       if (i < lines.length && firstWord(lines[i]) === 'else') {
-        i++;
+        consumeKeyword(4);
         part = parseBlock(lines, i, ['fi']);
         elseBody = part.stmts;
         i = part.next;
@@ -179,7 +188,7 @@ function parseBlock(lines: string[], start: number, stopWords: string[]): { stmt
       const until = w === 'until';
       const cond = line.replace(/^(while|until)\s+/, '').trim();
       i++;
-      if (i < lines.length && firstWord(lines[i]) === 'do') i++;
+      if (i < lines.length && firstWord(lines[i]) === 'do') consumeKeyword(2);
       const part = parseBlock(lines, i, ['done']);
       stmts.push({ kind: 'while', cond, body: part.stmts, until });
       i = part.next;
@@ -192,7 +201,7 @@ function parseBlock(lines: string[], start: number, stopWords: string[]): { stmt
       const varName = m?.[1] ?? '_';
       const words = m?.[2] ?? '"$@"';
       i++;
-      if (i < lines.length && firstWord(lines[i]) === 'do') i++;
+      if (i < lines.length && firstWord(lines[i]) === 'do') consumeKeyword(2);
       const part = parseBlock(lines, i, ['done']);
       stmts.push({ kind: 'for', varName, words, body: part.stmts });
       i = part.next;
@@ -276,7 +285,7 @@ function tick(ctx: Ctx): void {
   if (ctx.steps > MAX_STEPS) throw new FlowSignal('exit', 1);
 }
 
-// ---------- test / [ ] ----------
+// ---------- test / [ ] / [[ ]] ----------
 function evalTest(ctx: Ctx, raw: string): number {
   // keepQuotes: "$var" vacía debe llegar como token vacío (para -z/-n/=),
   // no evaporarse; splitWords quita las comillas conservando el token.
@@ -285,81 +294,61 @@ function evalTest(ctx: Ctx, raw: string): number {
   let t = tokens;
   if (t[0] === 'test') t = t.slice(1);
   else if (t[0] === '[') { t = t.slice(1); if (t[t.length - 1] === ']') t = t.slice(0, -1); }
+  return evaluateTestTokens(t, { vars: ctx.vars, args: ctx.args, options: ctx.options }) ? 0 : 1;
+}
 
-  const tree = (expr: string[]): boolean => {
-    if (expr.length === 0) return false;
-    if (expr[0] === '!') return !tree(expr.slice(1));
-    // -a (and) / -o (or) dentro de []
-    const ai = expr.indexOf('-a');
-    if (ai > 0) return tree(expr.slice(0, ai)) && tree(expr.slice(ai + 1));
-    const oi = expr.indexOf('-o');
-    if (oi > 0) return tree(expr.slice(0, oi)) || tree(expr.slice(oi + 1));
-    if (expr.length === 1) {
-      // `[ -d ]` sin operando (ej. var vacía sin comillas): falso a efectos pedagógicos
-      if (/^-[a-zA-Z]$/.test(expr[0])) return false;
-      return expr[0] !== '';
-    }
-    if (expr.length === 2) {
-      const [op, v] = expr;
-      // Operando vacío: -z es verdadero; el resto (incl. -f/-d/…) falso.
-      // (resolvePath(cwd, "") daría el cwd: un directorio, engañoso.)
-      if (v === '') return op === '-z';
-      const store = useTerminalStore.getState() as any;
-      const resolved = resolvePath(store.cwd, v);
-      const node = typeof store.getNodeResolved === 'function' ? store.getNodeResolved(resolved) : store.getNode(resolved);
-      const rawNode = store.getNode(resolved);
-      switch (op) {
-        case '-e': return node !== null;
-        case '-f': return node?.type === '-';
-        case '-d': return node?.type === 'd';
-        case '-b': return node?.type === 'b';
-        case '-c': return node?.type === 'c';
-        case '-L': case '-h': return rawNode?.type === 'l';
-        case '-p': return node?.type === 'p';
-        case '-S': return node?.type === 's';
-        case '-s': return node ? (node.type === '-' ? (node.content?.length ?? 0) > 0 : true) : false;
-        case '-r': return node ? canRead(node.permissions, store.user) : false;
-        case '-w': return node ? canWrite(node.permissions, store.user) : false;
-        case '-x': return node ? canExecute(node.permissions, store.user) : false;
-        case '-O': return node?.permissions?.owner === store.user;
-        case '-G': return node?.permissions?.group === (store.effectiveGroup ?? 'usuarios');
-        case '-z': return v === '';
-        case '-n': return v !== '';
-        default: return v !== '';
+function evalDoubleBracket(ctx: Ctx, raw: string): number {
+  const end = raw.lastIndexOf(']]');
+  const inner = end >= 2 ? raw.slice(2, end) : raw.slice(2);
+  const expanded = expandText(inner, expandCtx(ctx), (c) => execSub(ctx, c), true);
+  const tokens = splitWords(expanded);
+  return evaluateTestTokens(tokens, { extended: true, vars: ctx.vars, args: ctx.args, options: ctx.options }) ? 0 : 1;
+}
+
+const SET_LETTER_OPTIONS: Record<string, string> = {
+  e: 'errexit', x: 'xtrace', u: 'nounset', a: 'allexport', b: 'notify',
+  f: 'noglob', h: 'hashall', m: 'monitor', C: 'noclobber', H: 'histexpand',
+  k: 'keyword', t: 'onecmd', v: 'verbose', B: 'braceexpand', E: 'errtrace',
+  p: 'privileged', T: 'functrace',
+};
+
+/** Registra opciones de `set -o nombre` / `set ±e ±x ...` / `set -euo pipefail` para `[[ -o ]]`. */
+function applySetOptions(ctx: Ctx, line: string): void {
+  const toks = splitWords(line).slice(1);
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (t === '--') break;
+    if (t === '-o' || t === '+o') {
+      const name = toks[i + 1];
+      if (name) {
+        if (t[0] === '-') ctx.options.add(name);
+        else ctx.options.delete(name);
+        i++;
       }
+      continue;
     }
-    if (expr.length === 3) {
-      const [a, op, b] = expr;
-      const store = useTerminalStore.getState() as any;
-      if (op === '-nt' || op === '-ot' || op === '-ef') {
-        if (a === '' || b === '') return false;
-        const na = store.getNode(resolvePath(store.cwd, a));
-        const nb = store.getNode(resolvePath(store.cwd, b));
-        if (op === '-ef') return !!na && !!nb && na.inode === nb.inode;
-        const ta = na?.mtime ?? 0; const tb = nb?.mtime ?? 0;
-        return op === '-nt' ? ta > tb : ta < tb;
-      }
-      const intOps = ['-eq', '-ne', '-gt', '-ge', '-lt', '-le'];
-      if (intOps.includes(op)) {
-        const x = parseInt(a, 10) || 0; const y = parseInt(b, 10) || 0;
-        switch (op) {
-          case '-eq': return x === y;
-          case '-ne': return x !== y;
-          case '-gt': return x > y;
-          case '-ge': return x >= y;
-          case '-lt': return x < y;
-          case '-le': return x <= y;
+    if (/^[-+][a-zA-Z]+$/.test(t)) {
+      const enable = t[0] === '-';
+      const letters = t.slice(1);
+      for (let j = 0; j < letters.length; j++) {
+        const ch = letters[j];
+        if (ch === 'o') {
+          // -o siempre es la última letra del grupo: el nombre viene después
+          const name = toks[i + 1];
+          if (name) {
+            if (enable) ctx.options.add(name);
+            else ctx.options.delete(name);
+            i++;
+          }
+          continue;
         }
+        const name = SET_LETTER_OPTIONS[ch];
+        if (!name) continue;
+        if (enable) ctx.options.add(name);
+        else ctx.options.delete(name);
       }
-      if (op === '=' || op === '==') return a === b;
-      if (op === '!=') return a !== b;
-      if (op === '<') return a < b;
-      if (op === '>') return a > b;
-      return false;
     }
-    return expr.filter(Boolean).length > 0;
-  };
-  return tree(t) ? 0 : 1;
+  }
 }
 
 // ---------- ejecución de sentencias simples ----------
@@ -421,7 +410,12 @@ function runSimple(ctx: Ctx, rawLine: string): number {
     if (ctx.args.length > 0) ctx.args.shift();
     return finish(0);
   }
+  if (w0 === '[[') return finish(evalDoubleBracket(ctx, line));
   if (w0 === 'test' || w0 === '[') return finish(evalTest(ctx, line));
+  if (w0 === 'set' && splitWords(line).length > 1) {
+    applySetOptions(ctx, line);
+    return finish(0);
+  }
   if (w0 === 'read') {
     const parts = splitWords(line);
     let prompt = '';
@@ -466,15 +460,19 @@ function splitTopLogic(s: string): { text: string; op: '&&' | '||' | null }[] {
   let cur = '';
   let quote: string | null = null;
   let depth = 0;
+  // Dentro de [[ ... ]] los && / || pertenecen a la condición, no separan comandos.
+  let bracketDepth = 0;
   let pending: '&&' | '||' | null = null;
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (quote) { cur += c; if (c === quote) quote = null; continue; }
     if (c === "'" || c === '"') { quote = c; cur += c; continue; }
+    if (c === '[' && s[i + 1] === '[') { bracketDepth++; cur += '[['; i++; continue; }
+    if (bracketDepth > 0 && c === ']' && s[i + 1] === ']') { bracketDepth--; cur += ']]'; i++; continue; }
     if (c === '(') depth++;
     else if (c === ')') depth = Math.max(0, depth - 1);
-    if (depth === 0 && c === '&' && s[i + 1] === '&') { parts.push({ text: cur.trim(), op: pending }); cur = ''; pending = '&&'; i++; continue; }
-    if (depth === 0 && c === '|' && s[i + 1] === '|') { parts.push({ text: cur.trim(), op: pending }); cur = ''; pending = '||'; i++; continue; }
+    if (depth === 0 && bracketDepth === 0 && c === '&' && s[i + 1] === '&') { parts.push({ text: cur.trim(), op: pending }); cur = ''; pending = '&&'; i++; continue; }
+    if (depth === 0 && bracketDepth === 0 && c === '|' && s[i + 1] === '|') { parts.push({ text: cur.trim(), op: pending }); cur = ''; pending = '||'; i++; continue; }
     cur += c;
   }
   if (cur.trim()) parts.push({ text: cur.trim(), op: pending });
@@ -565,6 +563,7 @@ export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
     subDepth: 0,
     readEOF: false,
     interactive: opts.interactive ?? false,
+    options: new Set<string>(),
   };
   let exitCode = 0;
   let paused = false;

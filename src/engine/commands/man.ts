@@ -102,6 +102,36 @@ const manPages: Record<string, ManPage> = {
     options: [],
     examples: ['echo "Hola Mundo"', 'echo $HOME', 'echo hola > archivo'],
   },
+  test: {
+    name: 'test', section: '1', synopsis: 'test EXPRESIÓN',
+    description: 'Evalúa EXPRESIÓN y devuelve 0 (verdadero) o 1 (falso), sin imprimir nada. Base de los if/while de shell (con [ ] o [[ ]]).',
+    options: [
+      { flag: '-e / -a ARCHIVO', desc: 'Existe' },
+      { flag: '-f / -d / -b / -c / -p / -S ARCHIVO', desc: 'Archivo regular / directorio / bloque / carácter / FIFO / socket' },
+      { flag: '-s / -r / -w / -x ARCHIVO', desc: 'Tamaño > 0 / legible / escribible / ejecutable' },
+      { flag: '-L / -h ARCHIVO', desc: 'Es un enlace simbólico' },
+      { flag: '-k ARCHIVO', desc: 'Tiene sticky bit (/tmp)' },
+      { flag: '-N ARCHIVO', desc: 'Existe y fue modificado desde la última lectura' },
+      { flag: '-O / -G ARCHIVO', desc: 'Propietario / grupo propietario es el usuario actual' },
+      { flag: '-t N', desc: 'El descriptor N (0, 1 o 2) es una terminal' },
+      { flag: '-z / -n CADENA', desc: 'Longitud cero / no cero' },
+      { flag: '-v / -R VARIABLE', desc: 'La variable está definida (en [[ ]] también -o OPCIÓN)' },
+      { flag: 'CAD1 = CAD2, !=, <, >', desc: 'Comparación de cadenas' },
+      { flag: '-eq -ne -lt -le -gt -ge', desc: 'Comparación de enteros' },
+      { flag: 'ARCH1 -nt/-ot/-ef ARCH2', desc: 'Más nuevo / más viejo / mismo i-nodo (hardlink)' },
+      { flag: '! EXPRESIÓN', desc: 'Negación' },
+      { flag: 'EXP1 -a EXP2 / -o EXP2', desc: 'Y (&&) / O (||): -a liga más fuerte que -o; ( ) agrupa' },
+    ],
+    examples: ['test -f archivo.txt', 'test "$x" -gt 3', 'test -z "$var" && echo vacia'],
+    seeAlso: ['['],
+  },
+  '[': {
+    name: '[', section: '1', synopsis: '[ EXPRESIÓN ]',
+    description: 'Equivalente a test, pero exige el ] final como argumento separado. Los operadores (> < = -f...) se interpretan como parte de la expresión: escapalos o entrecomillalos si hace falta.',
+    options: [],
+    examples: ['[ -d /tmp ]', '[ "$op" = "a" ]', '[ ! -e archivo ]'],
+    seeAlso: ['test'],
+  },
   printf: {
     name: 'printf', section: '1', synopsis: 'printf FORMATO [ARGUMENTOS...]',
     description: 'Imprime el FORMATO con escapes (\\n, \\t) y directivas %s %d %c %f %% con ancho/precisión (ej. %05d, %-10s). Si sobran argumentos, el formato se reutiliza.',
@@ -1122,7 +1152,7 @@ Visualización:
   cat, head, tail, less, more, wc
 
 Filtros y procesamiento:
-  grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, printf, awk
+  grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, printf, awk, test, [
 
 Comparación de archivos:
   diff, cmp

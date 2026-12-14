@@ -75,6 +75,8 @@ export function canWrite(perms: VFSPermissions, user: string): boolean {
 }
 
 export function canExecute(perms: VFSPermissions, user: string): boolean {
-  if (user === perms.owner) return perms.mode[2] === 'x';
-  return perms.mode[5] === 'x' || perms.mode[8] === 'x';
+  // 's'/'S' (setuid/setgid) y 't'/'T' (sticky) ocupan el slot de ejecución.
+  const exec = (c: string | undefined) => c === 'x' || c === 's' || c === 't';
+  if (user === perms.owner) return exec(perms.mode[2]);
+  return exec(perms.mode[5]) || exec(perms.mode[8]);
 }

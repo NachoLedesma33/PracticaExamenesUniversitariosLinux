@@ -138,4 +138,63 @@ done
     expect(r.exitCode).toBe(1);
     expect(r.stderr).toContain('bucle infinito');
   }, 30000);
+
+  it('operadores de validacion nuevos: -v, -a unario, -k, -t, parens y precedencia', () => {
+    const script = `v=""
+if [ -v v ]; then echo "v-definida"; else echo "mal-v1"; fi
+if [ -v noexiste_var ]; then echo "mal-v2"; else echo "v-indefinida"; fi
+if [ -a /etc/passwd ]; then echo "a-existe"; else echo "mal-a"; fi
+if [ -k /tmp ]; then echo "k-sticky"; else echo "mal-k1"; fi
+if [ -k /etc/passwd ]; then echo "mal-k2"; else echo "k-no"; fi
+if [ -t 1 ]; then echo "t-tty"; else echo "mal-t1"; fi
+if [ -t 9 ]; then echo "mal-t2"; else echo "t-no"; fi
+if [ "$v" = "" ]; then echo "igual-vacio"; else echo "mal-eq"; fi
+if [ -n x -o -n "" -a -n "" ]; then echo "precedencia-ok"; else echo "precedencia-mal"; fi
+if [ ( -f /noexiste -o -n x ) -a -z "" ]; then echo "parens-ok"; else echo "parens-mal"; fi
+`;
+    const r = runScriptText(script, { scriptName: 's.sh', args: [] });
+    for (const ok of ['v-definida', 'v-indefinida', 'a-existe', 'k-sticky', 'k-no', 't-tty', 't-no', 'igual-vacio', 'precedencia-ok', 'parens-ok']) {
+      expect(r.stdout).toContain(ok);
+    }
+    expect(r.stdout).not.toContain('mal-');
+    expect(r.stdout).not.toContain('precedencia-mal');
+    expect(r.stdout).not.toContain('parens-mal');
+  });
+
+  it('[[ ]] extendido: patron glob, regex, &&, ! y -v', () => {
+    const script = `x="hola123"
+if [[ $x == hola* ]]; then echo "patron"; else echo "patron-mal"; fi
+if [[ $x =~ ^[a-z]+[0-9]+$ ]]; then echo "regex"; else echo "regex-mal"; fi
+if [[ $x != hola* ]]; then echo "mal-ne"; else echo "ne-ok"; fi
+if [[ -z "" && -n "$x" ]]; then echo "and-ok"; else echo "and-mal"; fi
+if [[ $x == chau* || -n "$x" ]]; then echo "or-ok"; else echo "or-mal"; fi
+if [[ ! -f /noexiste ]]; then echo "not-ok"; else echo "not-mal"; fi
+if [[ -v x ]]; then echo "v-ok"; else echo "v-mal"; fi
+if [[ -f /etc/passwd && -r /etc/passwd ]]; then echo "fw-ok"; else echo "fw-mal"; fi
+`;
+    const r = runScriptText(script, { scriptName: 's.sh', args: [] });
+    for (const ok of ['patron', 'regex', 'ne-ok', 'and-ok', 'or-ok', 'not-ok', 'v-ok', 'fw-ok']) {
+      expect(r.stdout).toContain(ok);
+    }
+    expect(r.stdout).not.toContain('-mal');
+  });
+
+  it('[[ -o ]] refleja set -o / set -eux del script', () => {
+    const script = `if [[ -o pipefail ]]; then echo "on1"; else echo "off1"; fi
+set -o pipefail
+if [[ -o pipefail ]]; then echo "on2"; else echo "off2"; fi
+set +o pipefail
+if [[ -o pipefail ]]; then echo "on3"; else echo "off3"; fi
+set -eux
+if [[ -o errexit && -o nounset && -o xtrace ]]; then echo "flags-ok"; else echo "flags-mal"; fi
+`;
+    const r = runScriptText(script, { scriptName: 's.sh', args: [] });
+    expect(r.stdout).toContain('off1');
+    expect(r.stdout).toContain('on2');
+    expect(r.stdout).toContain('off3');
+    expect(r.stdout).toContain('flags-ok');
+    expect(r.stdout).not.toContain('on1');
+    expect(r.stdout).not.toContain('off2');
+    expect(r.stdout).not.toContain('on3');
+  });
 });

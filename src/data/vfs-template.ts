@@ -216,6 +216,8 @@ const TMP: VFSNode = d('tmp', {
   'tuberia': specialNode('tuberia', 'p'),
   'socket': specialNode('socket', 's'),
 }, true);
+// /tmp real: drwxrwxrwt (root, sticky bit: solo el dueño borra sus archivos)
+TMP.permissions = { owner: 'root', group: 'root', mode: 'rwxrwxrwt' };
 const MNT: VFSNode = d('mnt', { usb: d('usb', {}), cdrom: d('cdrom', {}) }, true);
 const MEDIA: VFSNode = d('media', {
   KINGSTON: d('KINGSTON', {

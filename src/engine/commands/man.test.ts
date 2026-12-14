@@ -16,11 +16,17 @@ function canonicalNames(): string[] {
   return [...names].sort();
 }
 
+/** Nombre como palabra completa, escapando metacaracteres (p. ej. `[`). */
+function asWord(name: string): RegExp {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^A-Za-z0-9_])${esc}([^A-Za-z0-9_]|$)`);
+}
+
 describe('man', () => {
   it('general help lists every registered command', () => {
     const out = man.execute([], []).stdout;
     for (const name of canonicalNames()) {
-      expect(out, `falta ${name} en man sin argumentos`).toMatch(new RegExp(`\\b${name}\\b`));
+      expect(out, `falta ${name} en man sin argumentos`).toMatch(asWord(name));
     }
   });
 
@@ -60,7 +66,7 @@ describe('man', () => {
     const general = helpTextFor('help');
     expect(general).not.toBeNull();
     for (const name of canonicalNames()) {
-      expect(general!, `falta ${name} en help`).toMatch(new RegExp(`\\b${name}\\b`));
+      expect(general!, `falta ${name} en help`).toMatch(asWord(name));
     }
     expect(general).toContain('resetfs');
 
