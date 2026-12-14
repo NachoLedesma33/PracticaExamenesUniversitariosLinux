@@ -25,6 +25,8 @@ export function Terminal() {
         <div className="ml-auto flex items-center gap-1">
           <button
             onClick={() => setMinimized(!minimized)}
+            title={minimized ? 'Expandir terminal' : 'Minimizar terminal'}
+            aria-label={minimized ? 'Expandir terminal' : 'Minimizar terminal'}
             className="text-[var(--color-terminal-dim)] hover:text-[var(--color-terminal-fg)] transition-colors cursor-pointer"
           >
             {minimized ? <Maximize2 size={11} /> : <Minimize2 size={11} />}

@@ -47,7 +47,7 @@ export function Layout() {
           <Button size="sm" variant="ghost" onClick={toggleChallengePanel} title={challengePanelOpen ? 'Ocultar sistema' : 'Mostrar sistema'}>
             {challengePanelOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
           </Button>
-          <Button size="sm" variant="ghost" onClick={toggleTheme}>
+          <Button size="sm" variant="ghost" onClick={toggleTheme} title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'} aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}>
             {isDark ? <Sun size={14} /> : <Moon size={14} />}
           </Button>
         </div>
