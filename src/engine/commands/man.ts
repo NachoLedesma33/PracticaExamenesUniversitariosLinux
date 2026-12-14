@@ -611,12 +611,47 @@ const manPages: Record<string, ManPage> = {
   },
   vi: {
     name: 'vi', section: '1', synopsis: 'vi [OPCIONES] [ARCHIVO]',
-    description: 'Editor de texto visual. Modo comandos por defecto. i para insertar, ESC para volver a comandos, :w para guardar, :q para salir.',
+    description: 'Editor de texto visual modal. Arranca en modo normal: i inserta, ESC vuelve a normal, :w guarda, :wq guarda y sale, :q sale, :q! sale sin guardar. Soporta x, dd, u (deshacer), o/O, A, flechas e hjkl.',
     options: [
       { flag: '+N', desc: 'Abre el archivo en la línea N' },
       { flag: '+', desc: 'Abre el archivo en la última línea' },
+      { flag: 'i / a / A / o / O', desc: 'Entran al modo insertar (antes, después, fin de línea, línea nueva abajo/arriba)' },
+      { flag: 'x / dd / u', desc: 'Borra carácter, borra línea, deshace' },
     ],
-    examples: ['vi archivo.txt', 'vi +5 archivo.txt', 'vi + archivo.txt'],
+    examples: ['vi archivo.txt', 'vi +5 archivo.txt', 'vi script.sh'],
+    seeAlso: ['vim', 'nano', 'gedit'],
+  },
+  vim: {
+    name: 'vim', section: '1', synopsis: 'vim [OPCIONES] [ARCHIVO]',
+    description: 'Versión mejorada de vi, con la misma interfaz modal de este simulador.',
+    options: [
+      { flag: 'i / ESC', desc: 'Modo insertar / modo normal' },
+      { flag: ':w :wq :q :q!', desc: 'Guardar, guardar y salir, salir, salir sin guardar' },
+    ],
+    examples: ['vim script.sh', 'vim notas.txt'],
+    seeAlso: ['vi', 'nano', 'gedit'],
+  },
+  nano: {
+    name: 'nano', section: '1', synopsis: 'nano [OPCIONES] [ARCHIVO]',
+    description: 'Editor de texto simple para terminal: escribís directo y usás atajos con Ctrl. Ideal para crear scripts y archivos de práctica.',
+    options: [
+      { flag: '^O (Ctrl+O o Ctrl+S)', desc: 'Guardar el archivo' },
+      { flag: '^X (Ctrl+X)', desc: 'Salir (pregunta si hay cambios sin guardar)' },
+      { flag: '^K / ^U', desc: 'Cortar la línea actual / pegarla' },
+      { flag: '^A / ^E', desc: 'Ir al inicio / fin de la línea' },
+    ],
+    examples: ['nano script.sh', 'nano notas.txt'],
+    seeAlso: ['vi', 'vim', 'gedit'],
+  },
+  gedit: {
+    name: 'gedit', section: '1', synopsis: 'gedit [ARCHIVO]',
+    description: 'Editor de texto gráfico (ventana con botones Guardar/Cerrar). En este simulador se abre como panel dentro de la terminal.',
+    options: [
+      { flag: 'Ctrl+S', desc: 'Guardar' },
+      { flag: 'Ctrl+X', desc: 'Cerrar (pregunta si hay cambios sin guardar)' },
+    ],
+    examples: ['gedit script.sh', 'gedit /etc/passwd'],
+    seeAlso: ['nano', 'vi', 'vim'],
   },
   egrep: {
     name: 'egrep', section: '1', synopsis: 'egrep [OPCIONES] PATRÓN [ARCHIVO]...',
@@ -1074,7 +1109,7 @@ Comunicación:
   wall, rwall, write, mesg, mail
 
 Editores:
-  vi
+  vi, vim, nano, gedit
 
 Shell y variables:
   env, export, set, read, man, help

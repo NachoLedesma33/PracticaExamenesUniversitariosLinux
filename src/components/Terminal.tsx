@@ -1,5 +1,6 @@
 import { TerminalOutput } from './TerminalOutput';
 import { TerminalInput } from './TerminalInput';
+import { TextEditor } from './TextEditor';
 import { ChallengeBanner } from './ChallengeBanner';
 import { Maximize2, Minimize2, Terminal as TerminalIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -8,6 +9,7 @@ import { useTerminalStore } from '../store/useTerminalStore';
 export function Terminal() {
   const [minimized, setMinimized] = useState(false);
   const challenge = useTerminalStore((s) => s.getCurrentChallenge());
+  const editorSession = useTerminalStore((s) => s.editorSession);
   const isScripting = challenge?.validationType === 'script' || (challenge?.validationType === 'text' && (challenge.category.toLowerCase().includes('scripting') || challenge.category.toLowerCase().includes('finales')));
 
   return (
@@ -32,12 +34,18 @@ export function Terminal() {
       {!minimized && (
         <>
           <ChallengeBanner />
-          {!isScripting && (
-            <div className="flex-1 overflow-y-auto min-h-0 bg-terminal-bg/95">
-              <TerminalOutput />
-            </div>
+          {editorSession && !isScripting ? (
+            <TextEditor />
+          ) : (
+            <>
+              {!isScripting && (
+                <div className="flex-1 overflow-y-auto min-h-0 bg-terminal-bg/95">
+                  <TerminalOutput />
+                </div>
+              )}
+              {!isScripting && <TerminalInput />}
+            </>
           )}
-          {!isScripting && <TerminalInput />}
         </>
       )}
     </div>

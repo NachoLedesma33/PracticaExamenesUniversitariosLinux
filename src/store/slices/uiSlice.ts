@@ -3,12 +3,23 @@ import type { StateCreator } from 'zustand';
 export type Theme = 'dark' | 'light';
 export type PanelLayout = 'default' | 'terminal-only' | 'split';
 
+export type EditorKind = 'nano' | 'vi' | 'vim' | 'gedit';
+
+export interface EditorSession {
+  editor: EditorKind;
+  /** Ruta absoluta en el VFS. */
+  path: string;
+  /** Ruta tal como la escribió el usuario (para mensajes). */
+  displayPath: string;
+}
+
 export interface UISlice {
   theme: Theme;
   sidebarOpen: boolean;
   challengePanelOpen: boolean;
   panelLayout: PanelLayout;
   selectedNodePath: string | null;
+  editorSession: EditorSession | null;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   toggleSidebar: () => void;
@@ -16,6 +27,8 @@ export interface UISlice {
   toggleChallengePanel: () => void;
   setPanelLayout: (layout: PanelLayout) => void;
   setSelectedNodePath: (path: string | null) => void;
+  openEditor: (session: EditorSession) => void;
+  closeEditor: () => void;
 }
 
 export const createUISlice: StateCreator<UISlice> = (set) => ({
@@ -24,6 +37,7 @@ export const createUISlice: StateCreator<UISlice> = (set) => ({
   challengePanelOpen: true,
   panelLayout: 'default',
   selectedNodePath: null,
+  editorSession: null,
 
   setTheme: (theme: Theme) => set({ theme }),
 
@@ -41,4 +55,8 @@ export const createUISlice: StateCreator<UISlice> = (set) => ({
   setPanelLayout: (layout: PanelLayout) => set({ panelLayout: layout }),
 
   setSelectedNodePath: (path: string | null) => set({ selectedNodePath: path }),
+
+  openEditor: (session: EditorSession) => set({ editorSession: session }),
+
+  closeEditor: () => set({ editorSession: null }),
 });

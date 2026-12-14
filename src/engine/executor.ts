@@ -84,21 +84,24 @@ function splitWordsSimple(s: string): string[] {
   return out;
 }
 
-function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput | null {
+export interface ScriptFileRef {
+  scriptPathArg: string;
+  resolved: string;
+  content: string | null;
+  viaShell: boolean;
+  args: string[];
+}
+
+/** Parsea `./script`, `bash script`, `sh script`, `/ruta/script.sh` (una línea). */
+export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
   const store = useTerminalStore.getState() as any;
-  const inputQueue = [...(opts.inputQueue ?? [])];
-  const startsWithKeyword = /^(if|for|while|until|case|select)\b/.test(cmdInput.trimStart());
-  const isMultiline = /\n/.test(cmdInput) || cmdInput.startsWith('#!') || startsWithKeyword;
-  if (isMultiline) {
-    const r = runScriptText(cmdInput, { scriptName: 'bash', args: [], inputQueue });
-    persistScriptVars(r.vars);
-    return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
-  }
-  const m = cmdInput.match(/^(\.\.?\/[^\s]+|\/[^\s]+|[\w./-]+\.sh|bash|sh)(?:\s+([\s\S]*))?$/);
+  const m = cmdInput.trim().match(/^(\.\.?\/[^\s]+|\/[^\s]+|[\w./-]+\.sh|bash|sh)(?:\s+([\s\S]*))?$/);
   if (!m) return null;
   let scriptPathArg = m[1];
   let rest = m[2] ?? '';
+  let viaShell = false;
   if (scriptPathArg === 'bash' || scriptPathArg === 'sh') {
+    viaShell = true;
     const parts = splitWordsSimple(rest);
     if (parts.length === 0) return null;
     scriptPathArg = parts[0];
@@ -111,10 +114,65 @@ function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput |
     scriptPathArg.endsWith('.sh');
   if (!looksLikeScript) return null;
   const resolved = resolvePath(store.cwd, scriptPathArg);
-  const content = store.readFile(resolved);
-  if (content === null) return null;
-  const args = rest ? splitWordsSimple(rest) : [];
-  const r = runScriptText(content, { scriptName: scriptPathArg, args, inputQueue });
+  return {
+    scriptPathArg,
+    resolved,
+    content: store.readFile(resolved),
+    viaShell,
+    args: rest ? splitWordsSimple(rest) : [],
+  };
+}
+
+/** Archivo de script existente para un comando como `./s.sh` o `bash s.sh`. */
+export function getScriptFileForCommand(input: string): ScriptFileRef | null {
+  const ref = parseScriptFileCommand(input);
+  return ref && ref.content !== null ? ref : null;
+}
+
+function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput | null {
+  const store = useTerminalStore.getState() as any;
+  const inputQueue = [...(opts.inputQueue ?? [])];
+  const startsWithKeyword = /^(if|for|while|until|case|select)\b/.test(cmdInput.trimStart());
+  const isMultiline = /\n/.test(cmdInput) || cmdInput.startsWith('#!') || startsWithKeyword;
+  if (isMultiline) {
+    const r = runScriptText(cmdInput, { scriptName: 'bash', args: [], inputQueue });
+    persistScriptVars(r.vars);
+    return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
+  }
+  const ref = parseScriptFileCommand(cmdInput);
+  if (!ref) return null;
+  if (ref.content === null) {
+    return {
+      stdout: '',
+      stderr: `bash: ${ref.scriptPathArg}: No existe el archivo o directorio`,
+      exitCode: 127,
+    };
+  }
+  if (!ref.viaShell) {
+    // Ejecución directa (./script): requiere permiso +x y shebang válido.
+    const node = store.getNodeResolved?.(ref.resolved) ?? store.getNode(ref.resolved);
+    const mode: any = node?.permissions?.mode;
+    const hasExec =
+      typeof mode === 'number' ? (mode & 0o111) !== 0 : typeof mode === 'string' ? mode.includes('x') : false;
+    if (node?.type === '-' && !hasExec) {
+      return { stdout: '', stderr: `bash: ${ref.scriptPathArg}: Permiso denegado`, exitCode: 126 };
+    }
+    const firstLine = ref.content.split('\n')[0] ?? '';
+    if (firstLine.startsWith('#!')) {
+      const tokens = firstLine.slice(2).trim().split(/\s+/).filter(Boolean);
+      const interpToken = tokens[0] ?? '';
+      const interpCmd = interpToken.endsWith('/env') ? (tokens[1] ?? '') : interpToken;
+      const cmdBase = interpCmd.split('/').filter(Boolean).pop() ?? '';
+      if (cmdBase !== 'bash' && cmdBase !== 'sh') {
+        return {
+          stdout: '',
+          stderr: `bash: ${ref.scriptPathArg}: ${interpToken}: intérprete no encontrado`,
+          exitCode: 127,
+        };
+      }
+    }
+  }
+  const r = runScriptText(ref.content, { scriptName: ref.scriptPathArg, args: ref.args, inputQueue });
   persistScriptVars(r.vars);
   return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
 }

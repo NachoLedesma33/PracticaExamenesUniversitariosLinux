@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useTerminalStore } from '../store/useTerminalStore';
-import { executeCommand } from '../engine/executor';
+import { executeCommand, getScriptFileForCommand } from '../engine/executor';
+import { detectEditorCommand, resolveEditorTarget } from '../engine/editor-mode';
 import { validateCommand } from '../engine/validation';
 import { detectCaptureCommand, resolveCaptureTarget, buildCaptureHistoryEntry, shouldValidateAfterCapture, buildCaptureValidationCommand } from '../engine/capture-mode';
 import { BookOpen } from 'lucide-react';
@@ -57,6 +58,9 @@ export function TerminalInput() {
   const [captureBuffer, setCaptureBuffer] = useState('');
   const [captureTarget, setCaptureTarget] = useState('');
   const [tabSuggestions, setTabSuggestions] = useState<string[] | null>(null);
+  const [scriptStdinMode, setScriptStdinMode] = useState(false);
+  const [scriptStdinCommand, setScriptStdinCommand] = useState('');
+  const [scriptStdinBuffer, setScriptStdinBuffer] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const addToHistory = useTerminalStore((s) => s.addToHistory);
   const getPrevious = useTerminalStore((s) => s.getPrevious);
@@ -71,6 +75,8 @@ export function TerminalInput() {
   const recordAttempt = useTerminalStore((s) => s.recordAttempt);
   const markChallengeCompleted = useTerminalStore((s) => s.markChallengeCompleted);
   const getCurrentChallenge = useTerminalStore((s) => s.getCurrentChallenge);
+  const openEditor = useTerminalStore((s) => s.openEditor);
+  const closeEditor = useTerminalStore((s) => s.closeEditor);
   const vfs = useTerminalStore((s) => s.vfs);
   const pendingInput = useTerminalStore((s) => s.pendingInput);
   const setPendingInput = useTerminalStore((s) => s.setPendingInput);
@@ -82,7 +88,11 @@ export function TerminalInput() {
     setCaptureBuffer('');
     setCaptureTarget('');
     setTabSuggestions(null);
-  }, [currentChallengeId]);
+    setScriptStdinMode(false);
+    setScriptStdinCommand('');
+    setScriptStdinBuffer('');
+    closeEditor();
+  }, [currentChallengeId, closeEditor]);
 
   useEffect(() => {
     if (pendingInput !== null) {
@@ -94,13 +104,19 @@ export function TerminalInput() {
 
   useEffect(() => {
     inputRef.current?.focus();
-  }, [captureMode]);
+  }, [captureMode, scriptStdinMode]);
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (captureMode) {
       setCaptureBuffer((prev) => prev + input + '\n');
+      setInput('');
+      return;
+    }
+
+    if (scriptStdinMode) {
+      setScriptStdinBuffer((prev) => prev + input + '\n');
       setInput('');
       return;
     }
@@ -182,6 +198,43 @@ export function TerminalInput() {
       return;
     }
 
+    const editorCmd = detectEditorCommand(cmd);
+    if (editorCmd.isEditor && editorCmd.editor) {
+      if (!editorCmd.target) {
+        addToHistory({
+          command: cmd,
+          output: `${editorCmd.editor}: falta el archivo\nUso: ${editorCmd.editor} <archivo>`,
+          timestamp: Date.now(),
+          exitCode: 1,
+        });
+        setInput('');
+        return;
+      }
+      addToHistory({ command: cmd, output: '', timestamp: Date.now(), exitCode: 0 });
+      openEditor({
+        editor: editorCmd.editor,
+        path: resolveEditorTarget(cwd, editorCmd.target),
+        displayPath: editorCmd.target,
+      });
+      setInput('');
+      return;
+    }
+
+    const scriptFile = getScriptFileForCommand(cmd);
+    if (scriptFile && /\bread\b/.test(scriptFile.content ?? '')) {
+      setScriptStdinMode(true);
+      setScriptStdinCommand(cmd);
+      setScriptStdinBuffer('');
+      addToHistory({
+        command: cmd,
+        output: 'El script espera entrada por teclado. Escribí las líneas y presioná Ctrl+D para ejecutarlo.',
+        timestamp: Date.now(),
+        exitCode: 0,
+      });
+      setInput('');
+      return;
+    }
+
     const result = executeCommand(cmd);
 
     if (cmd === 'clear') {
@@ -225,9 +278,44 @@ export function TerminalInput() {
 
     setInput('');
     setTabSuggestions(null);
-  }, [input, captureMode, captureBuffer, captureTarget, addToHistory, clearHistory, resetFS, createFile, setLastValidation, recordAttempt, markChallengeCompleted, getCurrentChallenge]);
+  }, [input, captureMode, captureBuffer, captureTarget, scriptStdinMode, cwd, openEditor, addToHistory, clearHistory, resetFS, createFile, setLastValidation, recordAttempt, markChallengeCompleted, getCurrentChallenge]);
 
   const handleKeyDown = useCallback(async (e: React.KeyboardEvent) => {
+    if (scriptStdinMode) {
+      if (e.ctrlKey && e.key === 'd') {
+        e.preventDefault();
+        const lines = scriptStdinBuffer.split('\n');
+        if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+        const result = executeCommand(scriptStdinCommand, { inputQueue: lines });
+        addToHistory({
+          command: scriptStdinCommand,
+          output: result.stdout + result.stderr,
+          timestamp: Date.now(),
+          exitCode: result.exitCode,
+          simulatedOutput: result.simulatedOutput,
+        });
+        const currentChallenge = getCurrentChallenge();
+        if (currentChallenge && currentChallenge.validationType !== 'text' && currentChallenge.validationType !== 'script' && !useTerminalStore.getState().challengeResults[currentChallenge.id]?.completed) {
+          const validation = await validateCommand(scriptStdinCommand, result.exitCode);
+          if (!validation.ignored) {
+            setLastValidation(validation);
+            recordAttempt(currentChallenge.id, validation.passed, validation.reason);
+            if (validation.passed) {
+              markChallengeCompleted(currentChallenge.id);
+              addToHistory({ command: '', output: '✅ ¡Correcto! Ejercicio completado.', timestamp: Date.now(), exitCode: 0 });
+            }
+          }
+        }
+        setScriptStdinMode(false);
+        setScriptStdinCommand('');
+        setScriptStdinBuffer('');
+        setInput('');
+        return;
+      }
+      if (e.key === 'Enter') return;
+      return;
+    }
+
     if (captureMode) {
       if (e.ctrlKey && e.key === 'd') {
         e.preventDefault();
@@ -307,7 +395,7 @@ export function TerminalInput() {
     } else {
       setTabSuggestions(null);
     }
-  }, [getPrevious, getNext, captureMode, captureBuffer, captureTarget, cwd, createFile, addToHistory, input, vfs, getCurrentChallenge, setLastValidation, recordAttempt, markChallengeCompleted]);
+  }, [getPrevious, getNext, captureMode, captureBuffer, captureTarget, scriptStdinMode, scriptStdinBuffer, scriptStdinCommand, cwd, createFile, addToHistory, input, vfs, getCurrentChallenge, setLastValidation, recordAttempt, markChallengeCompleted]);
 
   const currentChallenge = useTerminalStore((s) => s.getCurrentChallenge());
   const challengeResults = useTerminalStore((s) => s.challengeResults);
@@ -339,9 +427,9 @@ export function TerminalInput() {
         </div>
       )}
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
-        {captureMode ? (
+        {captureMode || scriptStdinMode ? (
           <>
-            <span className="text-[var(--color-terminal-yellow)] shrink-0 text-sm font-mono font-bold">captura&gt;</span>
+            <span className="text-[var(--color-terminal-yellow)] shrink-0 text-sm font-mono font-bold">{scriptStdinMode ? 'stdin>' : 'captura>'}</span>
             <input
               ref={inputRef}
               type="text"
@@ -349,12 +437,12 @@ export function TerminalInput() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               className="flex-1 bg-transparent border-none outline-none text-[var(--color-terminal-green)] font-mono text-sm caret-[var(--color-terminal-cyan)] placeholder:text-[var(--color-terminal-dim)]"
-              placeholder="Escribí el contenido... (Ctrl+D para guardar)"
+              placeholder={scriptStdinMode ? 'Escribí la entrada del script... (Ctrl+D para ejecutar)' : 'Escribí el contenido... (Ctrl+D para guardar)'}
               autoFocus
               spellCheck={false}
               autoComplete="off"
             />
-            <span className="text-[10px] text-[var(--color-terminal-dim)] font-mono shrink-0">Ctrl+D → guardar</span>
+            <span className="text-[10px] text-[var(--color-terminal-dim)] font-mono shrink-0">{scriptStdinMode ? 'Ctrl+D → ejecutar' : 'Ctrl+D → guardar'}</span>
           </>
         ) : (
           <>
