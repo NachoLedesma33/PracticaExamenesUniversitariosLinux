@@ -94,6 +94,51 @@ describe('script file execution realism', () => {
   });
 });
 
+describe('extensionless scripts and shell invocation', () => {
+  const store = () => useTerminalStore.getState() as any;
+  const PLAIN = '#!/bin/bash\necho hola-mundo\n';
+
+  it('sin extension: ./hola exige +x; sh hola y bash hola corren sin +x', () => {
+    store().createFile('/home/usuario/hola', PLAIN);
+    expect(executeCommand('./hola').exitCode).toBe(126);
+    expect(executeCommand('sh hola').stdout).toContain('hola-mundo');
+    expect(executeCommand('bash hola').stdout).toContain('hola-mundo');
+    executeCommand('chmod +x hola');
+    const r = executeCommand('./hola');
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('hola-mundo');
+  });
+
+  it('bash con flags (-x) y -c', () => {
+    store().createFile('/home/usuario/hola', PLAIN);
+    expect(executeCommand('bash -x hola').stdout).toContain('hola-mundo');
+    expect(executeCommand("bash -c 'echo directo'").stdout).toContain('directo');
+  });
+
+  it('source y . corren en la shell actual (persisten variables)', () => {
+    store().createFile('/home/usuario/v.sh', 'MI_VAR=valor123\n');
+    expect(executeCommand('source v.sh').exitCode).toBe(0);
+    expect(store().shellVars?.MI_VAR).toBe('valor123');
+    store().createFile('/home/usuario/v2.sh', 'OTRA_VAR=abc\n');
+    expect(executeCommand('. v2.sh').exitCode).toBe(0);
+    expect(store().shellVars?.OTRA_VAR).toBe('abc');
+  });
+
+  it('bash script dentro de un pipeline', () => {
+    store().createFile('/home/usuario/hola', PLAIN);
+    const r = executeCommand('bash hola | grep hola');
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('hola-mundo');
+  });
+
+  it('errores claros: sh inexistente (127) y nombre pelado sin ./ (127)', () => {
+    const a = executeCommand('sh noexiste');
+    expect(a.exitCode).toBe(127);
+    expect(a.stderr).toContain('No existe');
+    expect(executeCommand('hola').exitCode).toBe(127);
+  });
+});
+
 describe('editor save over the VFS', () => {
   it('createFile saves editor content and respects immutable attribute', () => {
     const store = useTerminalStore.getState() as any;

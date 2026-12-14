@@ -653,6 +653,40 @@ const manPages: Record<string, ManPage> = {
     examples: ['gedit script.sh', 'gedit /etc/passwd'],
     seeAlso: ['nano', 'vi', 'vim'],
   },
+  bash: {
+    name: 'bash', section: '1', synopsis: 'bash [OPCIONES] [ARCHIVO] [ARGS]',
+    description: 'Intérprete de comandos: ejecuta un script en archivo (cualquier nombre, sin +x) o un comando con -c. El script corre en una subshell: sus variables no quedan en tu sesión.',
+    options: [
+      { flag: '-c COMANDO', desc: "Ejecuta el comando indicado y sale (bash -c 'echo hola')" },
+      { flag: '-e / -x / -u', desc: 'Sale con error, traza cada comando, error con variables no definidas' },
+    ],
+    examples: ['bash script.sh', 'bash hola', "bash -c 'echo hola'", 'bash script.sh | grep error'],
+    seeAlso: ['sh', 'source', 'chmod'],
+  },
+  sh: {
+    name: 'sh', section: '1', synopsis: 'sh [OPCIONES] [ARCHIVO] [ARGS]',
+    description: 'Intérprete de comandos (en este simulador, igual que bash): ejecuta el script indicado sin necesitar permiso +x.',
+    options: [
+      { flag: '-c COMANDO', desc: 'Ejecuta el comando indicado y sale' },
+      { flag: '-e / -x / -u', desc: 'Mismas que bash' },
+    ],
+    examples: ['sh script.sh', 'sh hola', 'sh -x script.sh'],
+    seeAlso: ['bash', 'source', 'chmod'],
+  },
+  source: {
+    name: 'source', section: '1', synopsis: 'source ARCHIVO',
+    description: 'Ejecuta el script EN LA SHELL ACTUAL (a diferencia de bash/sh, que usan subshell): las variables asignadas quedan definidas en tu sesión. Su forma corta clásica es el comando `.`.',
+    options: [],
+    examples: ['source config.sh', '. variables.sh', 'echo $MI_VAR'],
+    seeAlso: ['bash', 'sh', 'export'],
+  },
+  '.': {
+    name: '.', section: '1', synopsis: '. ARCHIVO',
+    description: 'Forma corta de source: ejecuta el script en la shell actual; las variables asignadas persisten en tu sesión.',
+    options: [],
+    examples: ['. variables.sh', '. ./config.sh'],
+    seeAlso: ['source', 'bash', 'sh'],
+  },
   egrep: {
     name: 'egrep', section: '1', synopsis: 'egrep [OPCIONES] PATRÓN [ARCHIVO]...',
     description: 'Igual que grep -E: expresiones regulares extendidas ((a|b), +, *, ? sin escapar).',
@@ -1112,7 +1146,7 @@ Editores:
   vi, vim, nano, gedit
 
 Shell y variables:
-  env, export, set, read, man, help
+  bash, sh, source, ., env, export, set, read, man, help
 
 Usá "man <comando>" o "help <comando>" para ver el manual de un comando específico.
 `;

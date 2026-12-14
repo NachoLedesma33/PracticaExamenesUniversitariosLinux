@@ -92,34 +92,57 @@ export interface ScriptFileRef {
   args: string[];
 }
 
-/** Parsea `./script`, `bash script`, `sh script`, `/ruta/script.sh` (una línea). */
+/** Parsea `./script`, `bash|sh|source|. script`, `bash -x script`, `bash -c 'cmd'` (una línea, sin operadores). */
 export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
   const store = useTerminalStore.getState() as any;
-  const m = cmdInput.trim().match(/^(\.\.?\/[^\s]+|\/[^\s]+|[\w./-]+\.sh|bash|sh)(?:\s+([\s\S]*))?$/);
-  if (!m) return null;
-  let scriptPathArg = m[1];
-  let rest = m[2] ?? '';
+  const trimmed = cmdInput.trim();
+  if (!trimmed || trimmed.includes('\n')) return null;
+  const parts = splitWordsSimple(trimmed);
+  if (parts.length === 0) return null;
+  // Operadores de pipeline/redirect: los maneja el executor normal (handlers bash/sh).
+  const SHELL_OPS = ['|', '||', '&&', '>', '>>', '<', ';', '&', '2>', '2>>'];
+  if (parts.some((p) => SHELL_OPS.includes(p))) return null;
+
+  const first = parts[0];
+  let scriptPathArg: string;
+  let args: string[];
   let viaShell = false;
-  if (scriptPathArg === 'bash' || scriptPathArg === 'sh') {
+
+  if (first === 'bash' || first === 'sh' || first === 'source' || first === '.') {
     viaShell = true;
-    const parts = splitWordsSimple(rest);
-    if (parts.length === 0) return null;
-    scriptPathArg = parts[0];
-    rest = parts.slice(1).join(' ');
+    let i = 1;
+    while (i < parts.length && parts[i].startsWith('-') && parts[i].length > 1) {
+      if (parts[i] === '-c') {
+        // bash -c 'comando': texto inline, sin archivo.
+        return {
+          scriptPathArg: first,
+          resolved: '',
+          content: parts[i + 1] ?? '',
+          viaShell: true,
+          args: parts.slice(i + 2),
+        };
+      }
+      i++; // -e, -x, -u, --, combinadas...
+    }
+    if (i >= parts.length) return null;
+    scriptPathArg = parts[i];
+    args = parts.slice(i + 1);
+  } else if (
+    first.startsWith('./') || first.startsWith('../') || first.startsWith('/') || first.endsWith('.sh')
+  ) {
+    scriptPathArg = first;
+    args = parts.slice(1);
+  } else {
+    return null;
   }
-  const looksLikeScript =
-    scriptPathArg.startsWith('./') ||
-    scriptPathArg.startsWith('../') ||
-    scriptPathArg.startsWith('/') ||
-    scriptPathArg.endsWith('.sh');
-  if (!looksLikeScript) return null;
+
   const resolved = resolvePath(store.cwd, scriptPathArg);
   return {
     scriptPathArg,
     resolved,
     content: store.readFile(resolved),
     viaShell,
-    args: rest ? splitWordsSimple(rest) : [],
+    args,
   };
 }
 
