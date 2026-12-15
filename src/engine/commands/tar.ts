@@ -74,6 +74,17 @@ export const tar: CommandHandler = {
         if (node?.type === 'd') { chdir = cand; break; }
       }
       if (chdir) rest = rest.filter((a) => a !== chdir);
+      else {
+        // -C presente pero ningún operando es un directorio existente: antes
+        // se ignoraba y extraía al cwd en silencio.
+        const cand = rest[rest.length - 1] ?? '';
+        const candNode = cand ? store.getNodeResolved(resolvePath(store.cwd, cand)) : undefined;
+        if (candNode && candNode.type !== 'd') {
+          return { stdout: '', stderr: `tar: ${cand}: No es un directorio`, exitCode: 1 };
+        }
+        const kind = cand ? (pathErrorKind(store, resolvePath(store.cwd, cand), cand) ?? 'ENOENT') : 'ENOENT';
+        return { stdout: '', stderr: `tar: ${cand}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+      }
     }
 
     let archive: string | undefined;

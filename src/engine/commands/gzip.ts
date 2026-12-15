@@ -62,6 +62,11 @@ function gzipOne(args: string[], flags: string[], stdin: string | undefined, mar
     if (decompress) {
       const text = decode(content, marker);
       if (text === null) return { stdout: output, stderr: `${cmdName}: ${file}: formato no reconocido`, exitCode: 1 };
+      // Sin el sufijo esperado no hay destino seguro: descomprimir sobre el
+      // mismo nombre pisaría y luego borraría el archivo de entrada.
+      if (!toStdout && !file.endsWith(ext)) {
+        return { stdout: output, stderr: `${cmdName}: ${file}: sufijo desconocido -- ignorado`, exitCode: 1 };
+      }
       const targetName = stripExt(file, ext);
       const targetResolved = resolvePath(store.cwd, targetName);
       if (toStdout) output += text.endsWith('\n') || text === '' ? text : text + '\n';
@@ -69,6 +74,10 @@ function gzipOne(args: string[], flags: string[], stdin: string | undefined, mar
       if (!keep && !toStdout) store.removeNode(resolved);
       if (!toStdout) output += `${targetName} descomprimido\n`;
     } else {
+      // Comprimir un .gz sobre sí mismo lo pisaba y borraba el original.
+      if (!toStdout && file.endsWith(ext)) {
+        return { stdout: output, stderr: `${cmdName}: ${file}: ya tiene el sufijo ${ext}; sin cambios`, exitCode: 1 };
+      }
       const targetName = file.endsWith(ext) ? file : file + ext;
       const targetResolved = resolvePath(store.cwd, targetName);
       const encoded = encode(content, marker);
