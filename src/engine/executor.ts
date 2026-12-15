@@ -284,10 +284,31 @@ export function directExecutionError(ref: ScriptFileRef): CommandOutput | null {
   return scriptFileError(ref);
 }
 
+/**
+ * ¿Hay un salto de línea que actúa como separador de comandos (fuera de
+ * comillas y sin backslash de continuación)? Un `\n` entrecomillado es
+ * literal (`sed '2a\<LF>...\'`, programas awk multilínea): NO es script.
+ */
+function hasUnquotedNewline(input: string): boolean {
+  let inQuote: string | null = null;
+  let escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (escaped) { escaped = false; continue; }
+    if (c === '\\' && inQuote !== "'") { escaped = true; continue; }
+    if (inQuote) { if (c === inQuote) inQuote = null; continue; }
+    if (c === "'" || c === '"') { inQuote = c; continue; }
+    // Un comentario sin cerrar termina en el próximo \n: ese salto separa.
+    if (c === '#' && (i === 0 || /\s/.test(input[i - 1] ?? ''))) return input.includes('\n', i);
+    if (c === '\n') return true;
+  }
+  return false;
+}
+
 function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput | null {
   const inputQueue = [...(opts.inputQueue ?? [])];
   const startsWithKeyword = /^(if|for|while|until|case|select)\b/.test(cmdInput.trimStart());
-  const isMultiline = /\n/.test(cmdInput) || cmdInput.startsWith('#!') || startsWithKeyword;
+  const isMultiline = hasUnquotedNewline(cmdInput) || cmdInput.startsWith('#!') || startsWithKeyword;
   if (isMultiline) {
     const r = runScriptText(cmdInput, { scriptName: 'bash', args: [], inputQueue });
     persistScriptVars(r.vars);

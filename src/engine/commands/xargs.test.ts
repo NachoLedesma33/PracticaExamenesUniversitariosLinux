@@ -111,6 +111,18 @@ describe('xargs (Fase 5)', () => {
     expect(r.stderr).toContain('noexiste123.txt');
   });
 
+  it('-I y -L son excluyentes: gana el último, con warning (GNU)', () => {
+    const lWins = executeCommand("printf 'uno\\ndos\\ntres\\n' | xargs -I {} -L 2 echo");
+    expect(lWins.stderr).toContain('mutually exclusive');
+    expect(lWins.stderr).toContain('ignoring previous --replace value');
+    expect(lWins.stdout.trim().split('\n')).toEqual(['uno dos', 'tres']);
+
+    const iWins = executeCommand("printf 'uno\\ndos\\n' | xargs -L 2 -I {} echo {}.bak");
+    expect(iWins.stderr).toContain('mutually exclusive');
+    expect(iWins.stderr).toContain('ignoring previous --max-lines value');
+    expect(iWins.stdout.trim().split('\n')).toEqual(['uno.bak', 'dos.bak']);
+  });
+
   it('comando interno inexistente: 123 y mensaje', () => {
     const r = executeCommand("echo 'a' | xargs comando-que-no-existe-xyz");
     expect(r.exitCode).toBe(123);

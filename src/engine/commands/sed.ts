@@ -7,7 +7,8 @@ import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 /**
  * Fase 5 — `sed` del simulador.
  * Soporta: direcciones (n, $, /re/, rangos, first~step, !), comandos
- * s///[gpnI], d, p, =, q, y///, a/i/c (una línea) y grupos { }.
+ * s///[gpnI], d, p, =, q, y///, a/i/c (una línea o bloque a\ multilínea
+ * terminado en línea con solo '\'; c por rango imprime una vez) y grupos { }.
  * BRE por defecto (GNU fiel: \( \) \| \+ \? \{n,m\} son operadores);
  * con -E/-r el patrón se interpreta como ERE. Opciones: -n, -i[.suf],
  * -e SCRIPT (repetible), -f ARCHIVO, --in-place[=suf].
@@ -286,12 +287,22 @@ class SedParser {
   }
 
   private readTextCommand(): string {
-    // a/i/c: forma de una línea, con backslash opcional tras la letra.
+    // a/i/c: forma bloque GNU (a\ <LF> texto... <LF> \): varias líneas hasta
+    // una línea que contiene solo '\', o el fin del script. Los espacios
+    // iniciales se quitan salvo escape con backslash (\␣ / \<tab>).
     if (this.peek() === '\\' && this.s[this.pos + 1] === '\n') {
       this.pos += 2;
-      const start = this.pos;
-      while (this.pos < this.s.length && this.peek() !== '\n') this.pos++;
-      return this.s.slice(start, this.pos);
+      const lines: string[] = [];
+      while (this.pos < this.s.length) {
+        let line = '';
+        while (this.pos < this.s.length && this.peek() !== '\n') { line += this.peek(); this.pos++; }
+        if (this.peek() === '\n') this.pos++;
+        if (line === '\\') break;
+        if (line.startsWith('\\ ') || line.startsWith('\\\t')) line = line.slice(1);
+        else line = line.replace(/^[ \t]+/, '');
+        lines.push(line);
+      }
+      return lines.join('\n');
     }
     let t = '';
     if (this.peek() === '\\') {
@@ -502,6 +513,27 @@ function processText(text: string, cmds: SedCmd[], suppress: boolean, inplace: b
   let quit = false;
   let quitCode: number | undefined;
 
+  // Fines de rango para `c` con dirección doble: última línea de cada corrida
+  // contigua que matchea la dirección (simulando la spec sobre el texto original).
+  const rangeEnds = new Map<SedCmd, Set<number>>();
+  const collectRangeEnds = (list: SedCmd[]): void => {
+    for (const cmd of list) {
+      if (cmd.kind === 'group') collectRangeEnds(cmd.subs);
+      if (cmd.kind !== 'c' || !cmd.addr.addr2 || cmd.addr.negated) continue;
+      const clone: AddrSpec = { addr1: cmd.addr.addr1, addr2: cmd.addr.addr2, negated: false, inRange: false };
+      const ends = new Set<number>();
+      let prevMatched = false;
+      for (let li2 = 0; li2 < rawLines.length; li2++) {
+        const m = matchSpec(clone, rawLines[li2] ?? '', li2 + 1, li2 === rawLines.length - 1);
+        if (!m && prevMatched) ends.add(li2); // transición matched->no: la anterior (li2) es fin
+        prevMatched = m;
+      }
+      if (prevMatched && rawLines.length > 0) ends.add(rawLines.length);
+      rangeEnds.set(cmd, ends);
+    }
+  };
+  collectRangeEnds(cmds);
+
   for (let li = 0; li < rawLines.length; li++) {
     const lineNo = li + 1;
     const isLast = li === rawLines.length - 1;
@@ -547,7 +579,13 @@ function processText(text: string, cmds: SedCmd[], suppress: boolean, inplace: b
           case 'q': state.quit = true; state.quitCode = cmd.quitCode; return;
           case 'a': appends.push(...cmd.text.split('\n')); break;
           case 'i': inserts.push(...cmd.text.split('\n')); break;
-          case 'c': state.changed = cmd.text.split('\n'); return;
+          case 'c': {
+            // Con rango (sin negar): el texto se imprime UNA sola vez, al
+            // final del rango (GNU); líneas intermedias se suprimen.
+            const ends = cmd.addr.addr2 && !cmd.addr.negated ? rangeEnds.get(cmd) : undefined;
+            state.changed = ends ? (ends.has(lineNo) ? cmd.text.split('\n') : []) : cmd.text.split('\n');
+            return;
+          }
           case 'group': execList(cmd.subs); break;
         }
       }

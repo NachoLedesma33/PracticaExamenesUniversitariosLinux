@@ -65,8 +65,8 @@ describe('find -delete (Fase 5)', () => {
     expect(store.nodeExists(`${HOME}/arbol/sub/y.txt`)).toBe(false);
     expect(store.nodeExists(`${HOME}/arbol/x.txt`)).toBe(false);
     expect(store.nodeExists(`${HOME}/arbol/sub`)).toBe(false);
-    // El punto de partida no se evalúa a sí mismo (comportamiento histórico de find).
-    expect(store.nodeExists(`${HOME}/arbol`)).toBe(true);
+    // GNU: el punto de partida también se evalúa (y quedó vacío: se elimina).
+    expect(store.nodeExists(`${HOME}/arbol`)).toBe(false);
   });
 
   it('con -print muestra lo que elimina', () => {
@@ -92,5 +92,51 @@ describe('find -delete (Fase 5)', () => {
     const r = executeCommand("find /noexiste123 -name x -delete");
     expect(r.exitCode).toBe(1);
     expect(r.stderr).toContain('/noexiste123');
+  });
+});
+
+describe('find esquinas GNU (punto 4)', () => {
+  const HOME = '/home/usuario';
+
+  it('el punto de partida se evalúa a sí mismo (profundidad 0)', () => {
+    const store = useTerminalStore.getState();
+    store.createDir(`${HOME}/arbol`);
+    store.createDir(`${HOME}/arbol/sub`);
+    store.createFile(`${HOME}/arbol/x.txt`, 'x');
+    const dirs = executeCommand('find arbol -type d');
+    expect(dirs.stdout.split('\n')).toContain(`${HOME}/arbol`);
+    expect(dirs.stdout.split('\n')).toContain(`${HOME}/arbol/sub`);
+    expect(dirs.stdout).not.toContain('x.txt');
+    const zero = executeCommand('find arbol -maxdepth 0');
+    expect(zero.stdout.trim()).toBe(`${HOME}/arbol`);
+  });
+
+  it('archivo como punto de partida: solo sale si matchea', () => {
+    const store = useTerminalStore.getState();
+    store.createFile(`${HOME}/fichero.txt`, 'x');
+    expect(executeCommand('find fichero.txt').stdout).toContain('fichero.txt');
+    const r = executeCommand("find fichero.txt -name 'otra*'");
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toBe('');
+  });
+
+  it('-o general: unión de ramas con cualquier test, en orden de recorrido', () => {
+    const store = useTerminalStore.getState();
+    store.createDir(`${HOME}/d`);
+    store.createFile(`${HOME}/d/a.txt`, 'x');
+    store.createFile(`${HOME}/d/b.log`, 'x');
+    store.createFile(`${HOME}/d/c.txt`, 'x');
+    const byName = executeCommand("find d -name '*.txt' -o -name '*.log'");
+    expect(byName.stdout.trim().split('\n')).toEqual([`${HOME}/d/a.txt`, `${HOME}/d/b.log`, `${HOME}/d/c.txt`]);
+    const mixed = executeCommand("find d -name '*.txt' -o -type d");
+    expect(mixed.stdout).toContain(`${HOME}/d\n`);
+    expect(mixed.stdout).toContain('a.txt');
+    expect(mixed.stdout).not.toContain('b.log');
+  });
+
+  it('-o con -type a ambos lados (caso auditoría)', () => {
+    const r = executeCommand('find . -type d -o -type f -name notas.txt');
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('notas.txt');
   });
 });

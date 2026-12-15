@@ -122,13 +122,41 @@ function splitWords(s: string): string[] {
 
 interface SrcLine { text: string; line: number }
 
+/**
+ * Estado al final de `s`: comilla abierta (si hay) y continuación `\<salto>`
+ * pendiente. Una línea física no termina la línea lógica si queda una comilla
+ * abierta (`sed '2a\<LF>...\'`, awk multilínea) o un backslash al final.
+ */
+function endLineState(s: string): { quote: string | null; continuation: boolean } {
+  let quote: string | null = null;
+  let escaped = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (escaped) { escaped = false; continue; }
+    if (c === '\\' && quote !== "'") { escaped = true; continue; }
+    if (quote) { if (c === quote) quote = null; continue; }
+    if (c === "'" || c === '"') { quote = c; continue; }
+    if (c === '#' && (i === 0 || /[\s;|&()]/.test(s[i - 1] ?? ''))) {
+      const nl = s.indexOf('\n', i);
+      if (nl < 0) return { quote: null, continuation: false };
+      i = nl;
+    }
+  }
+  return { quote, continuation: escaped };
+}
+
 function logicalLines(text: string): SrcLine[] {
   const out: SrcLine[] = [];
   const rawLines = text.split(/\r?\n/);
-  for (let ln = 0; ln < rawLines.length; ln++) {
-    const raw = rawLines[ln];
-    const line = stripComment(raw).trim();
-    if (!line || line.startsWith('#!')) continue;
+  let buf = '';
+  let startLn = 0;
+  let pending = false;
+
+  const flushLogical = (): void => {
+    const line = stripComment(buf).trim();
+    buf = '';
+    pending = false;
+    if (!line || line.startsWith('#!')) return;
     // separar ; then / ; do / ; … conservando ;; de case
     let cur = '';
     let quote: string | null = null;
@@ -141,14 +169,28 @@ function logicalLines(text: string): SrcLine[] {
       else if (c === ')') parens = Math.max(0, parens - 1);
       if (c === ';' && parens === 0) {
         if (line[i + 1] === ';') { cur += ';;'; i++; continue; }
-        if (cur.trim()) out.push({ text: cur.trim(), line: ln + 1 });
+        if (cur.trim()) out.push({ text: cur.trim(), line: startLn + 1 });
         cur = '';
         continue;
       }
       cur += c;
     }
-    if (cur.trim()) out.push({ text: cur.trim(), line: ln + 1 });
+    if (cur.trim()) out.push({ text: cur.trim(), line: startLn + 1 });
+  };
+
+  for (let ln = 0; ln < rawLines.length; ln++) {
+    const raw = rawLines[ln] ?? '';
+    if (!pending) { buf = raw; startLn = ln; pending = true; }
+    else buf += raw;
+    const st = endLineState(buf);
+    if (st.quote !== null || st.continuation) {
+      if (st.continuation) buf = buf.slice(0, -1); // \<salto>: se elimina el backslash
+      else buf += '\n'; // salto literal dentro de comillas
+      continue;
+    }
+    flushLogical();
   }
+  if (pending) flushLogical();
   return out;
 }
 

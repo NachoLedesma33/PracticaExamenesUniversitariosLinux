@@ -102,6 +102,51 @@ interface FindOpts {
   emptyFilter?: boolean;
 }
 
+interface MatchCtx {
+  groupMap: Record<number, string>;
+  userMap: Record<number, string>;
+  now: number;
+}
+
+/** ¿El nodo cumple TODOS los tests de una rama de la expresión (AND implícito)? */
+function nodeMatches(o: FindOpts, ctx: MatchCtx, store: StoreType, node: VFSNode, entry: string, depth: number, fullPath: string): boolean {
+  const typeMatches = (t: string): boolean => {
+    if (t === 'f') return node.type === '-';
+    if (t === 'd') return node.type === 'd';
+    return node.type === t;
+  };
+  if (o.namePattern && !globToRegExp(o.namePattern).test(entry)) return false;
+  if (o.inamePattern && !globToRegExp(o.inamePattern.toLowerCase()).test(entry.toLowerCase())) return false;
+  if (o.typeFilters.length > 0 && !o.typeFilters.some(typeMatches)) return false;
+  if (o.permFilter && !(node.permissions?.mode === o.permFilter || node.permissions?.mode === o.permFilter.slice(1))) return false;
+  if (o.gidFilter !== undefined && node.permissions?.group !== ctx.groupMap[o.gidFilter]) return false;
+  if (o.uidFilter !== undefined && node.permissions?.owner !== ctx.userMap[o.uidFilter]) return false;
+  if (o.userFilter && node.permissions?.owner !== o.userFilter) return false;
+  if (o.groupFilter && node.permissions?.group !== o.groupFilter) return false;
+  if (o.sizeFilter) {
+    const spec = parseSizeSpec(o.sizeFilter);
+    if (spec) {
+      const len = node.type === 'd' ? 0 : (node.content?.length ?? 0);
+      if (spec.min !== undefined && len < spec.min) return false;
+      if (spec.max !== undefined && len > spec.max) return false;
+    }
+  }
+  if (o.inumFilter !== undefined && node.inode !== o.inumFilter) return false;
+  if (o.mtimeFilter && !matchesAge(o.mtimeFilter, node.mtime, ctx.now)) return false;
+  if (o.atimeFilter && !matchesAge(o.atimeFilter, node.atime, ctx.now)) return false;
+  if (o.ctimeFilter && !matchesAge(o.ctimeFilter, node.ctime, ctx.now)) return false;
+  if (o.newerFilter) {
+    const ref = store.getNode(resolvePath(store.cwd, o.newerFilter));
+    if (!((node.mtime ?? 0) > (ref?.mtime ?? 0))) return false;
+  }
+  if (o.emptyFilter) {
+    const empty = node.type === 'd' ? (store.listDir(fullPath)?.length ?? 0) === 0 : (node.content?.length ?? 0) === 0;
+    if (!empty) return false;
+  }
+  if (o.mindepth !== undefined && depth < o.mindepth) return false;
+  return true;
+}
+
 function matchesAge(spec: string, ts: number | undefined, now: number): boolean {
   const m = spec.match(/^([+-])?(\d+)$/);
   if (!m || ts === undefined) return false;
@@ -123,16 +168,9 @@ export function findRecursive(
     namePattern, typeFilters: typeFilter ? [typeFilter] : [],
     permFilter, gidFilter, uidFilter, sizeFilter, ...opts,
   };
-  const groupMap = parseGroupFile(store);
-  const userMap = parsePasswdFile(store);
-  const sizeSpec = sizeFilter ? parseSizeSpec(sizeFilter) : undefined;
-  const now = Date.now();
-
-  const typeMatches = (node: VFSNode, t: string): boolean => {
-    if (t === 'f') return node.type === '-';
-    if (t === 'd') return node.type === 'd';
-    return node.type === t;
-  };
+  const ctx: MatchCtx = { groupMap: parseGroupFile(store), userMap: parsePasswdFile(store), now: Date.now() };
+  const startNode = store.getNode(dir);
+  if (!startNode) return results;
 
   const walk = (currentDir: string, depth: number): void => {
     const entries = store.listDir(currentDir);
@@ -142,44 +180,17 @@ export function findRecursive(
       const node: VFSNode | null = store.getNode(full);
       if (!node) continue;
       const d = depth + 1;
-
-      let matches = true;
-      if (matches && namePattern) matches = globToRegExp(namePattern).test(entry);
-      if (matches && fullOpts.inamePattern) matches = globToRegExp(fullOpts.inamePattern.toLowerCase()).test(entry.toLowerCase());
-      if (matches && fullOpts.typeFilters.length > 0) {
-        matches = fullOpts.typeFilters.some((t) => typeMatches(node, t));
-      }
-      if (matches && fullOpts.permFilter) matches = node.permissions?.mode === fullOpts.permFilter || node.permissions?.mode === fullOpts.permFilter.slice(1);
-      if (matches && gidFilter !== undefined) matches = node.permissions?.group === groupMap[gidFilter];
-      if (matches && uidFilter !== undefined) matches = node.permissions?.owner === userMap[uidFilter];
-      if (matches && fullOpts.userFilter) matches = node.permissions?.owner === fullOpts.userFilter;
-      if (matches && fullOpts.groupFilter) matches = node.permissions?.group === fullOpts.groupFilter;
-      if (matches && sizeSpec) {
-        const len = node.type === 'd' ? 0 : (node.content?.length ?? 0);
-        if (sizeSpec.min !== undefined && len < sizeSpec.min) matches = false;
-        if (sizeSpec.max !== undefined && len > sizeSpec.max) matches = false;
-      }
-      if (matches && fullOpts.inumFilter !== undefined) matches = node.inode === fullOpts.inumFilter;
-      if (matches && fullOpts.mtimeFilter) matches = matchesAge(fullOpts.mtimeFilter, node.mtime, now);
-      if (matches && fullOpts.atimeFilter) matches = matchesAge(fullOpts.atimeFilter, node.atime, now);
-      if (matches && fullOpts.ctimeFilter) matches = matchesAge(fullOpts.ctimeFilter, node.ctime, now);
-      if (matches && fullOpts.newerFilter) {
-        const ref = store.getNode(resolvePath(store.cwd, fullOpts.newerFilter));
-        matches = (node.mtime ?? 0) > (ref?.mtime ?? 0);
-      }
-      if (matches && fullOpts.emptyFilter) {
-        matches = node.type === 'd' ? (store.listDir(full)?.length ?? 0) === 0 : (node.content?.length ?? 0) === 0;
-      }
-      if (matches && fullOpts.mindepth !== undefined && d < fullOpts.mindepth) matches = false;
-      if (matches) results.push(full);
-
+      if (nodeMatches(fullOpts, ctx, store, node, entry, d, full)) results.push(full);
       if (node.type === 'd') {
         if (fullOpts.maxdepth === undefined || d < fullOpts.maxdepth) walk(full, d);
       }
     }
   };
 
-  walk(dir, 0);
+  // GNU: el punto de partida también se evalúa (profundidad 0).
+  const startName = dir === '/' ? '/' : dir.slice(dir.lastIndexOf('/') + 1);
+  if (nodeMatches(fullOpts, ctx, store, startNode, startName, 0, dir)) results.push(dir);
+  if (startNode.type === 'd' && (fullOpts.maxdepth === undefined || fullOpts.maxdepth > 0)) walk(dir, 0);
   return results;
 }
 
@@ -188,13 +199,12 @@ export const find: CommandHandler = {
   execute: (args) => {
     const store = useTerminalStore.getState();
     const positional: string[] = [];
-    const opts: FindOpts = { typeFilters: [] };
+    let opts: FindOpts = { typeFilters: [] };
+    const branches: FindOpts[] = [];
     let lsFlag = false;
     let deleteFlag = false;
     let printFlag = false;
     let execCmd: string[] | undefined;
-    let orMode = false;
-    let secondType: string | undefined;
 
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
@@ -202,12 +212,7 @@ export const find: CommandHandler = {
       switch (a) {
         case '-name': opts.namePattern = next(); break;
         case '-iname': opts.inamePattern = next(); break;
-        case '-type': {
-          const t = next();
-          if (orMode && secondType === undefined) secondType = t;
-          else opts.typeFilters.push(t);
-          break;
-        }
+        case '-type': opts.typeFilters.push(next()); break;
         case '-perm': opts.permFilter = next(); break;
         case '-gid': opts.gidFilter = parseInt(next(), 10); break;
         case '-uid': opts.uidFilter = parseInt(next(), 10); break;
@@ -222,7 +227,12 @@ export const find: CommandHandler = {
         case '-maxdepth': opts.maxdepth = parseInt(next(), 10); break;
         case '-mindepth': opts.mindepth = parseInt(next(), 10); break;
         case '-empty': opts.emptyFilter = true; break;
-        case '-o': case '-or': orMode = true; break;
+        // -o general (GNU): cierra la rama actual y abre otra; cada rama es un
+        // AND de tests y la expresión es la unión (OR) de las ramas.
+        case '-o': case '-or':
+          branches.push(opts);
+          opts = { typeFilters: [] };
+          break;
         case '-ls': lsFlag = true; break;
         case '-delete': deleteFlag = true; break;
         case '-print': printFlag = true; break;
@@ -251,14 +261,19 @@ export const find: CommandHandler = {
       : [{ display: store.cwd, resolved: store.cwd }];
     const startErrors: string[] = [];
 
+    const allBranches: FindOpts[] = branches.length > 0 ? [...branches, opts] : [opts];
+    // -maxdepth/-mindepth son globales en GNU: el último valor visto manda en todas las ramas.
+    const globalMaxdepth = [...allBranches].reverse().find((b) => b.maxdepth !== undefined)?.maxdepth;
+    const globalMindepth = [...allBranches].reverse().find((b) => b.mindepth !== undefined)?.mindepth;
+    if (globalMaxdepth !== undefined) for (const b of allBranches) b.maxdepth = globalMaxdepth;
+    if (globalMindepth !== undefined) for (const b of allBranches) b.mindepth = globalMindepth;
+
     const collect = (o: FindOpts): string[] => {
       const found: string[] = [];
       for (const sp of startPoints) {
-        const node = store.getNode(sp.resolved);
-        if (!node) continue;
+        if (!store.getNode(sp.resolved)) continue;
         const matches = findRecursive(sp.resolved, store, o.namePattern, o.typeFilters[0], o.permFilter, o.gidFilter, o.uidFilter, o.sizeFilter, o);
-        if (node.type !== 'd' && matches.length === 0) found.push(sp.resolved);
-        else found.push(...matches);
+        found.push(...matches);
       }
       return found;
     };
@@ -271,13 +286,24 @@ export const find: CommandHandler = {
     const stderrOut = startErrors.join('\n');
     const exitCode = startErrors.length > 0 ? 1 : 0;
 
-    const results = collect(opts);
-    if (secondType) {
-      const o2: FindOpts = { ...opts, typeFilters: [secondType] };
-      const extra = collect(o2);
-      const seen = new Set(results);
-      for (const r of extra) if (!seen.has(r)) { results.push(r); seen.add(r); }
-      results.sort();
+    let results: string[];
+    if (allBranches.length === 1) {
+      results = collect(allBranches[0]!);
+    } else {
+      // Universo en orden de recorrido; pasa si cumple ALGUNA rama.
+      const universe = collect({ typeFilters: [] });
+      const ctx: MatchCtx = { groupMap: parseGroupFile(store), userMap: parsePasswdFile(store), now: Date.now() };
+      results = universe.filter((p) => {
+        const node = store.getNode(p);
+        if (!node) return false;
+        const sp = startPoints.find((s) => p === s.resolved || p.startsWith(s.resolved === '/' ? '/' : s.resolved + '/'));
+        const seg = (x: string) => x.split('/').filter(Boolean).length;
+        const depth = sp ? seg(p) - seg(sp.resolved) : 0;
+        const entry = p === '/' ? '/' : p.slice(p.lastIndexOf('/') + 1);
+        return allBranches.some((o) =>
+          (o.maxdepth === undefined || depth <= o.maxdepth) &&
+          nodeMatches(o, ctx, store, node, entry, depth, p));
+      });
     }
 
     // Fase 5: -delete (implica -depth en GNU): elimina los resultados de

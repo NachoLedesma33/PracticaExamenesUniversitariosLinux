@@ -109,6 +109,23 @@ export const xargsCmd: CommandHandler = {
       nullDelim: false, delim: null, noRunIfEmpty: false, verbose: false, commandFlags: [],
     };
     let argIdx = 0;
+    const warnings: string[] = [];
+    // GNU: --max-lines y --replace/-I/-i son mutuamente excluyentes; gana el
+    // último en la línea de comando, con warning por stderr.
+    const setMaxLines = (v: number): void => {
+      if (opts.replace !== undefined) {
+        warnings.push('xargs: warning: options --replace and -L are mutually exclusive, ignoring previous --replace value');
+        opts.replace = undefined;
+      }
+      opts.maxLines = v;
+    };
+    const setReplace = (v: string): void => {
+      if (opts.maxLines !== undefined) {
+        warnings.push('xargs: warning: options --max-lines and --replace/-I/-i are mutually exclusive, ignoring previous --max-lines value');
+        opts.maxLines = undefined;
+      }
+      opts.replace = v;
+    };
 
     const takeValue = (kind: 'number' | 'any' | 'replace'): string | undefined => {
       const candidate = args[argIdx];
@@ -132,7 +149,7 @@ export const xargsCmd: CommandHandler = {
     };
 
     const missing = (flag: string) => ({
-      stdout: '', stderr: `xargs: la opción '${flag}' necesita un argumento`, exitCode: 1,
+      stdout: '', stderr: [...warnings, `xargs: la opción '${flag}' necesita un argumento`].join('\n'), exitCode: 1,
     });
 
     for (const token of flags) {
@@ -143,10 +160,10 @@ export const xargsCmd: CommandHandler = {
         const takeLong = (kind: 'number' | 'any' | 'replace'): string | undefined =>
           attached !== undefined ? attached : takeValue(kind);
         if (base === '--max-args') { const v = takeLong('number'); if (v === undefined) return missing(base); opts.maxArgs = parseInt(v, 10); }
-        else if (base === '--max-lines') { const v = takeLong('number'); if (v === undefined) return missing(base); opts.maxLines = parseInt(v, 10); }
+        else if (base === '--max-lines') { const v = takeLong('number'); if (v === undefined) return missing(base); setMaxLines(parseInt(v, 10)); }
         else if (base === '--max-chars') { const v = takeLong('number'); if (v === undefined) return missing(base); opts.maxChars = parseInt(v, 10); }
         else if (base === '--max-procs') { takeLong('any'); }
-        else if (base === '--replace') { const v = attached !== undefined ? attached : takeValue('replace'); opts.replace = v ?? '{}'; }
+        else if (base === '--replace') { const v = attached !== undefined ? attached : takeValue('replace'); setReplace(v ?? '{}'); }
         else if (base === '--delimiter') { const v = takeLong('any'); if (v === undefined) return missing(base); opts.delim = interpretDelim(v); }
         else if (base === '--arg-file') { const v = takeLong('any'); if (v === undefined) return missing(base); opts.fromFile = v; }
         else if (base === '--eof') { opts.eofStr = attached ?? takeValue('any') ?? null; }
@@ -180,17 +197,17 @@ export const xargsCmd: CommandHandler = {
             return missing('-' + ch);
           }
           if (ch === 'n') opts.maxArgs = parseInt(v, 10);
-          else if (ch === 'L') opts.maxLines = parseInt(v, 10);
+          else if (ch === 'L') setMaxLines(parseInt(v, 10));
           else if (ch === 's') opts.maxChars = parseInt(v, 10);
           consumedAttached = rest !== '';
           break;
         } else if (ch === 'I') {
           const v = rest !== '' ? rest : takeValue('replace');
-          opts.replace = v ?? '{}';
+          setReplace(v ?? '{}');
           consumedAttached = rest !== '';
           break;
         } else if (ch === 'i') {
-          opts.replace = rest !== '' ? rest : (takeValue('replace') ?? '{}');
+          setReplace(rest !== '' ? rest : (takeValue('replace') ?? '{}'));
           consumedAttached = rest !== '';
           break;
         } else if (ch === 'd') {
@@ -299,7 +316,7 @@ export const xargsCmd: CommandHandler = {
       }
       return {
         stdout: runs.map((r) => r.stdout).join(''),
-        stderr: runs.map((r) => r.stderr).filter(Boolean).join('\n'),
+        stderr: [...warnings, ...runs.map((r) => r.stderr).filter(Boolean)].join('\n'),
         exitCode,
       };
     };
@@ -314,16 +331,15 @@ export const xargsCmd: CommandHandler = {
       return found ? replaced : [...argv, item];
     };
 
-    // Modo -I: una invocación por línea/ítem, con reemplazo.
+    // Modo -I: una invocación por línea/ítem, con reemplazo. (-L ya quedó
+    // excluido por setReplace/setMaxLines: nunca coexisten.)
     if (opts.replace !== undefined) {
-      if (items.length === 0) return { stdout: '', stderr: '', exitCode: 0 };
+      if (items.length === 0) return { stdout: '', stderr: warnings.join('\n'), exitCode: 0 };
       const limit = opts.maxLines !== undefined && opts.maxLines > 0 ? opts.maxLines : 1;
       const runs = [];
       if (lineGroups && opts.nullDelim === false && opts.delim === null) {
         for (let gi = 0; gi < lineGroups.length; gi += limit) {
           const groupItems = lineGroups.slice(gi, gi + limit).flat();
-          // Con -L>1 en modo -I se reemplaza por el primer ítem del grupo y el
-          // resto se agrega como argumentos extra (aproximación razonable).
           let argv = replaceInArgv(baseArgv, groupItems[0] ?? '');
           if (groupItems.length > 1) argv = [...argv, ...groupItems.slice(1)];
           runs.push(runOne(argv));
@@ -335,8 +351,9 @@ export const xargsCmd: CommandHandler = {
     }
 
     if (items.length === 0) {
-      if (opts.noRunIfEmpty) return { stdout: '', stderr: '', exitCode: 0 };
-      return runOne(baseArgv);
+      if (opts.noRunIfEmpty) return { stdout: '', stderr: warnings.join('\n'), exitCode: 0 };
+      const r = runOne(baseArgv);
+      return { ...r, stderr: [...warnings, r.stderr].filter(Boolean).join('\n') };
     }
 
     // Troceo por -n / -L / -s.

@@ -113,6 +113,39 @@ describe('sed (Fase 5)', () => {
     expect(bad.stderr).toContain('sed');
   });
 
+  it('bloque multilínea a\\ con terminador \\ (inline y -f)', () => {
+    const script = '2a\\\ninsertA\ninsertB\n\\';
+    const r = executeCommand(`sed '${script}' notas.txt`);
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('error grave\ninsertA\ninsertB\nHOLA de nuevo');
+  });
+
+  it('bloque i\\ multilínea: quita espacios iniciales salvo escapados', () => {
+    const store = useTerminalStore.getState();
+    store.createFile(`${HOME}/bloque.sed`, '1i\\\n   PRIMERA\n\\  SEGUNDA\n\\\n');
+    const r = executeCommand('sed -f bloque.sed notas.txt');
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('PRIMERA\n  SEGUNDA\nhola mundo');
+  });
+
+  it('c por rango imprime el texto UNA sola vez (numérico y regex)', () => {
+    const num = executeCommand("sed '2,3c REEMPLAZO' notas.txt");
+    expect(num.stdout).toBe('hola mundo\nREEMPLAZO\nchau\n');
+    const re = executeCommand("sed '/hola mundo/,/error grave/c CAMBIO' notas.txt");
+    expect(re.stdout).toBe('CAMBIO\nHOLA de nuevo\nchau\n');
+    const block = executeCommand("sed '2,3c\\\nLINEA1\nLINEA2\n\\' notas.txt");
+    expect(block.stdout).toBe('hola mundo\nLINEA1\nLINEA2\nchau\n');
+  });
+
+  it('bloque multilínea inline dentro de un script .sh', () => {
+    const store = useTerminalStore.getState();
+    const sh = ['#!/bin/bash', "sed '2a\\", 'insertA', 'insertB', "\\' notas.txt", ''].join('\n');
+    store.createFile(`${HOME}/s.sh`, sh);
+    const r = executeCommand('bash s.sh');
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('error grave\ninsertA\ninsertB\nHOLA de nuevo');
+  });
+
   it('archivo sin permiso de lectura: Permission denied', () => {
     const store = useTerminalStore.getState();
     store.createFile(`${HOME}/secreto.txt`, 'secreto\n');

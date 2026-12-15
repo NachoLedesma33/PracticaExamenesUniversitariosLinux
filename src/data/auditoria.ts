@@ -235,8 +235,8 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
   {
     id: 'sh2-05', category: 'U13 - Scripting Ejecutable', difficulty: 'difícil',
     instruction: 'Escribí un script que calcule el porcentaje de archivos regulares sobre el total de entradas del directorio `/tmp/datos8` (8 entradas, 5 regulares) y lo muestre como `62%`. Usá aritmética entera.',
-    hint: 'Total con `find "$dir" -maxdepth 1 | wc -l`, regulares con `-type f`, y `$((reg * 100 / total))`.',
-    solutionHint: '#!/bin/bash\ndir=$1\ntotal=$(find "$dir" -maxdepth 1 | wc -l)\nreg=$(find "$dir" -maxdepth 1 -type f | wc -l)\necho "$((reg * 100 / total))%"',
+    hint: 'Total de entradas con `find "$dir" -mindepth 1 -maxdepth 1 | wc -l` (sin -mindepth 1, find también cuenta el propio directorio), regulares con `-type f`, y `$((reg * 100 / total))`.',
+    solutionHint: '#!/bin/bash\ndir=$1\ntotal=$(find "$dir" -mindepth 1 -maxdepth 1 | wc -l)\nreg=$(find "$dir" -mindepth 1 -maxdepth 1 -type f | wc -l)\necho "$((reg * 100 / total))%"',
     initialState: (s: StoreType) => {
       goHome(s);
       s.removeNode('/tmp/datos8');
