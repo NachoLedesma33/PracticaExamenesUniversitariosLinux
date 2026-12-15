@@ -34,6 +34,9 @@ export const writeCmd: CommandHandler = {
     const store = useTerminalStore.getState();
     const user = args[0];
     if (!user) return { stdout: '', stderr: 'write: falta el usuario destino', exitCode: 1 };
+    if (!(store.sessions ?? []).some((s) => s.user === user)) {
+      return { stdout: '', stderr: `write: ${user} no está conectado a ninguna terminal`, exitCode: 1 };
+    }
     if (!store.mesgEnabled) {
       return { stdout: '', stderr: `write: ${user} ha deshabilitado los mensajes (mesg n)`, exitCode: 1 };
     }

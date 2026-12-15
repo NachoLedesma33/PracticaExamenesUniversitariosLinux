@@ -15,12 +15,17 @@ export const mke2fs: CommandHandler = {
     // F7: mke2fs solo formatea dispositivos de bloque.
     if (node.type !== 'b') return { stdout: '', stderr: `mke2fs: ${dev}: No es un dispositivo de bloque`, exitCode: 1 };
 
-    // Formatear NO monta: solo deja registro en messagesLog. Antes empujaba
-    // una entrada con target '' que contaminaba `mount`/`df`.
+    // Formatear NO monta: queda registrado en formattedDevices (antes
+    // empujaba una entrada con target '' que contaminaba `mount`/`df`).
     const mounts = [...(store.mounts ?? [])];
     const existing = mounts.find((m) => m.source === dev);
     if (existing) existing.type = fstype;
-    store.updateSession?.({ mounts, messagesLog: [...(store.messagesLog ?? []), `mke2fs -t ${fstype} ${dev}`] });
+    const formattedDevices = (store.formattedDevices ?? []).filter((f) => f.device !== dev);
+    formattedDevices.push({ device: dev, type: fstype });
+    store.updateSession?.({
+      mounts, formattedDevices,
+      messagesLog: [...(store.messagesLog ?? []), `mke2fs -t ${fstype} ${dev}`],
+    });
 
     return {
       stdout: `mke2fs 1.47.0 (5-Feb-2023)\nCreando sistema de archivos ${fstype} en ${dev} ...\ndone\n`,

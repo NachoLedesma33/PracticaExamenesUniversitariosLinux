@@ -1,4 +1,5 @@
 import type { VFSNode } from '../types';
+import { resolvePath, dirname } from '../utils';
 
 export type PathErrorKind = 'ENOENT' | 'ENOTDIR';
 
@@ -38,8 +39,9 @@ export function pathErrorKind(
 
   const node = lookup.getNode(resolved);
   if (node?.type === 'l' && node.linkTarget) {
-    // Symlink colgante (o en loop): el error es el de su destino.
-    return pathErrorKind(lookup, node.linkTarget, undefined, depth + 1) ?? 'ENOENT';
+    // Symlink colgante (o en loop): el error es el de su destino (relativo
+    // al directorio del enlace, como en el kernel).
+    return pathErrorKind(lookup, resolvePath(dirname(resolved), node.linkTarget), undefined, depth + 1) ?? 'ENOENT';
   }
 
   const parts = resolved.split('/').filter(Boolean);

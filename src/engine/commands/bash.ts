@@ -27,6 +27,9 @@ function shellHandler(name: string, persist: boolean): CommandHandler {
       if (inputQueue.length > 0 && inputQueue[inputQueue.length - 1] === '') inputQueue.pop();
 
       if (flags.includes('-c')) {
+        if (args[0] === undefined) {
+          return { stdout: '', stderr: `${name}: -c: falta el comando a ejecutar`, exitCode: 2 };
+        }
         const r = runScriptText(args[0] ?? '', { scriptName: name, args: args.slice(1), inputQueue });
         if (persist) persistVars(r.vars);
         return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };

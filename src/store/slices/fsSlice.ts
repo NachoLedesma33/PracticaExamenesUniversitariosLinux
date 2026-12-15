@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { VFS, VFSNode } from '../../types';
 import { createVFS, getNextInode, setGlobalInode } from '../../data/vfs-template';
-import { normalizePath, basename, dirname, applyUmask } from '../../utils';
+import { normalizePath, basename, dirname, applyUmask, resolvePath } from '../../utils';
 import { canWritePerms } from '../../utils/permissions';
 import type { AccessCtx } from '../../utils/permissions';
 import { createInitialProcesses } from '../../data/processes';
@@ -75,7 +75,10 @@ function findNodeInternal(vfs: VFS, path: string, followFinal: boolean, depth = 
     const isLast = i === parts.length - 1;
     if (node.type === 'l' && node.linkTarget && (!isLast || followFinal)) {
       const rest = parts.slice(i + 1);
-      const target = rest.length > 0 ? node.linkTarget.replace(/\/$/, '') + '/' + rest.join('/') : node.linkTarget;
+      // Un destino relativo se resuelve contra el directorio del enlace.
+      const linkDir = '/' + parts.slice(0, i).join('/');
+      let target = resolvePath(linkDir, node.linkTarget);
+      if (rest.length > 0) target = resolvePath(target, rest.join('/'));
       return findNodeInternal(vfs, target, followFinal, depth + 1);
     }
   }
@@ -91,7 +94,7 @@ function resolveFinalTarget(vfs: VFS, path: string): string {
   for (let d = 0; d < 10; d++) {
     const node = findNodeInternal(vfs, current, false, d);
     if (node?.type === 'l' && node.linkTarget) {
-      current = node.linkTarget;
+      current = resolvePath(dirname(current), node.linkTarget);
       continue;
     }
     return current;
@@ -185,6 +188,7 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
       mounts: DEFAULT_MOUNTS.map((m) => ({ ...m })),
       swaps: DEFAULT_ACTIVE_SWAPS.map((s) => ({ ...s })),
       swapSignatures: [],
+      formattedDevices: [],
       sessions: createDefaultSessions(),
       atJobs: createDefaultAtJobs(),
       processes: createInitialProcesses(),
@@ -218,7 +222,7 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
     const ctx = getCtx(get);
     const existing = findNode(vfs, path);
     if (existing?.type === 'l' && existing.linkTarget) {
-      return get().createFile(existing.linkTarget, content);
+      return get().createFile(resolvePath(dirname(path), existing.linkTarget), content);
     }
     if (isImmutable(existing)) return false;
     const now = Date.now();

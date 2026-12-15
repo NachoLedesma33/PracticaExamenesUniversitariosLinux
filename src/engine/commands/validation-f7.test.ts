@@ -371,9 +371,10 @@ describe('F7 sistema: dispositivos, swap y cuotas validados', () => {
     expect(fd.stderr).toContain('No existe');
   });
 
-  it('which sin resultado: exit 1', () => {
+  it('which sin resultado: exit 1, el mensaje va a stderr (stdout limpio para pipes)', () => {
     const r = executeCommand('which nopecomando123');
     expect(r.exitCode).toBe(1);
-    expect(r.stdout).toContain('no encontrado');
+    expect(r.stdout).not.toContain('no encontrado');
+    expect(r.stderr).toContain('no encontrado');
   });
 });

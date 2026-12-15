@@ -49,6 +49,12 @@ export interface SwapSignature {
   sizeKiB: number;
 }
 
+/** Registro de un formateo con mke2fs (formatear no monta). */
+export interface FormattedDevice {
+  device: string;
+  type: string;
+}
+
 export const DEFAULT_ACTIVE_SWAPS: SwapEntry[] = [
   { name: '/dev/sda3', display: '/dev/sda3', type: 'partition', sizeKiB: 2 * 1024 * 1024 },
 ];
@@ -64,6 +70,7 @@ export interface SessionData {
   mounts: MountEntry[];
   swaps: SwapEntry[];
   swapSignatures: SwapSignature[];
+  formattedDevices: FormattedDevice[];
   processes: ProcRow[];
   printQueue: PrintJob[];
   mailboxes: Record<string, string>;
@@ -116,6 +123,7 @@ const initialData: SessionData = {
   mounts: DEFAULT_MOUNTS,
   swaps: DEFAULT_ACTIVE_SWAPS.map((s) => ({ ...s })),
   swapSignatures: [],
+  formattedDevices: [],
   processes: createInitialProcesses(),
   printQueue: [],
   mailboxes: {},

@@ -25,6 +25,13 @@ describe('mke2fs', () => {
     expect(executeCommand('mount').stdout).not.toContain('on  type');
   });
 
+  it('registra el formateo en formattedDevices y resetFS lo limpia', () => {
+    executeCommand('mke2fs -t ext4 /dev/sdb1');
+    expect(useTerminalStore.getState().formattedDevices).toEqual([{ device: '/dev/sdb1', type: 'ext4' }]);
+    useTerminalStore.getState().resetFS();
+    expect(useTerminalStore.getState().formattedDevices).toEqual([]);
+  });
+
   it('sin dispositivo: exit 1', () => {
     const r = executeCommand('mke2fs');
     expect(r.exitCode).toBe(1);

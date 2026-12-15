@@ -93,6 +93,53 @@ function splitWordsSimple(s: string): string[] {
   return out;
 }
 
+const ASSIGN_TOKEN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
+
+/** Asignaciones puras (`X=1 Y="a b"`): devuelve el mapa o null si hay otro token. */
+function parsePureAssignments(segment: string): Record<string, string> | null {
+  const tokens = splitWordsSimple(segment);
+  if (tokens.length === 0) return null;
+  const out: Record<string, string> = {};
+  for (const t of tokens) {
+    const m = t.match(ASSIGN_TOKEN_RE);
+    if (!m) return null;
+    out[m[1]] = m[2];
+  }
+  return out;
+}
+
+/** Revierte asignaciones temporales de prefijo (valores previos o ausencia). */
+function restoreTempAssigns(prev: Record<string, string | undefined> | null): void {
+  if (!prev) return;
+  const st = useTerminalStore.getState();
+  const vars = { ...(st.shellVars ?? {}) };
+  for (const [k, v] of Object.entries(prev)) {
+    if (v === undefined) delete vars[k];
+    else vars[k] = v;
+  }
+  st.updateSession?.({ shellVars: vars });
+}
+
+/** Prefijo de asignaciones (`X=1 cmd ...`, valores entrecomillados ok): mapa + resto. */
+function stripAssignmentPrefix(segment: string): { assigns: Record<string, string>; rest: string } | null {
+  let rest = segment.trim();
+  const assigns: Record<string, string> = {};
+  let matched = false;
+  for (;;) {
+    const m = rest.match(/^([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|'[^']*'|[^\s]*)(?:\s+|$)/);
+    if (!m) break;
+    let v = m[2];
+    if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) {
+      v = v.slice(1, -1);
+    }
+    assigns[m[1]] = v;
+    rest = rest.slice(m[0].length).trim();
+    matched = true;
+    if (!rest) break;
+  }
+  return matched ? { assigns, rest } : null;
+}
+
 export interface ScriptFileRef {
   scriptPathArg: string;
   resolved: string;
@@ -115,6 +162,8 @@ export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
   if (parts.some((p) => SHELL_OPS.includes(p))) return null;
 
   const first = parts[0];
+  // Una asignación (`X=$HOME/docs`) no es un script aunque el valor tenga `/`.
+  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(first)) return null;
   let scriptPathArg: string;
   let args: string[];
   let viaShell = false;
@@ -124,6 +173,8 @@ export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
     let i = 1;
     while (i < parts.length && parts[i].startsWith('-') && parts[i].length > 1) {
       if (parts[i] === '-c') {
+        // Sin argumento: lo maneja el handler (error honesto), no correr vacío.
+        if (parts[i + 1] === undefined) return null;
         // bash -c 'comando': texto inline, sin archivo.
         return {
           scriptPathArg: first,
@@ -251,7 +302,8 @@ function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput |
     };
   }
   const r = runScriptText(ref.content, { scriptName: ref.scriptPathArg, args: ref.args, inputQueue });
-  persistScriptVars(r.vars);
+  // Solo `source`/`.` corren en la shell actual: `bash`/`sh`/`./script` son subshell.
+  if (ref.viaShell && (ref.shellName === 'source' || ref.shellName === '.')) persistScriptVars(r.vars);
   return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
 }
 
@@ -408,13 +460,37 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
     }
     if (!segment) continue;
 
+    // Asignaciones de variables: puras (`X=1`) persisten en la shell actual;
+    // como prefijo (`X=1 cmd`) aplican solo durante ese comando (como en bash).
+    const pureAssigns = parsePureAssignments(segment);
+    if (pureAssigns) {
+      const st = useTerminalStore.getState();
+      st.updateSession?.({ shellVars: { ...(st.shellVars ?? {}), ...pureAssigns } });
+      lastResult = { stdout: '', stderr: '', exitCode: 0 };
+      continue;
+    }
+    let restoreAssigns: Record<string, string | undefined> | null = null;
+    const prefix = stripAssignmentPrefix(segment);
+    if (prefix && prefix.rest && !prefix.rest.startsWith('|') && !prefix.rest.startsWith('>')) {
+      const st = useTerminalStore.getState();
+      const prevVars = st.shellVars ?? {};
+      restoreAssigns = {};
+      for (const k of Object.keys(prefix.assigns)) restoreAssigns[k] = prevVars[k];
+      st.updateSession?.({ shellVars: { ...prevVars, ...prefix.assigns } });
+      segment = prefix.rest;
+    }
+
     const pipeline = parsePipeline(segment).map((c) => {
       if (c.name === 'find' || c.name === 'crontab') return c;
       return { ...c, args: expandGlobs(c.args, c.argQuoted) };
     });
-    if (pipeline.length === 0) continue;
+    if (pipeline.length === 0) {
+      restoreTempAssigns(restoreAssigns);
+      continue;
+    }
 
     const result = executePipeline(pipeline, segment, pendingStdin);
+    restoreTempAssigns(restoreAssigns);
     pendingStdin = undefined;
     if (background && result.exitCode === 0) {
       lastResult = { ...result, stdout: `[1]+ ${segment} &\n` + result.stdout };
@@ -476,7 +552,7 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
           const queue = currentInput ? currentInput.split('\n') : [];
           if (queue.length > 0 && queue[queue.length - 1] === '') queue.pop();
           const r = runScriptText(ref.content ?? '', { scriptName: cmd.name, args: cmd.args, inputQueue: queue });
-          persistScriptVars(r.vars);
+          // Script directo en pipeline: subshell, las variables no persisten.
           scriptResult = { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
         }
       }

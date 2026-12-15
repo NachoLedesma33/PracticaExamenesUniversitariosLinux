@@ -1,7 +1,12 @@
 import type { CommandHandler } from '../../types';
+import { defaultVars } from '../expansion';
+
+/** `set` sin opciones: lista todas las variables de la shell (defaults + sesión), ordenadas. */
 export const set: CommandHandler = {
   name: 'set',
   execute: () => {
-    return { stdout: 'BASH=/bin/bash\nHOME=/home/usuario\nHOSTNAME=localhost\nLOGNAME=usuario\nPATH=/usr/local/bin:/usr/bin:/bin\nPWD=/home/usuario\nSHELL=/bin/bash\nUSER=usuario\n_=-\n', stderr: '', exitCode: 0 };
+    const vars: Record<string, string> = { BASH: '/bin/bash', ...defaultVars(), _: '-' };
+    const lines = Object.keys(vars).sort().map((k) => `${k}=${vars[k]}`);
+    return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
   },
 };

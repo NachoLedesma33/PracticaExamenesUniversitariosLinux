@@ -712,8 +712,9 @@ export const AUDITORIA_CHALLENGES: Challenge[] = [
     solutionHint: 'fdisk -l && mke2fs -t ext4 /dev/sdb1', initialState: goHome,
     validationType: 'both', expectedCommandRegex: /fdisk\s+-l.*mke2fs\s+-t\s+ext4\s+\/dev\/sdb1/,
     validateState: (s) => {
-      const mounts = s.mounts ?? [];
-      return mounts.some((m) => m.source === '/dev/sdb1' && m.type === 'ext4') ? null : 'No se registró el formateo de /dev/sdb1 como ext4.';
+      const formatted = (s.formattedDevices ?? []).some((f) => f.device === '/dev/sdb1' && f.type === 'ext4');
+      const mounts = (s.mounts ?? []).some((m) => m.source === '/dev/sdb1' && m.type === 'ext4' && m.target !== '');
+      return formatted || mounts ? null : 'No se registró el formateo de /dev/sdb1 como ext4.';
     },
     commands: ['fdisk', 'mke2fs'],
   },

@@ -36,7 +36,7 @@ export const more: CommandHandler = {
     } else if (parsedArgs.length > 0) {
       const store = useTerminalStore.getState();
       const resolved = resolvePath(store.cwd, parsedArgs[0]);
-      const node = store.getNode(resolved);
+      const node = store.getNodeResolved(resolved);
       if (!node) {
         return missingFileOutput('more',
           `more: no se puede abrir '${parsedArgs[0]}'`,

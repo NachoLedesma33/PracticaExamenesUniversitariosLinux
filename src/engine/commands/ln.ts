@@ -75,7 +75,9 @@ export const ln: CommandHandler = {
           type: 'l',
           permissions: { owner: store.user || 'usuario', group: 'usuarios', mode: 'rwxrwxrwx' },
           inode: getNextInode(),
-          linkTarget: resolvePath(store.cwd, src),
+          // Como en GNU, el destino se guarda tal cual se escribió (un
+          // relativo se resuelve contra el directorio del enlace, no el cwd).
+          linkTarget: src,
           mtime: now, atime: now, ctime: now,
         };
         if (!store.setNode(linkName, symNode)) {

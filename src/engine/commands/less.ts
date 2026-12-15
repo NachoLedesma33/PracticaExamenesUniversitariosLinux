@@ -13,7 +13,7 @@ export const less: CommandHandler = {
 
     const store = useTerminalStore.getState();
     const resolved = resolvePath(store.cwd, args[0]);
-    const node = store.getNode(resolved);
+    const node = store.getNodeResolved(resolved);
     if (!node) {
       return { stdout: '', stderr: `less: ${args[0]}: No existe el archivo`, exitCode: 1 };
     }

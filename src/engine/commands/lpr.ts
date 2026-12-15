@@ -21,8 +21,9 @@ export const lpr: CommandHandler = {
     }
     const file = rest[0] ?? (stdin !== undefined ? '(stdin)' : '');
     if (!file) return { stdout: '', stderr: 'lpr: falta un archivo', exitCode: 1 };
-    // F7: cada archivo a imprimir se valida antes de encolar el trabajo.
-    if (rest.length > 0 && stdin === undefined) {
+    // F7: cada archivo a imprimir se valida antes de encolar el trabajo,
+    // aunque venga por pipeline (el stdin solo se usa si no hay archivos).
+    if (rest.length > 0) {
       for (const f of rest) {
         const resolvedF = resolvePath(store.cwd, f);
         const node = store.getNodeResolved(resolvedF);

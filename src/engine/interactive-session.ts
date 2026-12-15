@@ -13,7 +13,7 @@ import { persistScriptVars } from './executor';
 const SNAPSHOT_KEYS = [
   'vfs', 'cwd', 'user', 'hostname', 'previousCwd', 'pendingInput',
   'umask', 'shellVars', 'lastExitCode', 'lastSyncAt', 'effectiveGroup',
-  'sessions', 'scheduledShutdown', 'mounts', 'printQueue', 'mailboxes',
+  'sessions', 'scheduledShutdown', 'mounts', 'formattedDevices', 'printQueue', 'mailboxes',
   'messagesLog', 'mesgEnabled', 'atJobs', 'pendingConfirm',
 ] as const;
 
