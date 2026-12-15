@@ -62,8 +62,10 @@ describe('rm -i (confirmación interactiva)', () => {
   it("pide confirmación y 's' elimina", () => {
     const first = executeCommand('rm -i borrable.txt');
     expect(first.exitCode).toBe(0);
-    expect(first.stdout).toContain("rm: eliminar 'borrable.txt'? ");
-    expect(useTerminalStore.getState().pendingConfirm).not.toBeNull();
+    // Sin duplicar: el prompt no va al stdout (lo muestra la línea de entrada);
+    // queda solo en pendingConfirm.prompts.
+    expect(first.stdout).toBe('');
+    expect(useTerminalStore.getState().pendingConfirm?.prompts).toEqual(["rm: eliminar 'borrable.txt'? "]);
     const ans = executeCommand('s');
     expect(ans.exitCode).toBe(0);
     expect(ans.stderr).toBe('');
@@ -84,6 +86,34 @@ describe('rm -i (confirmación interactiva)', () => {
     const ans = executeCommand('n');
     expect(ans.exitCode).toBe(0);
     expect(useTerminalStore.getState().nodeExists(`${HOME}/borrable.txt`)).toBe(true);
+  });
+
+  it('archivo inexistente: error inmediato, sin prompt de confirmación', () => {
+    const r = executeCommand('rm -i practica,txt');
+    expect(r.exitCode).toBe(1);
+    expect(r.stderr).toContain("rm: no se puede eliminar 'practica,txt': No existe el archivo o el directorio");
+    expect(r.stdout).not.toContain('eliminar');
+    expect(useTerminalStore.getState().pendingConfirm).toBeNull();
+  });
+
+  it('directorio sin -r: error inmediato, sin prompt', () => {
+    const store = useTerminalStore.getState();
+    store.createDir(`${HOME}/carpeta`);
+    const r = executeCommand('rm -i carpeta');
+    expect(r.exitCode).toBe(1);
+    expect(r.stderr).toContain('Es un directorio');
+    expect(useTerminalStore.getState().pendingConfirm).toBeNull();
+    expect(store.nodeExists(`${HOME}/carpeta`)).toBe(true);
+  });
+
+  it('mezcla existente e inexistente: prompt solo por el existente, error por el otro', () => {
+    const first = executeCommand('rm -i borrable.txt fantasma.txt');
+    expect(first.exitCode).toBe(0);
+    expect(useTerminalStore.getState().pendingConfirm?.prompts).toEqual(["rm: eliminar 'borrable.txt'? "]);
+    const ans = executeCommand('s');
+    expect(ans.exitCode).toBe(1);
+    expect(ans.stderr).toContain("rm: no se puede eliminar 'fantasma.txt': No existe el archivo o el directorio");
+    expect(useTerminalStore.getState().nodeExists(`${HOME}/borrable.txt`)).toBe(false);
   });
 
   it('padre sin permiso de escritura: usuario denegado, sudo sí elimina', () => {

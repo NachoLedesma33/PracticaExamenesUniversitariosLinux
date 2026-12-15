@@ -231,7 +231,21 @@ function confirmPromptsFor(cmd: ParsedCommand): string[] | null {
   if (!cmd.flags.includes('-i')) return null;
   const store = useTerminalStore.getState();
   if (cmd.name === 'rm') {
-    return cmd.args.map((a) => `rm: eliminar '${a}'? `);
+    // -f anula -i (igual que GNU): nunca hay prompt.
+    if (cmd.flags.includes('-f') || cmd.flags.includes('--force')) return null;
+    // Validar ANTES de preguntar (como GNU rm): solo se pide confirmación por
+    // operandos que existen y son eliminables. Los inexistentes/directorios
+    // sin -r dan error inmediato en el handler, sin prompt.
+    const recursive = cmd.flags.includes('-r') || cmd.flags.includes('-R') || cmd.flags.includes('--recursive');
+    const dirOk = recursive || cmd.flags.includes('-d');
+    return cmd.args
+      .filter((a) => {
+        const node = store.getNode(resolvePath(store.cwd, a));
+        if (!node) return false;
+        if (node.type === 'd' && !dirOk) return false;
+        return true;
+      })
+      .map((a) => `rm: eliminar '${a}'? `);
   }
   const destArg = cmd.args[cmd.args.length - 1];
   if (!destArg || cmd.args.length < 2) return null;
@@ -286,6 +300,9 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
     const result = executeCommand(
       confirmation.elevated ? `sudo ${confirmation.command}` : confirmation.command,
       { ...opts, _depth: depth + 1 });
+    // Descartar respuestas sobrantes (operandos que dieron error antes de
+    // consumir su turno) para que no contaminen comandos -i posteriores.
+    confirmQueue.length = 0;
     return result;
   }
 
@@ -392,7 +409,9 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
     if (prompts && prompts.length > 0 && confirmQueue.length === 0) {
       const store = useTerminalStore.getState();
       store.updateSession?.({ pendingConfirm: { command: segmentRaw, prompts, elevated: store.user === 'root' } });
-      return { stdout: prompts.join('\n') + '\n', stderr: '', exitCode: 0 };
+      // Sin stdout: el prompt lo muestra la línea de entrada (TerminalInput).
+      // Imprimirlo acá lo duplicaba (scrollback + label de input).
+      return { stdout: '', stderr: '', exitCode: 0 };
     }
 
     if (cmd.inputRedirect !== undefined && currentInput === undefined) {

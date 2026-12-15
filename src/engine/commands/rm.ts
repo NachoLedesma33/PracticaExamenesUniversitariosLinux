@@ -17,10 +17,6 @@ export const rm: CommandHandler = {
     const interactive = flags.includes('-i') || flags.includes('--interactive');
 
     for (const arg of args) {
-      if (interactive && !force) {
-        const answer = shiftConfirmAnswer();
-        if (answer === false) continue;
-      }
       const resolved = resolvePath(store.cwd, arg);
       const node = store.getNode(resolved);
       if (!node) {
@@ -29,6 +25,12 @@ export const rm: CommandHandler = {
       }
       if (node.type === 'd' && !recursive && !flags.includes('-d')) {
         return { stdout: '', stderr: `rm: no se puede eliminar '${arg}': Es un directorio`, exitCode: 1 };
+      }
+      // Recién acá se consume la respuesta -i: la validación va antes que el
+      // prompt, y los operandos inválidos no gastan respuestas de la cola.
+      if (interactive && !force) {
+        const answer = shiftConfirmAnswer();
+        if (answer === false) continue;
       }
       const parent = store.getNode(dirname(resolved));
       if (parent && !canWrite(parent.permissions)) {

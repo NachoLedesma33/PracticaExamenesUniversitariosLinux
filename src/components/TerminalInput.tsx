@@ -8,26 +8,7 @@ import { detectCaptureCommand, resolveCaptureTarget, buildCaptureHistoryEntry, s
 import { BookOpen } from 'lucide-react';
 import { helpTextFor } from '../engine/commands/man';
 import { findTabCompletion, getAllVfsPaths } from './tab-completion';
-
-export interface PendingConfirmLike {
-  prompts: string[];
-}
-
-/**
- * Etiqueta a mostrar en lugar del prompt de shell (`user@host:cwd$`), o null
- * si corresponde el prompt normal. Prioridad: confirmación -i > captura de
- * script interactivo (interactivePrompt) > modo captura de archivo.
- */
-export function inputPromptLabel(opts: {
-  pendingConfirm: PendingConfirmLike | null;
-  interactivePrompt: string | null;
-  captureMode: boolean;
-}): string | null {
-  if (opts.pendingConfirm) return opts.pendingConfirm.prompts.join(' ');
-  if (opts.interactivePrompt !== null) return opts.interactivePrompt || 'stdin>';
-  if (opts.captureMode) return 'captura>';
-  return null;
-}
+import { inputPromptLabel } from './terminal-prompt';
 
 export function TerminalInput() {
   const [input, setInput] = useState('');
@@ -144,9 +125,13 @@ export function TerminalInput() {
       if (/^(s|y|n|sí|si|no|yes)(\.)?$/i.test(answer)) {
         const result = executeCommand(answer);
         const out = (result.stdout + result.stderr).trim();
+        // El scrollback muestra prompt + respuesta en una sola línea, como
+        // una terminal real: "rm: eliminar 'x'? s".
+        const promptText = pendingConfirm.prompts.join(' ');
+        const answered = `${promptText}${answer}`;
         addToHistory({
           command: '',
-          output: out ? `${answer}\n${out}` : answer,
+          output: out ? `${answered}\n${out}` : answered,
           timestamp: Date.now(),
           exitCode: result.exitCode,
         });

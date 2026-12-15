@@ -19,6 +19,18 @@ describe('TerminalOutput empty feedback', () => {
     expect(html).toContain('[sin salida]');
   });
 
+  it('no muestra [sin salida] si la entrada siguiente es la respuesta a un prompt -i', () => {
+    const html = render([
+      entry('rm -i practica.txt', ''),
+      entry('', "rm: eliminar 'practica.txt'? s\n"),
+    ]);
+
+    expect(html).not.toContain('[sin salida]');
+    // renderToStaticMarkup escapa las comillas simples: se aserta sin ellas.
+    expect(html).toContain('practica.txt');
+    expect(html).toContain('? s');
+  });
+
   it('shows redirigido a archivo for redirect', () => {
     const html = render([entry('sort -k1r ../notas > notaorder')]);
 

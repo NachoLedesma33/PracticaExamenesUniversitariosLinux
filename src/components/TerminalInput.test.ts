@@ -3,7 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { findTabCompletion } from './tab-completion';
 import { createVFS } from '../data/vfs-template';
-import { TerminalInput, inputPromptLabel } from './TerminalInput';
+import { TerminalInput } from './TerminalInput';
+import { inputPromptLabel } from './terminal-prompt';
 import { useTerminalStore } from '../store/useTerminalStore';
 
 const CWD = '/home/usuario';

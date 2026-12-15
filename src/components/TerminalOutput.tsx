@@ -37,7 +37,7 @@ export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
           {entry.simulatedOutput && (
             <div className="text-terminal-yellow" style={{ whiteSpace: 'pre-wrap' }}>{entry.simulatedOutput}</div>
           )}
-          {entry.command && !entry.output && !entry.simulatedOutput && (
+          {entry.command && !entry.output && !entry.simulatedOutput && !(history[i + 1] && history[i + 1].command === '') && (
             <div className="text-terminal-dim">
               {entry.command.includes('>') ? '[redirigido a archivo]' : '[sin salida]'}
             </div>
