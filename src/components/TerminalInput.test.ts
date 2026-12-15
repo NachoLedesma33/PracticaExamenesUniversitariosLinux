@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { findTabCompletion } from './tab-completion';
 import { createVFS } from '../data/vfs-template';
 import { TerminalInput } from './TerminalInput';
-import { inputPromptLabel } from './terminal-prompt';
+import { inputPromptLabel, decodePrompt } from './terminal-prompt';
 import { useTerminalStore } from '../store/useTerminalStore';
 
 const CWD = '/home/usuario';
@@ -49,9 +49,9 @@ describe('TerminalInput con confirmación -i pendiente', () => {
     return renderToStaticMarkup(createElement(TerminalInput));
   }
 
-  it('sin pendingConfirm muestra el prompt de shell', () => {
+  it('sin pendingConfirm muestra el prompt de shell (PS1 real: \\w abrevia $HOME como ~)', () => {
     const html = renderInput();
-    expect(html).toContain('usuario@sopractica:/home/usuario$');
+    expect(html).toContain('usuario@sopractica:~$');
   });
 
   it('con pendingConfirm la etiqueta es el prompt de confirmación (no el de shell)', () => {
@@ -61,6 +61,23 @@ describe('TerminalInput con confirmación -i pendiente', () => {
       captureMode: false,
     });
     expect(label).toBe("rm: eliminar 'practica.txt'? ");
+  });
+
+  it('decodePrompt: escapes de bash (\\u \\h \\w \\W \\$ \\\\ \\t)', () => {
+    const base = { user: 'usuario', hostname: 'sopractica', cwd: '/home/usuario', home: '/home/usuario' };
+    expect(decodePrompt('\\u@\\h:\\w\\$ ', base)).toBe('usuario@sopractica:~$ ');
+    expect(decodePrompt('\\u@\\h:\\w\\$ ', { ...base, cwd: '/home/usuario/docs' })).toBe('usuario@sopractica:~/docs$ ');
+    expect(decodePrompt('\\W\\$ ', { ...base, cwd: '/home/usuario/docs' })).toBe('docs$ ');
+    expect(decodePrompt('\\u@\\h:\\w\\$ ', { ...base, cwd: '/etc', user: 'root', home: '/root' })).toBe('root@sopractica:/etc# ');
+    expect(decodePrompt('\\\\', base)).toBe('\\');
+    expect(decodePrompt('\\t', base)).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  });
+
+  it('decodePrompt: expande $VAR y respeta un PS1 personalizado', () => {
+    const base = { user: 'usuario', hostname: 'sopractica', cwd: '/tmp', home: '/home/usuario' };
+    expect(decodePrompt('$USER>> ', base)).toBe('usuario>> ');
+    expect(decodePrompt('${USER}@\\h ', base)).toBe('usuario@sopractica ');
+    expect(decodePrompt('\\u>> ', { ...base, vars: { USER: 'otro' } })).toBe('usuario>> ');
   });
 
   it('prioridades: pendingConfirm > interactivePrompt > captura > shell (null)', () => {

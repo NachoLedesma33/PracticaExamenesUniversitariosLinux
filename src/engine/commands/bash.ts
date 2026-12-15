@@ -6,15 +6,20 @@ import { defaultVars } from '../expansion';
 import { canRead } from '../access';
 import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
-function persistVars(vars: Record<string, string>): void {
+function persistVars(vars: Record<string, string>, options?: string[]): void {
   const store = useTerminalStore.getState();
   const defaults = defaultVars();
   const changed: Record<string, string> = {};
   for (const [k, v] of Object.entries(vars)) {
     if (defaults[k] !== v) changed[k] = v;
   }
-  if (Object.keys(changed).length > 0 && store.updateSession) {
-    store.updateSession({ shellVars: { ...(store.shellVars ?? {}), ...changed } });
+  const patch: { shellVars?: Record<string, string>; xtrace?: boolean } = {};
+  if (Object.keys(changed).length > 0) {
+    patch.shellVars = { ...(store.shellVars ?? {}), ...changed };
+  }
+  if (options) patch.xtrace = options.includes('xtrace');
+  if (Object.keys(patch).length > 0 && store.updateSession) {
+    store.updateSession(patch);
   }
 }
 
@@ -31,7 +36,7 @@ function shellHandler(name: string, persist: boolean): CommandHandler {
           return { stdout: '', stderr: `${name}: -c: falta el comando a ejecutar`, exitCode: 2 };
         }
         const r = runScriptText(args[0] ?? '', { scriptName: name, args: args.slice(1), inputQueue });
-        if (persist) persistVars(r.vars);
+        if (persist) persistVars(r.vars, r.options);
         return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
       }
 
@@ -70,7 +75,7 @@ function shellHandler(name: string, persist: boolean): CommandHandler {
         };
       }
       const r = runScriptText(content, { scriptName: fileArg, args: args.slice(1), inputQueue });
-      if (persist) persistVars(r.vars);
+      if (persist) persistVars(r.vars, r.options);
       return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
     },
   };

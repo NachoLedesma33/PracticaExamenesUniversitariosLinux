@@ -17,6 +17,13 @@ export interface ExpandContext {
   lastExitCode: number;
   /** PID del último trabajo en segundo plano ($!), si hubo. */
   lastBgPid?: number;
+  /** Línea actual del script para $LINENO (Fase 4); en la terminal interactiva, 1. */
+  lineNo?: number;
+}
+
+/** $RANDOM de bash: entero nuevo 0..32767 en cada expansión (Fase 4). */
+export function randomBash(): number {
+  return Math.floor(Math.random() * 32768);
 }
 
 export function defaultVars(): Record<string, string> {
@@ -30,7 +37,7 @@ export function defaultVars(): Record<string, string> {
     SHELL: '/bin/bash',
     TERM: 'xterm-256color',
     PWD: s.cwd || '/home/usuario',
-    PS1: '\\u@\\h:\\w$ ',
+    PS1: '\\u@\\h:\\w\\$ ',
     ...(s.shellVars ?? {}),
   };
 }
@@ -100,6 +107,7 @@ export function evalArithmetic(expr: string, vars: Record<string, string>): numb
     if (!tok) return 0;
     if (tok.kind === 'num') return tok.value;
     if (tok.kind === 'var') {
+      if (tok.name === 'RANDOM') return randomBash();
       const raw = vars[tok.name] ?? '';
       const n = parseInt(raw, 10);
       return Number.isFinite(n) ? n : 0;
@@ -192,6 +200,8 @@ function findMatchingParen(input: string, openIdx: number): number {
 
 function expandBraced(inner: string, ctx: ExpandContext, execSub: (cmd: string) => string): string {
   const getVar = (name: string): string => {
+    if (name === 'RANDOM') return String(randomBash());
+    if (name === 'LINENO' && ctx.lineNo !== undefined) return String(ctx.lineNo);
     if (name === '#') return String(ctx.args.length);
     if (name === '?') return String(ctx.lastExitCode);
     if (name === '@' || name === '*') return ctx.args.join(' ');
@@ -330,7 +340,10 @@ export function expandText(
       if (/[A-Za-z_]/.test(nextCh)) {
         let j = i + 1;
         while (j < input.length && /[A-Za-z0-9_]/.test(input[j])) j++;
-        out += ctx.vars[input.slice(i + 1, j)] ?? '';
+        const varName = input.slice(i + 1, j);
+        if (varName === 'RANDOM') out += String(randomBash());
+        else if (varName === 'LINENO' && ctx.lineNo !== undefined) out += String(ctx.lineNo);
+        else out += ctx.vars[varName] ?? '';
         i = j;
         continue;
       }

@@ -309,20 +309,41 @@ function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput |
   }
   const r = runScriptText(ref.content, { scriptName: ref.scriptPathArg, args: ref.args, inputQueue });
   // Solo `source`/`.` corren en la shell actual: `bash`/`sh`/`./script` son subshell.
-  if (ref.viaShell && (ref.shellName === 'source' || ref.shellName === '.')) persistScriptVars(r.vars);
+  if (ref.viaShell && (ref.shellName === 'source' || ref.shellName === '.')) persistScriptVars(r.vars, r.options);
   return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
 }
 
-export function persistScriptVars(vars: Record<string, string>): void {
+export function persistScriptVars(vars: Record<string, string>, options?: string[]): void {
   const store = useTerminalStore.getState();
   const defaults = defaultVars();
   const changed: Record<string, string> = {};
   for (const [k, v] of Object.entries(vars)) {
     if (defaults[k] !== v) changed[k] = v;
   }
-  if (Object.keys(changed).length > 0 && store.updateSession) {
-    store.updateSession({ shellVars: { ...(store.shellVars ?? {}), ...changed } });
+  const patch: { shellVars?: Record<string, string>; xtrace?: boolean } = {};
+  if (Object.keys(changed).length > 0) {
+    patch.shellVars = { ...(store.shellVars ?? {}), ...changed };
   }
+  if (options) patch.xtrace = options.includes('xtrace');
+  if (Object.keys(patch).length > 0 && store.updateSession) {
+    store.updateSession(patch);
+  }
+}
+
+/**
+ * Fase 4 — Arranque de la shell viva: la primera vez que se ejecuta un
+ * comando en la sesión, se aplica ~/.bashrc del usuario actual (PS1,
+ * alias, exports), igual que una terminal real al abrirse.
+ */
+export function ensureShellInit(): void {
+  const store = useTerminalStore.getState();
+  if (store.shellInitDone) return;
+  store.updateSession?.({ shellInitDone: true });
+  const home = store.user === 'root' ? '/root' : `/home/${store.user}`;
+  const content = store.readFile(`${home}/.bashrc`);
+  if (!content) return;
+  const r = runScriptText(content, { scriptName: `${home}/.bashrc`, args: [] });
+  persistScriptVars(r.vars, r.options);
 }
 
 function confirmPromptsFor(cmd: ParsedCommand): string[] | null {
@@ -415,6 +436,9 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
     store.updateSession?.({ pendingConfirm: null });
   }
 
+  // Fase 4: primer comando de la sesión -> aplicar ~/.bashrc (una sola vez).
+  ensureShellInit();
+
   if (depth < 8 && !opts.skipStringExpansion) {
     const asScript = tryRunAsScript(cmdInput, opts);
     if (asScript) {
@@ -430,6 +454,7 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
       args: [] as string[],
       scriptName: 'bash',
       lastExitCode: store.lastExitCode ?? 0,
+      lineNo: (store.history?.length ?? 0) + 1,
     };
     expanded = expandText(cmdInput, ctx, (inner) => {
       if (depth >= 5) return '';
@@ -466,13 +491,19 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
     }
     if (!segment) continue;
 
+    // Fase 4: traza interactiva (`set -x` en la terminal): anteponer `+ cmd`
+    // al stderr. Solo en el nivel superior (scripts trazan en el intérprete).
+    const tracePrefix = depth === 0 && !opts.skipStringExpansion && useTerminalStore.getState().xtrace
+      ? `+ ${segment}\n`
+      : '';
+
     // Asignaciones de variables: puras (`X=1`) persisten en la shell actual;
     // como prefijo (`X=1 cmd`) aplican solo durante ese comando (como en bash).
     const pureAssigns = parsePureAssignments(segment);
     if (pureAssigns) {
       const st = useTerminalStore.getState();
       st.updateSession?.({ shellVars: { ...(st.shellVars ?? {}), ...pureAssigns } });
-      lastResult = { stdout: '', stderr: '', exitCode: 0 };
+      lastResult = { stdout: '', stderr: tracePrefix, exitCode: 0 };
       continue;
     }
     let restoreAssigns: Record<string, string | undefined> | null = null;
@@ -495,7 +526,8 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
       continue;
     }
 
-    const result = executePipeline(pipeline, segment, pendingStdin, opts.color === true);
+    let result = executePipeline(pipeline, segment, pendingStdin, opts.color === true);
+    if (tracePrefix) result = { ...result, stderr: tracePrefix + result.stderr };
     restoreTempAssigns(restoreAssigns);
     pendingStdin = undefined;
     if (background && result.exitCode === 0) {
@@ -516,9 +548,36 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
 
   let currentInput: string | undefined = initialStdin;
   let lastResult: CommandOutput = { stdout: '', stderr: '', exitCode: 0 };
+  // Fase 4: alias ya expandidos en esta pipeline (evita bucles tipo ls='ls -la').
+  const aliasVisited = new Set<string>();
 
   for (let i = 0; i < pipeline.length; i++) {
     const cmd = pipeline[i];
+
+    // Fase 4: expansión de alias en posición de comando (cada etapa).
+    const aliasValue = useTerminalStore.getState().shellAliases?.[cmd.name];
+    if (aliasValue !== undefined && !aliasVisited.has(cmd.name)) {
+      aliasVisited.add(cmd.name);
+      const frags = parsePipeline(aliasValue);
+      if (frags.length > 0) {
+        const lastIdx = frags.length - 1;
+        frags[lastIdx] = {
+          ...frags[lastIdx],
+          args: [...frags[lastIdx].args, ...cmd.args],
+          flags: [...frags[lastIdx].flags, ...cmd.flags],
+          redirect: cmd.redirect ?? frags[lastIdx].redirect,
+          argQuoted: [
+            ...(frags[lastIdx].argQuoted ?? frags[lastIdx].args.map(() => false)),
+            ...(cmd.argQuoted ?? cmd.args.map(() => false)),
+          ],
+        };
+        frags[0] = { ...frags[0], inputRedirect: cmd.inputRedirect ?? frags[0].inputRedirect };
+        const globbed = frags.map((f) => ({ ...f, args: expandGlobs(f.args, f.argQuoted) }));
+        pipeline.splice(i, 1, ...globbed);
+        i--;
+        continue;
+      }
+    }
     let effectiveCmd = cmd;
     let handler = commandRegistry[cmd.name];
     let scriptResult: CommandOutput | null = null;

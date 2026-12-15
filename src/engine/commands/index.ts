@@ -114,6 +114,7 @@ import { ssCmd } from './ss';
 import { dmesgCmd } from './dmesg';
 import { systemctlCmd } from './systemctl';
 import { journalctlCmd } from './journalctl';
+import { aliasCmd, unaliasCmd } from './alias';
 
 export const commandRegistry: Record<string, CommandHandler> = {};
 
@@ -261,3 +262,5 @@ register(ssCmd);
 register(dmesgCmd);
 register(systemctlCmd);
 register(journalctlCmd);
+register(aliasCmd);
+register(unaliasCmd);

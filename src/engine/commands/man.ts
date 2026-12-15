@@ -534,10 +534,35 @@ const manPages: Record<string, ManPage> = {
     examples: ['export MI_VAR=valor', 'b=/ruta && export b'],
   },
   set: {
-    name: 'set', section: '1', synopsis: 'set',
-    description: 'Muestra todas las variables (locales y de entorno) de la shell actual.',
-    options: [],
-    examples: ['set'],
+    name: 'set', section: '1', synopsis: 'set [OPCIONES]',
+    description: 'Sin opciones muestra todas las variables de la shell actual. Con -x activa la traza de comandos (+ comando antes de correr) y con +x la desactiva; las demás opciones (set -e, -u...) se aceptan en scripts.',
+    options: [
+      { flag: '-x', desc: 'Activar la traza: cada comando se muestra expandido antes de ejecutarse' },
+      { flag: '+x', desc: 'Desactivar la traza' },
+      { flag: '-o xtrace', desc: 'Equivalente a set -x' },
+    ],
+    examples: ['set', 'set -x', 'set +x'],
+    seeAlso: ['export', 'alias'],
+  },
+  alias: {
+    name: 'alias', section: '1', synopsis: 'alias [NOMBRE[=VALOR]...]',
+    description: 'Define o muestra alias de la shell: atajos que se expanden en posición de comando. Sin argumentos lista todos. Los definidos en ~/.bashrc ya están activos al abrir la terminal (por ejemplo ll). Para que persistan entre sesiones, definilos en ~/.bashrc.',
+    options: [
+      { flag: 'NOMBRE=VALOR', desc: 'Crear o redefinir el alias (valor entre comillas si tiene espacios)' },
+      { flag: 'NOMBRE', desc: 'Mostrar el valor del alias indicado' },
+    ],
+    examples: ["alias ll='ls -la'", 'alias', 'alias ll'],
+    seeAlso: ['unalias', 'source', 'set'],
+  },
+  unalias: {
+    name: 'unalias', section: '1', synopsis: 'unalias [-a] NOMBRE...',
+    description: 'Elimina alias definidos con alias en la sesión actual.',
+    options: [
+      { flag: '-a', desc: 'Eliminar todos los alias' },
+      { flag: 'NOMBRE', desc: 'Alias a eliminar' },
+    ],
+    examples: ['unalias ll', 'unalias -a'],
+    seeAlso: ['alias'],
   },
   useradd: {
     name: 'useradd', section: '8', synopsis: 'useradd [OPCIONES] USUARIO',
@@ -1304,7 +1329,7 @@ Editores:
   vi, vim, nano, gedit
 
 Shell y variables:
-  bash, sh, source, ., env, export, set, read, man, help
+  bash, sh, source, ., env, export, set, read, alias, unalias, man, help
 
 Usá "man <comando>" o "help <comando>" para ver el manual de un comando específico.
 `;

@@ -161,6 +161,8 @@ export const FLAG_SPECS: Record<string, FlagSpec> = {
   unzip: { shorts: 'dlt' },
 
   // shell
+  alias: {},
+  unalias: { shorts: 'a' },
   read: { shorts: 'pr', longs: ['--raw-input'] },
   exit: {},
 };

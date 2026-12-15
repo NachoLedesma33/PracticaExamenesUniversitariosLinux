@@ -15,6 +15,7 @@ const SNAPSHOT_KEYS = [
   'umask', 'shellVars', 'lastExitCode', 'lastSyncAt', 'effectiveGroup',
   'sessions', 'scheduledShutdown', 'mounts', 'formattedDevices', 'printQueue', 'mailboxes',
   'messagesLog', 'mesgEnabled', 'atJobs', 'pendingConfirm', 'servicesEnabled', 'journalLog',
+  'shellAliases', 'shellInitDone', 'xtrace',
 ] as const;
 
 export function snapshotStore(): Record<string, unknown> {
@@ -97,7 +98,7 @@ export function interactiveStep(
   const first = !sess.started;
   sess.started = true;
   const finished = !result.paused;
-  if (finished) persistScriptVars(result.vars);
+  if (finished) persistScriptVars(result.vars, result.options);
   return {
     delta,
     output,

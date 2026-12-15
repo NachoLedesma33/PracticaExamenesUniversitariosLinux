@@ -9,6 +9,8 @@ export interface ScriptOptions {
   inputQueue?: string[];
   /** Si true, `read` sin líneas en cola pausa la ejecución (modo interactivo). */
   interactive?: boolean;
+  /** Opciones de shell iniciales (p. ej. ['xtrace'] heredadas de un `source`). */
+  initialOptions?: string[];
 }
 
 export interface ScriptResult {
@@ -20,14 +22,16 @@ export interface ScriptResult {
   paused?: boolean;
   /** Prompt del `read` que espera entrada (para mostrarlo en la UI). */
   pausedPrompt?: string;
+  /** Opciones de shell al terminar (`set -x` → 'xtrace', etc.). */
+  options?: string[];
 }
 
 type Stmt =
-  | { kind: 'simple'; text: string }
-  | { kind: 'if'; branches: { cond: string; body: Stmt[] }[]; elseBody: Stmt[] | null }
-  | { kind: 'for'; varName: string; words: string; body: Stmt[] }
-  | { kind: 'while'; cond: string; body: Stmt[]; until: boolean }
-  | { kind: 'case'; subject: string; arms: { patterns: string[]; body: Stmt[] }[] };
+  | { kind: 'simple'; text: string; line: number }
+  | { kind: 'if'; branches: { cond: string; body: Stmt[]; line: number }[]; elseBody: Stmt[] | null; line: number }
+  | { kind: 'for'; varName: string; words: string; body: Stmt[]; line: number }
+  | { kind: 'while'; cond: string; body: Stmt[]; until: boolean; line: number }
+  | { kind: 'case'; subject: string; arms: { patterns: string[]; body: Stmt[] }[]; line: number };
 
 class FlowSignal {
   type: 'break' | 'continue' | 'exit';
@@ -69,6 +73,8 @@ interface Ctx {
   /** PID del último trabajo lanzado con `&` ($!). */
   lastBgPid?: number;
   bgCounter: number;
+  /** Línea del fuente en ejecución (para $LINENO). */
+  lineNo: number;
 }
 
 const MAX_STEPS = 10000;
@@ -114,9 +120,13 @@ function splitWords(s: string): string[] {
   return out;
 }
 
-function logicalLines(text: string): string[] {
-  const out: string[] = [];
-  for (const raw of text.split(/\r?\n/)) {
+interface SrcLine { text: string; line: number }
+
+function logicalLines(text: string): SrcLine[] {
+  const out: SrcLine[] = [];
+  const rawLines = text.split(/\r?\n/);
+  for (let ln = 0; ln < rawLines.length; ln++) {
+    const raw = rawLines[ln];
     const line = stripComment(raw).trim();
     if (!line || line.startsWith('#!')) continue;
     // separar ; then / ; do / ; … conservando ;; de case
@@ -131,13 +141,13 @@ function logicalLines(text: string): string[] {
       else if (c === ')') parens = Math.max(0, parens - 1);
       if (c === ';' && parens === 0) {
         if (line[i + 1] === ';') { cur += ';;'; i++; continue; }
-        if (cur.trim()) out.push(cur.trim());
+        if (cur.trim()) out.push({ text: cur.trim(), line: ln + 1 });
         cur = '';
         continue;
       }
       cur += c;
     }
-    if (cur.trim()) out.push(cur.trim());
+    if (cur.trim()) out.push({ text: cur.trim(), line: ln + 1 });
   }
   return out;
 }
@@ -147,47 +157,49 @@ const TERMINATORS = new Set(['fi', 'done', 'esac', 'else', 'elif', 'then', 'do']
 
 function firstWord(s: string): string { return s.split(/\s+/)[0] ?? ''; }
 
-function parseBlock(lines: string[], start: number, stopWords: string[]): { stmts: Stmt[]; next: number; stopLine: string | null } {
+function parseBlock(lines: SrcLine[], start: number, stopWords: string[]): { stmts: Stmt[]; next: number; stopLine: string | null } {
   const stmts: Stmt[] = [];
   let i = start;
   // `then <stmt>` / `do <stmt>` / `else <stmt>` en la misma línea: el resto
   // queda como primera sentencia del cuerpo en vez de descartarse.
   const consumeKeyword = (kwLength: number): void => {
-    const rest = lines[i].slice(kwLength).trim();
-    if (rest) lines[i] = rest;
+    const rest = lines[i].text.slice(kwLength).trim();
+    if (rest) lines[i] = { ...lines[i], text: rest };
     else i++;
   };
   while (i < lines.length) {
-    const line = lines[i];
+    const line = lines[i].text;
+    const lineNo = lines[i].line;
     const w = firstWord(line);
     if (stopWords.includes(w)) return { stmts, next: i, stopLine: line };
     if (TERMINATORS.has(w)) return { stmts, next: i, stopLine: line };
 
     if (w === 'if') {
-      const branches: { cond: string; body: Stmt[] }[] = [];
+      const branches: { cond: string; body: Stmt[]; line: number }[] = [];
       let elseBody: Stmt[] | null = null;
       let cond = line.replace(/^if\s+/, '').trim();
       i++;
-      if (i < lines.length && firstWord(lines[i]) === 'then') consumeKeyword(4);
+      if (i < lines.length && firstWord(lines[i].text) === 'then') consumeKeyword(4);
       let part = parseBlock(lines, i, ['elif', 'else', 'fi']);
-      branches.push({ cond, body: part.stmts });
+      branches.push({ cond, body: part.stmts, line: lineNo });
       i = part.next;
-      while (i < lines.length && firstWord(lines[i]) === 'elif') {
-        cond = lines[i].replace(/^elif\s+/, '').trim();
+      while (i < lines.length && firstWord(lines[i].text) === 'elif') {
+        const elifLine = lines[i].line;
+        cond = lines[i].text.replace(/^elif\s+/, '').trim();
         i++;
-        if (i < lines.length && firstWord(lines[i]) === 'then') consumeKeyword(4);
+        if (i < lines.length && firstWord(lines[i].text) === 'then') consumeKeyword(4);
         part = parseBlock(lines, i, ['elif', 'else', 'fi']);
-        branches.push({ cond, body: part.stmts });
+        branches.push({ cond, body: part.stmts, line: elifLine });
         i = part.next;
       }
-      if (i < lines.length && firstWord(lines[i]) === 'else') {
+      if (i < lines.length && firstWord(lines[i].text) === 'else') {
         consumeKeyword(4);
         part = parseBlock(lines, i, ['fi']);
         elseBody = part.stmts;
         i = part.next;
       }
-      if (i < lines.length && firstWord(lines[i]) === 'fi') i++;
-      stmts.push({ kind: 'if', branches, elseBody });
+      if (i < lines.length && firstWord(lines[i].text) === 'fi') i++;
+      stmts.push({ kind: 'if', branches, elseBody, line: lineNo });
       continue;
     }
 
@@ -195,11 +207,11 @@ function parseBlock(lines: string[], start: number, stopWords: string[]): { stmt
       const until = w === 'until';
       const cond = line.replace(/^(while|until)\s+/, '').trim();
       i++;
-      if (i < lines.length && firstWord(lines[i]) === 'do') consumeKeyword(2);
+      if (i < lines.length && firstWord(lines[i].text) === 'do') consumeKeyword(2);
       const part = parseBlock(lines, i, ['done']);
-      stmts.push({ kind: 'while', cond, body: part.stmts, until });
+      stmts.push({ kind: 'while', cond, body: part.stmts, until, line: lineNo });
       i = part.next;
-      if (i < lines.length && firstWord(lines[i]) === 'done') i++;
+      if (i < lines.length && firstWord(lines[i].text) === 'done') i++;
       continue;
     }
 
@@ -208,11 +220,11 @@ function parseBlock(lines: string[], start: number, stopWords: string[]): { stmt
       const varName = m?.[1] ?? '_';
       const words = m?.[2] ?? '"$@"';
       i++;
-      if (i < lines.length && firstWord(lines[i]) === 'do') consumeKeyword(2);
+      if (i < lines.length && firstWord(lines[i].text) === 'do') consumeKeyword(2);
       const part = parseBlock(lines, i, ['done']);
-      stmts.push({ kind: 'for', varName, words, body: part.stmts });
+      stmts.push({ kind: 'for', varName, words, body: part.stmts, line: lineNo });
       i = part.next;
-      if (i < lines.length && firstWord(lines[i]) === 'done') i++;
+      if (i < lines.length && firstWord(lines[i].text) === 'done') i++;
       continue;
     }
 
@@ -220,46 +232,47 @@ function parseBlock(lines: string[], start: number, stopWords: string[]): { stmt
       const subject = line.replace(/^case\s+/, '').replace(/\s+in\s*$|\s+in$/, '').trim();
       i++;
       const arms: { patterns: string[]; body: Stmt[] }[] = [];
-      while (i < lines.length && firstWord(lines[i]) !== 'esac') {
-        const pline = lines[i];
+      while (i < lines.length && firstWord(lines[i].text) !== 'esac') {
+        const pline = lines[i].text;
+        const plineNo = lines[i].line;
         const pm = pline.match(/^\(?\s*([^)]*)\)\s*(.*)$/);
         if (!pm) { i++; continue; }
         const patterns = pm[1].split('|').map((p) => p.trim()).filter(Boolean);
         const rest = pm[2].trim().replace(/;;\s*$/, '').trim();
-        const bodyLines: string[] = [];
-        if (rest && rest !== ';;') bodyLines.push(rest);
+        const bodyLines: SrcLine[] = [];
+        if (rest && rest !== ';;') bodyLines.push({ text: rest, line: plineNo });
         i++;
         let caseDepth = 0;
-        while (i < lines.length && (caseDepth > 0 || firstWord(lines[i]) !== 'esac')) {
-          const l = lines[i];
+        while (i < lines.length && (caseDepth > 0 || firstWord(lines[i].text) !== 'esac')) {
+          const l = lines[i].text;
           // `case` anidado: sus patrones/esac pertenecen al cuerpo, no cortan esta rama
           if (caseDepth === 0 && isCasePatternLine(l, bodyLines)) break;
           if (firstWord(l) === 'case') caseDepth++;
           else if (firstWord(l) === 'esac' && caseDepth > 0) caseDepth--;
           if (caseDepth === 0 && l.endsWith(';;')) {
             const before = l.slice(0, -2).trim();
-            if (before) bodyLines.push(before);
+            if (before) bodyLines.push({ text: before, line: lines[i].line });
             i++;
             break;
           }
-          bodyLines.push(l);
+          bodyLines.push({ text: l, line: lines[i].line });
           i++;
         }
         const parsed = parseBlock(bodyLines, 0, []);
         arms.push({ patterns, body: parsed.stmts });
       }
       if (i < lines.length) i++; // esac
-      stmts.push({ kind: 'case', subject, arms });
+      stmts.push({ kind: 'case', subject, arms, line: lineNo });
       continue;
     }
 
-    stmts.push({ kind: 'simple', text: line });
+    stmts.push({ kind: 'simple', text: line, line: lineNo });
     i++;
   }
   return { stmts, next: i, stopLine: null };
 }
 
-function isCasePatternLine(l: string, bodyLinesSoFar: string[]): boolean {
+function isCasePatternLine(l: string, bodyLinesSoFar: SrcLine[]): boolean {
   if (bodyLinesSoFar.length === 0) return false;
   const idx = l.indexOf(')');
   if (idx <= 0) return false;
@@ -270,7 +283,7 @@ function isCasePatternLine(l: string, bodyLinesSoFar: string[]): boolean {
 
 // ---------- expansión ----------
 function expandCtx(ctx: Ctx): ExpandContext {
-  return { vars: ctx.vars, args: ctx.args, scriptName: ctx.scriptName, lastExitCode: ctx.lastExitCode, lastBgPid: ctx.lastBgPid };
+  return { vars: ctx.vars, args: ctx.args, scriptName: ctx.scriptName, lastExitCode: ctx.lastExitCode, lastBgPid: ctx.lastBgPid, lineNo: ctx.lineNo };
 }
 
 function execSub(ctx: Ctx, cmd: string): string {
@@ -402,6 +415,8 @@ function runSimple(ctx: Ctx, rawLine: string): number {
   tick(ctx);
   let line = rawLine.trim();
   if (!line) return 0;
+  // $LINENO visible también vía aritmética ($((LINENO)) lee ctx.vars).
+  ctx.vars.LINENO = String(ctx.lineNo);
 
   let negate = false;
   if (line.startsWith('! ') || line === '!') { negate = true; line = line.slice(1).trim(); }
@@ -425,6 +440,16 @@ function runSimple(ctx: Ctx, rawLine: string): number {
     return c;
   };
 
+  // set -x: trazar la sentencia YA expandida (+ $PS4) antes de ejecutarla.
+  // Con sustitución de comandos no expandimos acá para no correrla dos veces.
+  if (ctx.options.has('xtrace')) {
+    const ps4 = ctx.vars.PS4 ?? '+ ';
+    const shown = /`|\$\(/.test(line)
+      ? line
+      : expandText(line, expandCtx(ctx), (c) => execSub(ctx, c), true).trim();
+    ctx.stderr.push(`${ps4}${shown}\n`);
+  }
+
   // asignaciones y declare/export
   const assign = line.match(/^(?:(export|declare)\s+((?:-[a-zA-Z]+\s+)*))?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s);
   if (assign && !/\s=/.test(line.slice(0, line.indexOf('=')))) {
@@ -442,7 +467,11 @@ function runSimple(ctx: Ctx, rawLine: string): number {
       // declare -i: el RHS se evalúa como expresión aritmética (p. ej. n=$n+10)
       ctx.vars[name] = String(evalArithmetic(assign[4].replace(/["']/g, ''), ctx.vars));
     } else {
-      ctx.vars[name] = expand(ctx, assign[4]).trim();
+      // Entre comillas el valor se conserva tal cual (p. ej. PS4='>> ' con su
+      // espacio final); sin comillas, como antes, se recorta.
+      const rhs = assign[4].trim();
+      const quoted = rhs.length >= 2 && (rhs.startsWith("'") || rhs.startsWith('"')) && rhs.endsWith(rhs[0]);
+      ctx.vars[name] = quoted ? expand(ctx, assign[4]) : expand(ctx, assign[4]).trim();
     }
     return finish(0);
   }
@@ -614,10 +643,12 @@ function execBlock(ctx: Ctx, stmts: Stmt[]): void {
 }
 
 function execStmt(ctx: Ctx, s: Stmt): void {
+  ctx.lineNo = s.line;
   switch (s.kind) {
     case 'simple': runSimple(ctx, s.text); return;
     case 'if': {
       for (const br of s.branches) {
+        ctx.lineNo = br.line;
         if (runSimple(ctx, br.cond) === 0) { execBlock(ctx, br.body); return; }
       }
       if (s.elseBody) execBlock(ctx, s.elseBody);
@@ -647,6 +678,7 @@ function execStmt(ctx: Ctx, s: Stmt): void {
       for (;;) {
         tick(ctx);
         const eofBeforeCond = ctx.readEOF;
+        ctx.lineNo = s.line;
         const code = runSimple(ctx, s.cond);
         const enter = s.until ? code !== 0 : code === 0;
         if (!enter) break;
@@ -692,10 +724,11 @@ export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
     subDepth: 0,
     readEOF: false,
     interactive: opts.interactive ?? false,
-    options: new Set<string>(),
+    options: new Set<string>(opts.initialOptions ?? []),
     intVars: new Set<string>(),
     readonlyVars: new Set<string>(),
     bgCounter: 0,
+    lineNo: 1,
   };
   let exitCode: number;
   let paused = false;
@@ -719,7 +752,7 @@ export function runScriptText(text: string, opts: ScriptOptions): ScriptResult {
     ctx.stderr.push('bash: bucle infinito detectado (límite de pasos alcanzado)\n');
     exitCode = 1;
   }
-  return { stdout: ctx.stdout.join(''), stderr: ctx.stderr.join(''), exitCode, vars: { ...ctx.vars }, paused, pausedPrompt };
+  return { stdout: ctx.stdout.join(''), stderr: ctx.stderr.join(''), exitCode, vars: { ...ctx.vars }, paused, pausedPrompt, options: [...ctx.options] };
 }
 
 export { evalArithmetic };

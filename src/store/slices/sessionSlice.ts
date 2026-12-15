@@ -79,6 +79,12 @@ export interface SessionData {
   servicesEnabled: Record<string, boolean>;
   /** Fase 3: entradas del journal escritas en sesión (acciones de systemctl). */
   journalLog: string[];
+  /** Fase 4: alias de la shell viva (`alias ll='ls -la'`), por nombre. */
+  shellAliases: Record<string, string>;
+  /** Fase 4: true cuando ~/.bashrc ya se aplicó en esta sesión. */
+  shellInitDone: boolean;
+  /** Fase 4: traza activa de la shell interactiva (`set -x`). */
+  xtrace: boolean;
   mesgEnabled: boolean;
   atJobs: AtJob[];
   pendingConfirm: ConfirmState | null;
@@ -134,6 +140,9 @@ const initialData: SessionData = {
   messagesLog: [],
   servicesEnabled: { 'sshd.service': true, 'cron.service': true, 'systemd.service': true },
   journalLog: [],
+  shellAliases: {},
+  shellInitDone: false,
+  xtrace: false,
   mesgEnabled: true,
   atJobs: createDefaultAtJobs(),
   pendingConfirm: null,

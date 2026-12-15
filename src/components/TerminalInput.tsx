@@ -8,7 +8,7 @@ import { detectCaptureCommand, resolveCaptureTarget, buildCaptureHistoryEntry, s
 import { BookOpen } from 'lucide-react';
 import { helpTextFor } from '../engine/commands/man';
 import { findTabCompletion, getAllVfsPaths } from './tab-completion';
-import { inputPromptLabel } from './terminal-prompt';
+import { inputPromptLabel, decodePrompt } from './terminal-prompt';
 
 export function TerminalInput() {
   const [input, setInput] = useState('');
@@ -36,6 +36,7 @@ export function TerminalInput() {
   const closeEditor = useTerminalStore((s) => s.closeEditor);
   const vfs = useTerminalStore((s) => s.vfs);
   const pendingConfirm = useTerminalStore((s) => s.pendingConfirm);
+  const shellVars = useTerminalStore((s) => s.shellVars);
   const pendingInput = useTerminalStore((s) => s.pendingInput);
   const setPendingInput = useTerminalStore((s) => s.setPendingInput);
   const currentChallengeId = useTerminalStore((s) => s.currentChallengeId);
@@ -468,7 +469,13 @@ export function TerminalInput() {
           </>
         ) : (
           <>
-            <span className="text-[var(--color-terminal-green)] min-w-0 max-w-[45%] truncate text-sm font-mono">{user}@{hostname}:{cwd}$</span>
+            <span className="text-[var(--color-terminal-green)] min-w-0 max-w-[45%] truncate text-sm font-mono">{decodePrompt(shellVars?.PS1 ?? '\\u@\\h:\\w\\$ ', {
+              user,
+              hostname,
+              cwd,
+              home: shellVars?.HOME ?? (user === 'root' ? '/root' : `/home/${user}`),
+              vars: shellVars ?? undefined,
+            })}</span>
             <input
               ref={inputRef}
               type="text"

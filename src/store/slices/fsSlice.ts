@@ -186,6 +186,7 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
       printQueue: [], mailboxes: {}, messagesLog: [], mesgEnabled: true, pendingConfirm: null,
       servicesEnabled: { 'sshd.service': true, 'cron.service': true, 'systemd.service': true },
       journalLog: [],
+      shellAliases: {}, shellInitDone: false, xtrace: false,
       // F5: el reset también restaura montajes, procesos, sesiones y jobs at.
       mounts: DEFAULT_MOUNTS.map((m) => ({ ...m })),
       swaps: DEFAULT_ACTIVE_SWAPS.map((s) => ({ ...s })),

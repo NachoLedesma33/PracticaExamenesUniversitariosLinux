@@ -93,7 +93,7 @@ const HOME: VFSNode = d('home', {
     texto30: fPerm('texto30', 'contenido texto30\n', 'rwx------'),
     texto40: fPerm('texto40', 'contenido texto40\n', 'rwx------'),
     reporte: f('reporte.txt', 'reporte de ejemplo\n'),
-    '.bashrc': f('.bashrc', 'export PS1="\\u@\\h:\\w$ "\nalias ll="ls -la"\n'),
+    '.bashrc': f('.bashrc', 'export PS1=\'\\u@\\h:\\w\\$ \'\nalias ll="ls -la"\n'),
     'practica.txt': f('practica.txt', 'Contenido de práctica para comandos.'),
     'datos.csv': f('datos.csv', 'nombre,edad,ciudad\nJuan,30,Buenos Aires\nMaria,25,Cordoba\nPedro,35,Rosario\n'),
     'datos.txt': f('datos.txt', 'linea 1: hola\nlinea 2: mundo\nlinea 3: test\nlinea 4: ejemplo\n'),
