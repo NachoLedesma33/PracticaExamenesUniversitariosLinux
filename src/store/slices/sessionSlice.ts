@@ -75,6 +75,10 @@ export interface SessionData {
   printQueue: PrintJob[];
   mailboxes: Record<string, string>;
   messagesLog: string[];
+  /** Fase 3: unidades habilitadas (systemctl enable/disable), por nombre completo. */
+  servicesEnabled: Record<string, boolean>;
+  /** Fase 3: entradas del journal escritas en sesión (acciones de systemctl). */
+  journalLog: string[];
   mesgEnabled: boolean;
   atJobs: AtJob[];
   pendingConfirm: ConfirmState | null;
@@ -128,6 +132,8 @@ const initialData: SessionData = {
   printQueue: [],
   mailboxes: {},
   messagesLog: [],
+  servicesEnabled: { 'sshd.service': true, 'cron.service': true, 'systemd.service': true },
+  journalLog: [],
   mesgEnabled: true,
   atJobs: createDefaultAtJobs(),
   pendingConfirm: null,

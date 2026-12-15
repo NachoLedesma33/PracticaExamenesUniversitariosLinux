@@ -219,7 +219,7 @@ const DEV: VFSNode = d('dev', {
 
 const VAR: VFSNode = d('var', {
   log: d('log', {
-    'syslog': f('syslog', 'Jan 01 00:00:00 systemd[1]: Starting system...\nJan 01 00:00:01 kernel[0]: Linux version 6.1.0\nJan 01 00:00:02 sshd[123]: Server listening on 0.0.0.0 port 22\n'),
+    'syslog': f('syslog', 'Jan 01 00:00:00 systemd[1]: Starting system...\nJan 01 00:00:01 kernel[0]: Linux version 6.8.0-simulador\nJan 01 00:00:02 sshd[812]: Server listening on 0.0.0.0 port 22\n'),
     'auth.log': f('auth.log', 'Jan 01 00:05:00 sshd[456]: Accepted publickey for usuario\nJan 01 00:10:00 sudo[789]: usuario : TTY=pts/0 ; COMMAND=/bin/rm\n'),
     'dmesg': f('dmesg', '[    0.000000] Booting Linux\n[    0.001000] CPU: x86_64\n[    0.002000] Memory: 2048M\n'),
     'messages': f('messages', 'Jan 01 00:00:03 cron[200]: (root) CMD (run-parts /etc/cron.hourly)\nJan 01 00:15:00 cron[201]: (root) CMD (cd / && run-parts --report /etc/cron.daily)\nJan 01 01:00:00 systemd[1]: cron.service finished\n'),
@@ -298,11 +298,44 @@ const SYS: VFSNode = d('sys', {
   'devices': d('devices', {}, true),
 }, true);
 
+// 4 procesadores, coherentes con `dmesg` (CPU0..3, bogomips 6400).
+const CPUINFO = Array.from({ length: 4 }, (_, i) =>
+  `processor\t: ${i}\nvendor_id\t: AuthenticAMD\ncpu family\t: 25\nmodel name\t: AMD (simulado) Quad-Core Processor\ncpu MHz\t\t: 3200.000\ncache size\t: 1024 KB\nbogomips\t: 6400.00`,
+).join('\n\n') + '\n';
+
+// Valores de las primeras líneas = constantes de `free` (KB):
+// MemTotal-MemFree-Buffers-Cached = MemUsed; Buffers+Cached = "buffers/cache".
+const MEMINFO = [
+  'MemTotal:       16328248 kB',
+  'MemFree:         2195456 kB',
+  'MemAvailable:    5271552 kB',
+  'Buffers:          123456 kB',
+  'Cached:          4883448 kB',
+  'SwapCached:            0 kB',
+  'Active:          6123456 kB',
+  'Inactive:        3012432 kB',
+  'Shmem:           1048576 kB',
+  'Slab:             308452 kB',
+  'SReclaimable:     198452 kB',
+  'Sunreclaim:       110000 kB',
+  'SwapTotal:       2097152 kB',
+  'SwapFree:        1629696 kB',
+  'Dirty:               128 kB',
+  'Writeback:             0 kB',
+  'VmallocTotal:   34359738367 kB',
+  'HugePages_Total:       0',
+  'Hugepagesize:       2048 kB',
+].join('\n') + '\n';
+
 const PROC: VFSNode = d('proc', {
-  'cpuinfo': f('cpuinfo', 'processor\t: 0\nvendor_id\t: GenuineIntel\nmodel name\t: CPU de practica\ncpu MHz\t\t: 2400.000\n\nprocessor\t: 1\nvendor_id\t: GenuineIntel\nmodel name\t: CPU de practica\ncpu MHz\t\t: 2400.000\n'),
-  'meminfo': f('meminfo', 'MemTotal:       16328248 kB\nMemFree:         2195456 kB\nMemAvailable:    5271552 kB\nBuffers:          123456 kB\nCached:          4883448 kB\nSwapTotal:       2097152 kB\nSwapFree:        1629696 kB\n'),
-  'version': f('version', 'Linux version 6.1.0 (gcc) #1 SMP PREEMPT_DYNAMIC\n'),
-  'uptime': f('uptime', '12345.67 23456.78\n'),
+  'cpuinfo': f('cpuinfo', CPUINFO),
+  'meminfo': f('meminfo', MEMINFO),
+  'version': f('version', 'Linux version 6.8.0-simulador (gcc-13) #1 SMP PREEMPT_DYNAMIC\n'),
+  // 94500 s = 1 día 2 h 15 min, como anuncia `uptime`.
+  'uptime': f('uptime', '94500.12 189000.34\n'),
+  // Load average idéntico al de `uptime`/`w`: 0.15, 0.10, 0.05.
+  'loadavg': f('loadavg', '0.15 0.10 0.05 1/123 4567\n'),
+  'stat': f('stat', 'cpu  1234567 89012 234567 89123456 12345 0 6789 0 0 0\ncpu0 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu1 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu2 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu3 308642 22253 58641 22280864 3086 0 1697 0 0 0\nintr 3456789 12 34 56\nctxt 45678901\nprocesses 2345\nprocs_running 1\nprocs_blocked 0\n'),
 }, true);
 
 const ROOT_HOME: VFSNode = d('root', {

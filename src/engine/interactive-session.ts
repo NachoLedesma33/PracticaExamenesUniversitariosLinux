@@ -14,7 +14,7 @@ const SNAPSHOT_KEYS = [
   'vfs', 'cwd', 'user', 'hostname', 'previousCwd', 'pendingInput',
   'umask', 'shellVars', 'lastExitCode', 'lastSyncAt', 'effectiveGroup',
   'sessions', 'scheduledShutdown', 'mounts', 'formattedDevices', 'printQueue', 'mailboxes',
-  'messagesLog', 'mesgEnabled', 'atJobs', 'pendingConfirm',
+  'messagesLog', 'mesgEnabled', 'atJobs', 'pendingConfirm', 'servicesEnabled', 'journalLog',
 ] as const;
 
 export function snapshotStore(): Record<string, unknown> {

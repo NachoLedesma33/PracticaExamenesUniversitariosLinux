@@ -112,6 +112,8 @@ import { pstreeCmd } from './pstree';
 import { wCmd } from './w';
 import { ssCmd } from './ss';
 import { dmesgCmd } from './dmesg';
+import { systemctlCmd } from './systemctl';
+import { journalctlCmd } from './journalctl';
 
 export const commandRegistry: Record<string, CommandHandler> = {};
 
@@ -257,3 +259,5 @@ register(pstreeCmd);
 register(wCmd);
 register(ssCmd);
 register(dmesgCmd);
+register(systemctlCmd);
+register(journalctlCmd);

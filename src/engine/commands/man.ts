@@ -703,6 +703,33 @@ const manPages: Record<string, ManPage> = {
     examples: ['dmesg', 'dmesg /var/log/dmesg'],
     seeAlso: ['mount', 'df'],
   },
+  systemctl: {
+    name: 'systemctl', section: '1', synopsis: 'systemctl [VERBO] [UNIDAD]',
+    description: 'Controla systemd y los servicios del sistema: consulta el estado de una unidad y la arranca, para o reinicia. Arrancar, parar, habilitar y deshabilitar requiere root (sudo). Las unidades viven en la tabla de procesos: parar sshd, por ejemplo, también apaga el puerto 22 en ss.',
+    options: [
+      { flag: 'status [UNIDAD]', desc: 'Estado detallado de una unidad (sin unidad: lista de unidades)' },
+      { flag: 'is-active UNIDAD', desc: 'Imprime active/inactive; exit 0 solo si está activa' },
+      { flag: 'is-enabled UNIDAD', desc: 'Imprime enabled/disabled según el arranque del sistema' },
+      { flag: 'start|stop|restart|reload UNIDAD', desc: 'Arranca, para, reinicia o recarga la unidad (requiere root)' },
+      { flag: 'enable|disable UNIDAD', desc: 'Habilita/deshabilita el inicio automático al bootear (requiere root)' },
+      { flag: 'list-units', desc: 'Lista las unidades cargadas con su estado' },
+      { flag: 'daemon-reload', desc: 'Relee la configuración de systemd (requiere root)' },
+    ],
+    examples: ['systemctl status sshd', 'systemctl is-active cron', 'sudo systemctl restart sshd', 'sudo systemctl stop bluetooth'],
+    seeAlso: ['ps', 'pstree', 'journalctl', 'ss'],
+  },
+  journalctl: {
+    name: 'journalctl', section: '1', synopsis: 'journalctl [OPCIONES]',
+    description: 'Muestra el journal de systemd: mensajes del arranque, de los servicios y las acciones de systemctl de la sesión. También aparecen los mensajes enviados con wall y write.',
+    options: [
+      { flag: '-n N', desc: 'Mostrar solo las últimas N entradas (también -nN)' },
+      { flag: '-u UNIDAD', desc: 'Filtrar por unidad o servicio (ssh, cron...)' },
+      { flag: '-p NIVEL', desc: 'Filtrar por prioridad: emerg, alert, crit, err, warning, notice, info' },
+      { flag: '--no-pager', desc: 'No usar paginador (en el simulador no tiene efecto)' },
+    ],
+    examples: ['journalctl', 'journalctl -u sshd', 'journalctl -n 5', 'journalctl -p err'],
+    seeAlso: ['systemctl', 'dmesg', 'wall'],
+  },
   dd: {
     name: 'dd', section: '1', synopsis: 'dd if=ORIGEN of=DESTINO [bs=TAMAÑO] [count=N]',
     description: 'Copia un archivo con conversión y formateo. Se usa para crear archivos de tamaño específico, copias de seguridad, etc.',
@@ -1252,7 +1279,7 @@ Seguridad, permisos y usuarios:
   groupadd, groupmod, groupdel, groups, newgrp, id
 
 Sistema:
-  whoami, date, cal, clear, history, uptime, w, dmesg
+  whoami, date, cal, clear, history, uptime, w, dmesg, systemctl, journalctl
 
 Compresión, empaquetado y división:
   tar, gzip, gunzip, zcat, compress, uncompress, zip, unzip, split

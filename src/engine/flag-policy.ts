@@ -95,6 +95,8 @@ export const FLAG_SPECS: Record<string, FlagSpec> = {
   uptime: { shorts: 'p' },
   w: {},
   dmesg: {},
+  systemctl: { longs: ['--no-pager'] },
+  journalctl: { shorts: 'nup', longs: ['--lines', '--unit', '--priority', '--no-pager'], patterns: [/^-n\d+$/, /^-n[+-]\d+$/, /^-u.+/, /^-p.+/, /^-\d+$/] },
   mount: { shorts: 'aot' },
   umount: { shorts: 'ar', longs: ['--all', '--recursive'] },
   fdisk: { shorts: 'l', longs: ['--list'] },
