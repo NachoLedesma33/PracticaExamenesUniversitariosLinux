@@ -1,7 +1,5 @@
 import type { CommandHandler } from '../../types';
-import { PROCESS_ROWS, type ProcRow } from '../process-table';
-
-const ROWS: ProcRow[] = PROCESS_ROWS;
+import { currentProcesses, type ProcRow } from '../process-table';
 
 export const ps: CommandHandler = {
   name: 'ps',
@@ -17,7 +15,7 @@ export const ps: CommandHandler = {
     const ttyIdx = flags.indexOf('-t');
     const ttyFilter = ttyIdx >= 0 ? args.find((a) => a !== userFilter && a !== pidFilter) : undefined;
 
-    let rows = [...ROWS];
+    let rows = [...currentProcesses()];
     if (flags.includes('-r')) rows = rows.filter((r) => r.stat.startsWith('R'));
     if (userFilter) rows = rows.filter((r) => r.user === userFilter);
     if (pidFilter) rows = rows.filter((r) => String(r.pid) === pidFilter);
@@ -45,7 +43,7 @@ export const ps: CommandHandler = {
       lines = rows.map((r) => `${r.user.padEnd(10)} ${String(r.pid).padStart(5)} ${String(r.ppid).padStart(4)}  0 ${r.stime} ${r.tty.padEnd(8)}   ${r.time} ${cmdShown(r, true)}`);
     } else if (longFmt) {
       header = 'F S   UID   PID  PPID  C PRI  NI  ADDR SZ  WCHAN  TTY          TIME CMD';
-      lines = rows.map((r) => `0 ${r.stat[0]}  ${r.uid}  ${r.pid}  ${r.ppid}  0  80   0  -   512 -      ${r.tty.padEnd(12)} ${r.time} ${cmdShown(r, false)}`);
+      lines = rows.map((r) => `0 ${r.stat[0]}  ${r.uid}  ${r.pid}  ${r.ppid}  0  ${80 + r.nice}   ${r.nice}  -   512 -      ${r.tty.padEnd(12)} ${r.time} ${cmdShown(r, false)}`);
     } else if (auxLike || userFilter || pidFilter) {
       // Formato real de `ps aux`: USER PID %CPU %MEM VSZ RSS TTY STAT STIME TIME COMMAND
       header = 'USER       PID %CPU %MEM    VSZ   RSS TTY      STAT STIME   TIME COMMAND';

@@ -1,14 +1,32 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { DEFAULT_MOUNTS } from '../../store/slices/sessionSlice';
 
 interface Row { fs: string; type: string; kb: number; used: number; avail: number; usePct: number; mount: string; inodes: number }
 
-const ROWS: Row[] = [
-  { fs: '/dev/sda1', type: 'ext4', kb: 10240000, used: 4718592, avail: 5013504, usePct: 49, mount: '/', inodes: 6553600 },
-  { fs: '/dev/sda2', type: 'ext4', kb: 471859200, used: 209715200, avail: 238144000, usePct: 47, mount: '/home', inodes: 30146560 },
-  { fs: 'tmpfs', type: 'tmpfs', kb: 8192000, used: 2408448, avail: 5783552, usePct: 30, mount: '/tmp', inodes: 2048000 },
-];
+type MountsState = { mounts?: { source: string; target: string; type: string }[] };
+
+// Tamaños deterministas para los montajes por defecto del simulador (F5:
+// df deriva sus filas de los montajes de sesión, no de una tabla propia).
+const PRESETS: Record<string, Omit<Row, 'fs' | 'type' | 'mount'>> = {
+  '/dev/sda1|/': { kb: 10240000, used: 4718592, avail: 5013504, usePct: 49, inodes: 6553600 },
+  '/dev/sda2|/home': { kb: 471859200, used: 209715200, avail: 238144000, usePct: 47, inodes: 30146560 },
+  'tmpfs|/tmp': { kb: 8192000, used: 2408448, avail: 5783552, usePct: 30, inodes: 2048000 },
+  'proc|/proc': { kb: 0, used: 0, avail: 0, usePct: 0, inodes: 1024 },
+  'sysfs|/sys': { kb: 0, used: 0, avail: 0, usePct: 0, inodes: 1024 },
+  '/dev/sdc1|/media/KINGSTON': { kb: 31257600, used: 4000000, avail: 27257600, usePct: 13, inodes: 1024 },
+};
+
+function rowsFromMounts(store: MountsState): Row[] {
+  const mounts = store.mounts ?? DEFAULT_MOUNTS;
+  return mounts
+    .filter((m) => m.target)
+    .map((m) => {
+      const preset = PRESETS[`${m.source}|${m.target}`] ?? { kb: 10240000, used: 0, avail: 10240000, usePct: 0, inodes: 6553600 };
+      return { fs: m.source, type: m.type, mount: m.target, ...preset };
+    });
+}
 
 function fmtHuman(kb: number): string {
   if (kb >= 1024 * 1024) return `${(kb / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')}G`;
@@ -26,7 +44,8 @@ export const df: CommandHandler = {
     const inodes = flags.includes('-i');
     void kilo;
 
-    let rows = [...ROWS];
+    const allRows = rowsFromMounts(store);
+    let rows = [...allRows];
     const errors: string[] = [];
     if (args.length > 0) {
       rows = [];
@@ -38,10 +57,11 @@ export const df: CommandHandler = {
           continue;
         }
         // montaje más específico que contiene al path
-        const match = ROWS.filter((r) => resolved === r.mount || resolved.startsWith(r.mount === '/' ? '/' : r.mount + '/'))
+        const match = allRows.filter((r) => resolved === r.mount || resolved.startsWith(r.mount === '/' ? '/' : r.mount + '/'))
           .sort((a, b) => b.mount.length - a.mount.length)[0];
-        if (match && !seen.has(match.fs)) {
-          seen.add(match.fs);
+        const key = match ? `${match.fs}|${match.mount}` : '';
+        if (match && !seen.has(key)) {
+          seen.add(key);
           rows.push(match);
         }
       }

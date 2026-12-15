@@ -1,4 +1,6 @@
 import type { CommandHandler } from '../../types';
+import { useTerminalStore } from '../../store/useTerminalStore';
+import { currentProcesses, saveProcesses, type ProcRow } from '../process-table';
 
 const MIN_NI = -20;
 const MAX_NI = 19;
@@ -51,6 +53,18 @@ export const nice: CommandHandler = {
     }
 
     const priority = ni < 0 ? 'mayor prioridad' : ni === 0 ? 'prioridad por defecto' : 'menor prioridad';
+
+    // El proceso lanzado entra en la tabla de sesión (visible en ps/top).
+    const store = useTerminalStore.getState();
+    const procs = currentProcesses();
+    const pid = Math.max(3100, ...procs.map((p) => p.pid)) + 1;
+    const row: ProcRow = {
+      user: store.user, pid, ppid: procs.some((p) => p.cmd === 'bash') ? 1234 : 1,
+      tty: 'pts/0', time: '00:00:00', cmd: command, stat: 'S', cpu: '0.0', mem: '0.1',
+      stime: 'Jun09', uid: store.user === 'root' ? 0 : 1000, nice: ni,
+    };
+    saveProcesses([...procs, row]);
+
     return {
       stdout: `Lanza ${command} con NI=${ni}.\nEl proceso se ejecuta con ${priority}.\n`,
       stderr: '',

@@ -1,5 +1,7 @@
 import type { CommandHandler } from '../../types';
-import { PROCESS_ROWS } from '../process-table';
+import { currentProcesses, saveProcesses, type ProcRow } from '../process-table';
+
+const TERMINATING = new Set([1, 2, 9, 15]);
 
 const SIGNALS: Record<number, string> = {
   1: 'SIGHUP',
@@ -56,17 +58,31 @@ export const kill: CommandHandler = {
 
     const out: string[] = [];
     const errs: string[] = [];
+    let procs: ProcRow[] = [...currentProcesses()];
+    let changed = false;
     for (const pid of operands) {
       if (!/^\d+$/.test(pid) || Number(pid) <= 0) {
         errs.push(`kill: PID inválido '${pid}'`);
         continue;
       }
-      if (!PROCESS_ROWS.some((row) => row.pid === Number(pid))) {
+      const idx = procs.findIndex((row) => row.pid === Number(pid));
+      if (idx < 0) {
         errs.push(`kill: (${pid}) - No such process`);
         continue;
       }
       out.push(`Se envía ${signalName} (${signal}) al proceso PID ${pid}.\nEl proceso ${pid} es ${EFFECTS[signal]}.\n`);
+      if (TERMINATING.has(signal)) {
+        procs.splice(idx, 1);
+        changed = true;
+      } else if (signal === 19) {
+        procs[idx] = { ...procs[idx], stat: 'T' + procs[idx].stat.slice(1) };
+        changed = true;
+      } else if (signal === 18 && procs[idx].stat.startsWith('T')) {
+        procs[idx] = { ...procs[idx], stat: 'S' + procs[idx].stat.slice(1) };
+        changed = true;
+      }
     }
+    if (changed) saveProcesses(procs);
 
     return {
       stdout: out.join(''),

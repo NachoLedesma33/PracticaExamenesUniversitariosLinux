@@ -180,7 +180,7 @@ done`,
     expectedStdout: [
       'Swap Total: 2048MB | Swap Libre: 1592MB | Libre: 77%',
       'prueba-hardlink.txt',
-      "El usuario 'usuario' tiene 3 proceso(s) activo(s).",
+      "El usuario 'usuario' tiene 4 proceso(s) activo(s).",
       'Saliendo del programa...',
     ],
   },

@@ -1,4 +1,5 @@
 import type { CommandHandler } from '../../types';
+import { currentProcesses, saveProcesses } from '../process-table';
 
 const MIN_NI = -20;
 const MAX_NI = 19;
@@ -24,8 +25,16 @@ export const renice: CommandHandler = {
       return { stdout: '', stderr: `renice: PID inválido '${pid ?? ''}'`, exitCode: 1 };
     }
 
+    const procs = currentProcesses();
+    const target = procs.find((p) => p.pid === Number(pid));
+    if (!target) {
+      return { stdout: '', stderr: `renice: ${pid}: No such process`, exitCode: 1 };
+    }
+
+    saveProcesses(procs.map((p) => (p.pid === target.pid ? { ...p, nice: ni } : p)));
+
     return {
-      stdout: `${pid} (process ID) old priority 10, new priority ${ni}\n`,
+      stdout: `${pid} (process ID) old priority ${target.nice}, new priority ${ni}\n`,
       stderr: '',
       exitCode: 0,
     };

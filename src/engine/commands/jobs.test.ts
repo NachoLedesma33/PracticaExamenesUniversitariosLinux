@@ -1,5 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { executeCommand } from '../executor';
+import { useTerminalStore } from '../../store/useTerminalStore';
+
+beforeEach(() => {
+  const store = useTerminalStore.getState();
+  store.resetFS();
+  store.setUser('usuario');
+  store.setCwd('/home/usuario');
+});
 
 describe('jobs', () => {
   it('lists stopped job by default', () => {

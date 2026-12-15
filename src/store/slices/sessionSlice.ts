@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand';
+import { createInitialProcesses, type ProcRow } from '../../data/processes';
 
 export interface SessionUser {
   user: string;
@@ -43,6 +44,7 @@ export interface SessionData {
   sessions: SessionUser[];
   scheduledShutdown: string | null;
   mounts: MountEntry[];
+  processes: ProcRow[];
   printQueue: PrintJob[];
   mailboxes: Record<string, string>;
   messagesLog: string[];
@@ -50,6 +52,15 @@ export interface SessionData {
   atJobs: AtJob[];
   pendingConfirm: ConfirmState | null;
 }
+
+export const createDefaultSessions = (): SessionUser[] => [
+  { user: 'usuario', tty: 'pts/0', loginAt: '2026-06-09 09:00', host: 'sopractica' },
+  { user: 'alumno20', tty: 'pts/1', loginAt: '2026-06-09 09:05', host: 'sopractica' },
+];
+
+export const createDefaultAtJobs = (): AtJob[] => [
+  { id: 1, time: 'Wed Jun 10 14:30:00 2026', cmd: 'ps', user: 'usuario' },
+];
 
 export const DEFAULT_MOUNTS: MountEntry[] = [
   { source: '/dev/sda1', target: '/', type: 'ext4', options: 'rw' },
@@ -80,17 +91,15 @@ const initialData: SessionData = {
   lastExitCode: 0,
   lastSyncAt: null,
   effectiveGroup: 'usuarios',
-  sessions: [
-    { user: 'usuario', tty: 'pts/0', loginAt: '2026-06-09 09:00', host: 'sopractica' },
-    { user: 'alumno20', tty: 'pts/1', loginAt: '2026-06-09 09:05', host: 'sopractica' },
-  ],
+  sessions: createDefaultSessions(),
   scheduledShutdown: null,
   mounts: DEFAULT_MOUNTS,
+  processes: createInitialProcesses(),
   printQueue: [],
   mailboxes: {},
   messagesLog: [],
   mesgEnabled: true,
-  atJobs: [{ id: 1, time: 'Wed Jun 10 14:30:00 2026', cmd: 'ps', user: 'usuario' }],
+  atJobs: createDefaultAtJobs(),
   pendingConfirm: null,
 };
 

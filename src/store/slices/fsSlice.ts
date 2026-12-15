@@ -4,6 +4,8 @@ import { createVFS, getNextInode, setGlobalInode } from '../../data/vfs-template
 import { normalizePath, basename, dirname, applyUmask } from '../../utils';
 import { canWritePerms } from '../../utils/permissions';
 import type { AccessCtx } from '../../utils/permissions';
+import { createInitialProcesses } from '../../data/processes';
+import { DEFAULT_MOUNTS, createDefaultSessions, createDefaultAtJobs } from './sessionSlice';
 
 // v3: template enriquecido (dirs del sistema poblados); el VFS guardado viejo ocultaria los nodos nuevos.
 const STORAGE_KEY_VFS = 'so-ejercitacion:vfs:v3';
@@ -179,6 +181,11 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
       umask: '0022', shellVars: {}, lastExitCode: 0, lastSyncAt: null,
       effectiveGroup: 'usuarios', scheduledShutdown: null,
       printQueue: [], mailboxes: {}, messagesLog: [], mesgEnabled: true, pendingConfirm: null,
+      // F5: el reset también restaura montajes, procesos, sesiones y jobs at.
+      mounts: DEFAULT_MOUNTS.map((m) => ({ ...m })),
+      sessions: createDefaultSessions(),
+      atJobs: createDefaultAtJobs(),
+      processes: createInitialProcesses(),
     });
   },
 
