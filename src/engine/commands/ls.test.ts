@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { ls } from './ls'
 import { useTerminalStore } from '../../store/useTerminalStore'
+import { executeCommand } from '../executor'
 
 const HOME = '/home/usuario'
 
@@ -88,5 +89,59 @@ describe('ls', () => {
     const result = ls.execute([], ['-t'])
 
     expect(result.stdout.trim().split('\n')).toEqual(['tercero', 'segundo', 'primero'])
+  })
+})
+
+describe('ls --color (Fase colores ANSI)', () => {
+  const setupColores = () => {
+    const store = useTerminalStore.getState()
+    store.createDir(`${HOME}/carpeta`)
+    store.createFile(`${HOME}/run.sh`, '#!/bin/bash\n')
+    const node = store.getNode(`${HOME}/run.sh`)!
+    store.setNode(`${HOME}/run.sh`, { ...node, permissions: { ...node.permissions, mode: '755' } })
+    store.createFile(`${HOME}/plano.txt`, 'x')
+    store.createFile(`${HOME}/paleta.png`, 'x')
+    executeCommand('ln -s plano.txt enlace_ok')
+    executeCommand('ln -s /noexiste123.txt enlace_roto')
+    return store
+  }
+
+  it('con ctx.color (terminal): dir azul, ejecutable verde, symlink cyan, roto rojo', () => {
+    setupColores()
+    const out = ls.execute([], [], undefined, { color: true }).stdout
+    expect(out).toContain('\x1b[01;34mcarpeta\x1b[0m')
+    expect(out).toContain('\x1b[01;32mrun.sh\x1b[0m')
+    expect(out).toContain('\x1b[01;36menlace_ok\x1b[0m')
+    expect(out).toContain('\x1b[01;31menlace_roto\x1b[0m')
+    expect(out).toContain('\x1b[01;35mpaleta.png\x1b[0m')
+    expect(out).toContain('\nplano.txt\n')
+  })
+
+  it('sin ctx.color: texto plano (default para tests/scripts)', () => {
+    setupColores()
+    const out = executeCommand('ls').stdout
+    expect(out).not.toContain('\x1b[')
+    expect(out).toContain('carpeta')
+  })
+
+  it('--color=never manda sobre la terminal; --color=always sin terminal prende', () => {
+    setupColores()
+    expect(ls.execute([], ['--color=never'], undefined, { color: true }).stdout).not.toContain('\x1b[')
+    expect(ls.execute([], ['--color=always']).stdout).toContain('\x1b[01;34mcarpeta\x1b[0m')
+  })
+
+  it('vía executor interactivo ({color:true}) colorea; en pipeline no', () => {
+    setupColores()
+    expect(executeCommand('ls', { color: true }).stdout).toContain('\x1b[01;34mcarpeta\x1b[0m')
+    expect(executeCommand('ls | cat', { color: true }).stdout).not.toContain('\x1b[')
+    expect(executeCommand('ls > salida.txt', { color: true }).exitCode).toBe(0)
+    expect(useTerminalStore.getState().readFile(`${HOME}/salida.txt`)).not.toContain('\x1b[')
+  })
+
+  it('-l también colorea el nombre (sin romper las columnas previas)', () => {
+    setupColores()
+    const out = ls.execute([], ['-l'], undefined, { color: true }).stdout
+    expect(out).toContain('\x1b[01;34mcarpeta\x1b[0m')
+    expect(out).toContain('\x1b[01;32mrun.sh\x1b[0m')
   })
 })

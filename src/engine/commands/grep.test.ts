@@ -89,3 +89,51 @@ describe('grep (F3 errores por tipo)', () => {
     expect(r.stderr).toContain('No existe');
   });
 });
+
+describe('grep --color (Fase colores ANSI)', () => {
+  const setup = () => {
+    const store = useTerminalStore.getState();
+    store.createFile(`${HOME}/colores.txt`, 'hola mundo\nhola otra vez\notra linea\n');
+    store.createFile(`${HOME}/otro.txt`, 'hola de nuevo\n');
+  };
+
+  it('en terminal ({color:true}) resalta cada match en rojo bold', () => {
+    setup();
+    const r = executeCommand('grep hola colores.txt', { color: true });
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain('\x1b[01;31mhola\x1b[0m mundo');
+    expect(r.stdout).toContain('\x1b[01;31mhola\x1b[0m otra vez');
+    expect(r.stdout).not.toContain('otra linea');
+  });
+
+  it('sin contexto interactivo: salida plana exacta (default)', () => {
+    setup();
+    const r = executeCommand('grep hola colores.txt');
+    expect(r.stdout).toBe('hola mundo\nhola otra vez\n');
+  });
+
+  it('--color=never gana incluso en terminal', () => {
+    setup();
+    const r = executeCommand('grep --color=never hola colores.txt', { color: true });
+    expect(r.stdout).toBe('hola mundo\nhola otra vez\n');
+  });
+
+  it('en pipeline el auto no colorea; --color=always sí (fiel a GNU)', () => {
+    setup();
+    expect(executeCommand('grep hola colores.txt | cat', { color: true }).stdout).not.toContain('\x1b[');
+    expect(executeCommand('grep --color=always hola colores.txt | cat').stdout).toContain('\x1b[01;31mhola\x1b[0m');
+  });
+
+  it('con -n y varios archivos: nombre magenta y número de línea cyan', () => {
+    setup();
+    const r = executeCommand('grep -n hola colores.txt otro.txt', { color: true });
+    expect(r.stdout).toContain('\x1b[01;35mcolores.txt\x1b[0m:\x1b[01;36m1\x1b[0m:\x1b[01;31mhola\x1b[0m mundo');
+    expect(r.stdout).toContain('\x1b[01;35motro.txt\x1b[0m:');
+  });
+
+  it('-i también resalta (flag global del regex)', () => {
+    setup();
+    const r = executeCommand('grep -i HOLA colores.txt', { color: true });
+    expect(r.stdout).toContain('\x1b[01;31mhola\x1b[0m mundo');
+  });
+});

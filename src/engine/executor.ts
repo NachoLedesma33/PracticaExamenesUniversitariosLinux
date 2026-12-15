@@ -13,6 +13,12 @@ import { unknownFlagError } from './flag-policy';
 export interface ExecuteOptions {
   inputQueue?: string[];
   _depth?: number;
+  /**
+   * La salida va a la terminal interactiva: habilita `--color=auto`
+   * en ls/grep/diff. Solo lo pasa TerminalInput; scripts, validación
+   * y tests quedan en texto plano.
+   */
+  color?: boolean;
   /** salta expansión de variables y detección de script (usado por el intérprete) */
   skipStringExpansion?: boolean;
   /** stdin inicial para el pipeline (usado por subshells `(...) | cmd` del intérprete) */
@@ -489,7 +495,7 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
       continue;
     }
 
-    const result = executePipeline(pipeline, segment, pendingStdin);
+    const result = executePipeline(pipeline, segment, pendingStdin, opts.color === true);
     restoreTempAssigns(restoreAssigns);
     pendingStdin = undefined;
     if (background && result.exitCode === 0) {
@@ -503,7 +509,7 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
   return lastResult;
 }
 
-function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialStdin?: string): CommandOutput {
+function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialStdin?: string, terminalColor = false): CommandOutput {
   if (pipeline.length === 0) {
     return { stdout: '', stderr: '', exitCode: 0 };
   }
@@ -607,8 +613,12 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
     if (scriptResult) {
       result = scriptResult;
     } else {
+      // Color solo si la salida de ESTE segmento termina en la terminal:
+      // último del pipeline y sin redirect (como `isatty` de GNU).
+      const isLastSeg = i === pipeline.length - 1;
+      const segColor = terminalColor && isLastSeg && !cmd.redirect;
       try {
-        result = handler!.execute(cmd.args, cmd.flags, currentInput);
+        result = handler!.execute(cmd.args, cmd.flags, currentInput, { color: segColor });
       } catch (err) {
         return {
           stdout: '',

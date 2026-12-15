@@ -20,8 +20,18 @@ export interface CommandOutput {
   simulatedOutput?: string;
 }
 
+/** Contexto de ejecución que el executor pasa a los handlers. */
+export interface CommandContext {
+  /**
+   * true solo cuando la salida va directo a la terminal interactiva
+   * (último segmento del pipeline, sin redirect). Habilita el
+   * coloreado `--color=auto` de ls/grep/diff.
+   */
+  color: boolean;
+}
+
 export interface CommandHandler {
   name: string;
   aliases?: string[];
-  execute: (args: string[], flags: string[], stdin?: string) => CommandOutput;
+  execute: (args: string[], flags: string[], stdin?: string, ctx?: CommandContext) => CommandOutput;
 }

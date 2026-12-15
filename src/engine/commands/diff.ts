@@ -2,10 +2,14 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { canRead } from '../access';
+import { ansiWrap, resolveColor } from '../../utils/ansi';
 
 export const diff: CommandHandler = {
   name: 'diff',
-  execute: (args) => {
+  execute: (args, flags, stdin, ctx) => {
+    void stdin;
+    // GNU diff no colorea por default: solo con --color[=auto|always].
+    const useColor = resolveColor(flags, ctx, false);
     if (args.length < 2) {
       return { stdout: '', stderr: 'diff: faltan operandos', exitCode: 1 };
     }
@@ -31,21 +35,23 @@ export const diff: CommandHandler = {
     const l2 = linesOf(c2);
     const out: string[] = [];
 
+    const removed = (l: string) => (useColor ? ansiWrap(l, '31') : l);
+    const added = (l: string) => (useColor ? ansiWrap(l, '32') : l);
     for (let i = 0; i < Math.max(l1.length, l2.length); i++) {
       const oldLine = l1[i];
       const newLine = l2[i];
       if (oldLine === newLine) continue;
       if (oldLine === undefined) {
         out.push(`${i}a${i + 1}`);
-        out.push(`> ${newLine}`);
+        out.push(added(`> ${newLine}`));
       } else if (newLine === undefined) {
         out.push(`${i + 1}d${i}`);
-        out.push(`< ${oldLine}`);
+        out.push(removed(`< ${oldLine}`));
       } else {
         out.push(`${i + 1}c${i + 1}`);
-        out.push(`< ${oldLine}`);
-        out.push('---');
-        out.push(`> ${newLine}`);
+        out.push(removed(`< ${oldLine}`));
+        out.push(useColor ? ansiWrap('---', '90') : '---');
+        out.push(added(`> ${newLine}`));
       }
     }
     return { stdout: out.join('\n') + '\n', stderr: '', exitCode: 1 };

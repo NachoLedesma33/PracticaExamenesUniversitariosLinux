@@ -64,7 +64,7 @@ export const FLAG_SPECS: Record<string, FlagSpec> = {
   grep: GREP_SPEC,
   egrep: GREP_SPEC,
   fgrep: GREP_SPEC,
-  diff: {},
+  diff: { longs: ['--color'] },
   cmp: { shorts: 'l', longs: ['--verbose'] },
   split: { shorts: 'lbCan', longs: ['--lines', '--bytes'] },
 

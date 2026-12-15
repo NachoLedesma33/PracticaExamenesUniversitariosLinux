@@ -263,7 +263,7 @@ export function TerminalInput() {
       return;
     }
 
-    const result = executeCommand(cmd);
+    const result = executeCommand(cmd, { color: true });
 
     if (cmd === 'clear') {
       clearHistory();

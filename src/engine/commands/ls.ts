@@ -3,6 +3,10 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { canRead } from '../access';
 import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
+import { ansiWrap, resolveColor } from '../../utils/ansi';
+
+const ARCHIVE_RE = /\.(tar\.gz|tgz|tar|zip|gz|bz2|xz|zst|7z|rar)$/i;
+const IMAGE_RE = /\.(png|jpe?g|gif|svg|webp|bmp)$/i;
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -38,8 +42,12 @@ function indicator(node: VFSNode | null): string {
 export const ls: CommandHandler = {
   name: 'ls',
   aliases: ['ls'],
-  execute: (args, flags) => {
+  execute: (args, flags, _stdin, ctx) => {
+    void _stdin;
     const store = useTerminalStore.getState();
+    // --color=auto (default en terminal): directorios azules, symlinks
+    // cyan (rojos si cuelgan), ejecutables verdes, como el ls de GNU.
+    const useColor = resolveColor(flags, ctx, true);
     const showAll = flags.includes('-a') || flags.includes('-A') || flags.includes('--all');
     const longFormat = flags.includes('-l');
     const showInode = flags.includes('-i');
@@ -53,6 +61,25 @@ export const ls: CommandHandler = {
     const targets = args.length > 0 ? args : [store.cwd];
     const multiple = targets.length > 1;
 
+    /** Envuelve el nombre con el color LS_COLORS que le toca a este nodo. */
+    const paint = (node: VFSNode, name: string, fullPath?: string): string => {
+      if (!useColor) return name;
+      let codes: string | null = null;
+      switch (node.type) {
+        case 'd': codes = '01;34'; break;
+        case 'l': codes = fullPath && store.getNodeResolved(fullPath) ? '01;36' : '01;31'; break;
+        case 'p': codes = '01;33'; break;
+        case 's': codes = '01;35'; break;
+        case 'b': codes = '40;33'; break;
+        case 'c': codes = '01;36'; break;
+        default:
+          if ([...node.permissions.mode].some((d) => '1357'.includes(d))) codes = '01;32';
+          else if (ARCHIVE_RE.test(name)) codes = '01;31';
+          else if (IMAGE_RE.test(name)) codes = '01;35';
+      }
+      return codes ? ansiWrap(name, codes) : name;
+    };
+
     interface LongWidths { owner: number; group: number; size: number }
     const widthsOf = (nodes: (VFSNode | null)[]): LongWidths => ({
       owner: Math.max(1, ...nodes.map((n) => (n?.permissions.owner ?? 'usuario').length)),
@@ -61,20 +88,20 @@ export const ls: CommandHandler = {
       size: Math.max(5, ...nodes.map((n) => String(sizeOf(n)).length)),
     });
 
-    const formatLong = (node: VFSNode | null, name: string, w?: LongWidths): string => {
+    const formatLong = (node: VFSNode | null, name: string, w?: LongWidths, fullPath?: string): string => {
       const widths = w ?? widthsOf([node]);
       if (!node) return `-rw-r--r-- 1 ${'usuario'.padEnd(widths.owner)} ${'usuarios'.padEnd(widths.group)} ${'0'.padStart(widths.size)} ${formatTime(undefined)} ${name}`;
       const size = sizeOf(node);
-      let line = `${node.type}${node.permissions.mode} 1 ${node.permissions.owner.padEnd(widths.owner)} ${node.permissions.group.padEnd(widths.group)} ${size.toString().padStart(widths.size)} ${formatTime(node.mtime)} ${name}`;
+      let line = `${node.type}${node.permissions.mode} 1 ${node.permissions.owner.padEnd(widths.owner)} ${node.permissions.group.padEnd(widths.group)} ${size.toString().padStart(widths.size)} ${formatTime(node.mtime)} ${paint(node, name, fullPath)}`;
       if (node.type === 'l' && node.linkTarget) line += ` -> ${node.linkTarget}`;
       else if (classify) line += indicator(node);
       return line;
     };
 
-    const formatEntry = (node: VFSNode | null, name: string, w?: LongWidths): string => {
+    const formatEntry = (node: VFSNode | null, name: string, w?: LongWidths, fullPath?: string): string => {
       if (!node) return name;
-      if (longFormat) return formatLong(node, name, w);
-      return name + (classify ? indicator(node) : '');
+      if (longFormat) return formatLong(node, name, w, fullPath);
+      return paint(node, name, fullPath) + (classify ? indicator(node) : '');
     };
 
     const listOneDir = (dirPath: string, argLabel: string): string => {
@@ -108,9 +135,9 @@ export const ls: CommandHandler = {
         const child = childOf(name);
         if (showInode) {
           const ino = (child?.inode?.toString().padStart(inodeWidth) ?? '0'.padStart(inodeWidth));
-          return longFormat ? `${ino} ${formatLong(child, name, longWidths)}` : `${ino} ${formatEntry(child, name, longWidths)}`;
+          return longFormat ? `${ino} ${formatLong(child, name, longWidths, `${dirPath}/${name}`)}` : `${ino} ${formatEntry(child, name, longWidths, `${dirPath}/${name}`)}`;
         }
-        return formatEntry(child, name, longWidths);
+        return formatEntry(child, name, longWidths, `${dirPath}/${name}`);
       });
       out += lines.join('\n') + (lines.length ? '\n' : '');
 
@@ -158,7 +185,7 @@ export const ls: CommandHandler = {
       const resolvedNode = store.getNodeResolved(resolved);
       if (dirOnly || resolvedNode?.type !== 'd') {
         const label = args.length > 0 ? arg : resolved;
-        let line = formatEntry(node, label);
+        let line = formatEntry(node, label, undefined, resolved);
         if (showInode) line = `${node.inode.toString()} ${line}`;
         if (multiple && !firstSection) output += '\n';
         output += line + '\n';

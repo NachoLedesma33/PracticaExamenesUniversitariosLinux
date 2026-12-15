@@ -1,6 +1,28 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTerminalStore } from '../store/useTerminalStore';
 import type { HistoryEntry } from '../store/slices/historySlice';
+import { parseAnsi } from '../utils/ansi';
+
+/** Pinta el texto interpretando secuencias SGR (`ls`/`grep --color`...). */
+function renderAnsi(text: string): ReactNode {
+  const segments = parseAnsi(text);
+  if (segments.length === 1 && !segments[0]!.bold && !segments[0]!.fg && !segments[0]!.bg && !segments[0]!.italic && !segments[0]!.underline) {
+    return text;
+  }
+  return segments.map((seg, i) => {
+    const style: CSSProperties = {};
+    if (seg.fg) style.color = seg.fg;
+    if (seg.bg) style.backgroundColor = seg.bg;
+    if (seg.bold) style.fontWeight = 700;
+    if (seg.italic) style.fontStyle = 'italic';
+    if (seg.underline) style.textDecoration = 'underline';
+    return (
+      <span key={i} style={style}>
+        {seg.text}
+      </span>
+    );
+  });
+}
 
 export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
   const storeHistory = useTerminalStore((s) => s.history);
@@ -32,7 +54,7 @@ export function TerminalOutput({ entries }: { entries?: HistoryEntry[] }) {
             </div>
           )}
           {entry.output && (
-            <div className={entry.exitCode !== 0 ? 'text-terminal-red' : 'text-terminal-fg'} style={{ whiteSpace: 'pre-wrap' }}>{entry.output}</div>
+            <div className={entry.exitCode !== 0 ? 'text-terminal-red' : 'text-terminal-fg'} style={{ whiteSpace: 'pre-wrap' }}>{renderAnsi(entry.output)}</div>
           )}
           {entry.simulatedOutput && (
             <div className="text-terminal-yellow" style={{ whiteSpace: 'pre-wrap' }}>{entry.simulatedOutput}</div>

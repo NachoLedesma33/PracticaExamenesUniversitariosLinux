@@ -20,6 +20,7 @@
   --color-terminal-yellow: #d29922;
   --color-terminal-red: #f85149;
   --color-terminal-dim: #8b949e;
+  --color-terminal-magenta: #bc8cff;
 
   --glass-bg: rgba(15, 23, 42, 0.75);
   --glass-border: rgba(148, 163, 184, 0.12);
@@ -74,6 +75,7 @@
   --color-terminal-yellow: #92400e;
   --color-terminal-red: #dc2626;
   --color-terminal-dim: #52657d;
+  --color-terminal-magenta: #9333ea;
   --cursor-fg: #ffffff;
 }
 
@@ -122,6 +124,7 @@
   --color-terminal-yellow: #d29922;
   --color-terminal-red: #f85149;
   --color-terminal-dim: #8b949e;
+  --color-terminal-magenta: #bc8cff;
   --cursor-fg: #0d1117;
 }
 

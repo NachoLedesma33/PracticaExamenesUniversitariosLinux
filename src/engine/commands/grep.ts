@@ -4,6 +4,7 @@ import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { canRead } from '../access';
 import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
+import { ansiWrap, resolveColor, type ColorContext } from '../../utils/ansi';
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -18,6 +19,7 @@ interface GrepOpts {
   fixed: boolean;
   extended: boolean;
   filesWithMatches: boolean;
+  color: boolean;
 }
 
 function makeRegex(patterns: string[], opts: GrepOpts): RegExp | null {
@@ -33,21 +35,31 @@ function processText(text: string, regex: RegExp, opts: GrepOpts, prefix: string
   const rawLines = text.split('\n');
   const out: string[] = [];
   let count = 0;
+  // Clon global para resaltar cada match de la línea (color GREP_COLORS mt=01;31).
+  const hlRegex = opts.color && !opts.invert
+    ? new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : regex.flags + 'g')
+    : null;
+  const highlight = (line: string): string =>
+    hlRegex ? line.replace(hlRegex, (m) => (m ? ansiWrap(m, '01;31') : m)) : line;
   rawLines.forEach((line, idx) => {
     const matched = regex.test(line);
     regex.lastIndex = 0;
     if (opts.invert ? !matched : matched) {
       count++;
       if (!opts.quiet && !opts.count && !opts.filesWithMatches) {
-        const num = opts.lineNumber ? `${idx + 1}:` : '';
-        out.push(`${prefix}${num}${line}`);
+        // Prefijo coloreado como GNU: archivo magenta (fn=01;35), nro cyan (ln=01;36).
+        const filePart = opts.color && prefix ? `${ansiWrap(prefix.slice(0, -1), '01;35')}:` : prefix;
+        const num = opts.lineNumber
+          ? (opts.color ? `${ansiWrap(String(idx + 1), '01;36')}:` : `${idx + 1}:`)
+          : '';
+        out.push(`${filePart}${num}${highlight(line)}`);
       }
     }
   });
   return { lines: out, count };
 }
 
-function grepImpl(args: string[], flags: string[], stdin: string | undefined, preset?: Partial<GrepOpts>): { stdout: string; stderr: string; exitCode: number } {
+function grepImpl(args: string[], flags: string[], stdin: string | undefined, ctx?: ColorContext, preset?: Partial<GrepOpts>): { stdout: string; stderr: string; exitCode: number } {
   const store = useTerminalStore.getState();
   const opts: GrepOpts = {
     ignoreCase: flags.includes('-i') || flags.includes('--ignore-case') || !!preset?.ignoreCase,
@@ -58,6 +70,7 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
     fixed: flags.includes('-F') || flags.includes('--fixed-strings') || !!preset?.fixed,
     extended: flags.includes('-E') || flags.includes('--extended-regexp') || !!preset?.extended,
     filesWithMatches: flags.includes('-l'),
+    color: resolveColor(flags, ctx, true),
     ...preset,
   };
   const recursive = flags.includes('-r') || flags.includes('-R') || flags.includes('--recursive');
@@ -116,10 +129,11 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
       void withLine;
       const res = processText(content, regex, opts, opts.lineNumber && targets.length > 1 ? `${display}:` : prefix);
       total += res.count;
+      const shownName = opts.color ? ansiWrap(display, '01;35') : display;
       if (opts.filesWithMatches) {
-        if (res.count > 0) out.push(display);
+        if (res.count > 0) out.push(shownName);
       } else if (opts.count) {
-        out.push(targets.length > 1 ? `${display}:${res.count}` : `${res.count}`);
+        out.push(targets.length > 1 ? `${shownName}:${res.count}` : `${res.count}`);
       } else {
         out.push(...res.lines);
       }
@@ -176,17 +190,17 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
 
 export const grep: CommandHandler = {
   name: 'grep',
-  execute: (args, flags, stdin) => grepImpl(args, flags, stdin),
+  execute: (args, flags, stdin, ctx) => grepImpl(args, flags, stdin, ctx),
 };
 
 export const egrep: CommandHandler = {
   name: 'egrep',
-  execute: (args, flags, stdin) => grepImpl(args, flags, stdin, { extended: true }),
+  execute: (args, flags, stdin, ctx) => grepImpl(args, flags, stdin, ctx, { extended: true }),
 };
 
 export const fgrep: CommandHandler = {
   name: 'fgrep',
-  execute: (args, flags, stdin) => grepImpl(args, flags, stdin, { fixed: true }),
+  execute: (args, flags, stdin, ctx) => grepImpl(args, flags, stdin, ctx, { fixed: true }),
 };
 
 function findAllFiles(dir: string, store: StoreType): string[] {

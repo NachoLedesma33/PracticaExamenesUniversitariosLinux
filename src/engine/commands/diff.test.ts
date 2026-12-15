@@ -67,3 +67,33 @@ describe('diff', () => {
     expect(result.stderr).toContain('No existe');
   });
 });
+
+describe('diff --color (Fase colores ANSI)', () => {
+  const setup = () => {
+    const store = useTerminalStore.getState();
+    store.createFile(`${HOME}/a.txt`, 'a\nb\n');
+    store.createFile(`${HOME}/b.txt`, 'a\nc\n');
+  };
+
+  it('--color=always: quita en rojo, agrega en verde', () => {
+    setup();
+    const r = diff.execute(['a.txt', 'b.txt'], ['--color=always']);
+    expect(r.exitCode).toBe(1);
+    expect(r.stdout).toContain('\x1b[31m< b\x1b[0m');
+    expect(r.stdout).toContain('\x1b[32m> c\x1b[0m');
+  });
+
+  it('sin flag no colorea ni en terminal (GNU diff default)', () => {
+    setup();
+    const r = diff.execute(['a.txt', 'b.txt'], [], undefined, { color: true });
+    expect(r.stdout).not.toContain('\x1b[');
+    expect(r.stdout).toContain('< b');
+  });
+
+  it('--color=auto sigue al contexto; --color=never apaga', () => {
+    setup();
+    expect(diff.execute(['a.txt', 'b.txt'], ['--color=auto'], undefined, { color: true }).stdout).toContain('\x1b[31m');
+    expect(diff.execute(['a.txt', 'b.txt'], ['--color=auto']).stdout).not.toContain('\x1b[');
+    expect(diff.execute(['a.txt', 'b.txt'], ['--color=never'], undefined, { color: true }).stdout).not.toContain('\x1b[');
+  });
+});
