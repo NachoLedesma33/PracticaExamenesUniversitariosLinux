@@ -2,6 +2,7 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { canRead } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 export const head: CommandHandler = {
   name: 'head',
@@ -46,9 +47,10 @@ export const head: CommandHandler = {
     }
 
     const resolved = resolvePath(store.cwd, fileArgs[0]);
-    const node = store.getNode(resolved);
+    const node = store.getNodeResolved(resolved);
     if (!node) {
-      return { stdout: '', stderr: `head: no se puede abrir '${fileArgs[0]}'`, exitCode: 1 };
+      const kind = pathErrorKind(store, resolved, fileArgs[0]) ?? 'ENOENT';
+      return { stdout: '', stderr: `head: no se puede abrir '${fileArgs[0]}': ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
     }
     if (node.type === 'd') return { stdout: '', stderr: `head: error leyendo '${fileArgs[0]}': Es un directorio`, exitCode: 1 };
     if (!canRead(node.permissions)) return { stdout: '', stderr: `head: no se puede abrir '${fileArgs[0]}': Permission denied`, exitCode: 1 };

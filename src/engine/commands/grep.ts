@@ -3,6 +3,7 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { canRead } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -68,8 +69,15 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
   if (fromFile) {
     const patFile = rest.shift();
     if (!patFile) return { stdout: '', stderr: 'grep: falta un archivo de patrones', exitCode: 2 };
-    const content = store.readFile(resolvePath(store.cwd, patFile));
-    if (content === null) return { stdout: '', stderr: `grep: ${patFile}: No existe el archivo`, exitCode: 2 };
+    const patResolved = resolvePath(store.cwd, patFile);
+    const content = store.readFile(patResolved);
+    if (content === null) {
+      if (store.getNodeResolved(patResolved)?.type === 'd') {
+        return { stdout: '', stderr: `grep: ${patFile}: Es un directorio`, exitCode: 2 };
+      }
+      const kind = pathErrorKind(store, patResolved, patFile) ?? 'ENOENT';
+      return { stdout: '', stderr: `grep: ${patFile}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 2 };
+    }
     patterns = content.split('\n').filter((l) => l.length > 0);
     if (patterns.length === 0) patterns = [''];
   } else {
@@ -82,15 +90,16 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
 
   const files = rest;
 
-  const runTargets = (targets: string[], displayNames?: string[]): { stdout: string; stderr: string; exitCode: number } => {
+  const runTargets = (targets: string[], displayNames?: string[], initialErrs: string[] = []): { stdout: string; stderr: string; exitCode: number } => {
     const out: string[] = [];
-    const errs: string[] = [];
+    const errs: string[] = [...initialErrs];
     let total = 0;
     targets.forEach((file, ti) => {
       const display = displayNames?.[ti] ?? file;
-      const node = store.getNode(file);
+      const node = store.getNodeResolved(file);
       if (!node) {
-        errs.push(`grep: ${display}: No existe el archivo o el directorio`);
+        const kind = pathErrorKind(store, file, display) ?? 'ENOENT';
+        errs.push(`grep: ${display}: ${PATH_ERROR_MESSAGES[kind]}`);
         return;
       }
       if (node.type === 'd') {
@@ -136,8 +145,33 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
     return { stdout: res.lines.join('\n') + (res.lines.length ? '\n' : ''), stderr: '', exitCode: res.count === 0 ? 1 : 0 };
   }
 
-  const targets = files.map((f) => resolvePath(store.cwd, f));
-  return runTargets(targets, files);
+  // Archivos explícitos: con -r un directorio se expande recursivamente
+  // (GNU grep -r PATRON DIR); sin -r es error EISDIR exit 2.
+  const expanded: { resolved: string; display: string }[] = [];
+  const preErrs: string[] = [];
+  for (const f of files) {
+    const resolved = resolvePath(store.cwd, f);
+    const node = store.getNode(resolved);
+    const resolvedNode = store.getNodeResolved(resolved);
+    if (!node && !resolvedNode) {
+      const kind = pathErrorKind(store, resolved, f) ?? 'ENOENT';
+      preErrs.push(`grep: ${f}: ${PATH_ERROR_MESSAGES[kind]}`);
+      continue;
+    }
+    if (recursive && resolvedNode?.type === 'd') {
+      const baseDisplay = f === '.' ? '.' : f.replace(/\/+$/, '');
+      for (const fp of findAllFiles(resolved, store)) {
+        expanded.push({ resolved: fp, display: `${baseDisplay}/${fp.slice(resolved.length + 1)}` });
+      }
+      continue;
+    }
+    if (!recursive && resolvedNode?.type === 'd') {
+      preErrs.push(`grep: ${f}: Es un directorio`);
+      continue;
+    }
+    expanded.push({ resolved, display: f });
+  }
+  return runTargets(expanded.map((t) => t.resolved), expanded.map((t) => t.display), preErrs);
 }
 
 export const grep: CommandHandler = {

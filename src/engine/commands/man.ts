@@ -342,9 +342,9 @@ const manPages: Record<string, ManPage> = {
   },
   ln: {
     name: 'ln', section: '1', synopsis: 'ln [OPCIONES] ORIGEN... DESTINO',
-    description: 'Crea enlaces entre archivos. Sin opciones, crea enlaces duros.',
+    description: 'Crea enlaces entre archivos. Sin opciones, crea enlaces duros. Con -s el destino puede no existir todavía (enlace colgante).',
     options: [
-      { flag: '-s', desc: 'Crea un enlace simbólico' },
+      { flag: '-s', desc: 'Crea un enlace simbólico (acepta destino inexistente)' },
     ],
     examples: ['ln archivo.txt enlace-duro', 'ln -s archivo.txt enlace-simbolico'],
   },

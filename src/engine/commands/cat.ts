@@ -2,6 +2,7 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { canRead } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 export const cat: CommandHandler = {
   name: 'cat',
@@ -28,9 +29,10 @@ export const cat: CommandHandler = {
     for (const arg of args) {
       if (arg === '-' && stdin) { outputs.push(stdin); continue; }
       const resolved = resolvePath(store.cwd, arg);
-      const node = store.getNode(resolved);
+      const node = store.getNodeResolved(resolved);
       if (!node) {
-        errors.push(`cat: ${arg}: No existe el archivo o el directorio`);
+        const kind = pathErrorKind(store, resolved, arg) ?? 'ENOENT';
+        errors.push(`cat: ${arg}: ${PATH_ERROR_MESSAGES[kind]}`);
         continue;
       }
       if (node.type === 'd') {

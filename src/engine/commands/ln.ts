@@ -21,7 +21,8 @@ export const ln: CommandHandler = {
     for (const src of sources) {
       const srcResolved = resolvePath(store.cwd, src);
       const srcNode = store.getNode(srcResolved);
-      if (!srcNode) {
+      // Un symlink puede apuntar a un destino inexistente (colgante), como en GNU ln -s.
+      if (!srcNode && !isSym) {
         return missingFileNoOutput('ln',
           `ln: no se puede acceder a '${src}': No existe el archivo`,
           `Creá el archivo primero: touch ${src}`);
@@ -43,6 +44,7 @@ export const ln: CommandHandler = {
         };
         store.setNode(linkName, symNode);
       } else {
+        if (!srcNode) continue; // inalcanzable: ya retornó arriba sin -s
         if (destNode?.type === 'd') {
           const targetPath = destResolved + '/' + srcNode.name;
           store.setNode(targetPath, { ...srcNode, inode: srcNode.inode });

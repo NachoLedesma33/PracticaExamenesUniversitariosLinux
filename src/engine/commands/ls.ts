@@ -1,7 +1,8 @@
 import type { CommandHandler, VFSNode } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
-import { resolvePath, missingFileOutput } from '../../utils';
+import { resolvePath } from '../../utils';
 import { canRead } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -118,19 +119,34 @@ export const ls: CommandHandler = {
 
     let output = '';
     let firstSection = true;
+    const errors: string[] = [];
+    let simulatedOutput: string | undefined;
     for (const arg of targets) {
       const resolved = resolvePath(store.cwd, arg);
       const node = store.getNode(resolved);
       if (!node) {
-        const displayPath = arg;
-        return missingFileOutput('ls',
-          `ls: no se puede acceder a '${displayPath}': No existe el archivo o el directorio`,
-          `drwxr-xr-x 2 usuario usuarios  4096 jul 22 10:00 ${displayPath}/\n` +
-          `-rw-r--r-- 1 usuario usuarios   128 jul 22 10:00 ${displayPath}/archivo1.txt\n` +
-          `-rw-r--r-- 1 usuario usuarios   256 jul 22 10:00 ${displayPath}/archivo2.txt\n`,
-          `Creá el directorio primero: mkdir ${displayPath}`);
+        const kind = pathErrorKind(store, resolved, arg) ?? 'ENOENT';
+        const message = `ls: no se puede acceder a '${arg}': ${PATH_ERROR_MESSAGES[kind]}`;
+        errors.push(message);
+        if (kind === 'ENOENT' && !simulatedOutput) {
+          simulatedOutput =
+            `⚠ ${message}\n` +
+            `Pero si existiera, la salida sería:\n` +
+            `drwxr-xr-x 2 usuario usuarios  4096 jul 22 10:00 ${arg}/\n` +
+            `-rw-r--r-- 1 usuario usuarios   128 jul 22 10:00 ${arg}/archivo1.txt\n` +
+            `-rw-r--r-- 1 usuario usuarios   256 jul 22 10:00 ${arg}/archivo2.txt\n` +
+            `\n💡 Tip: Creá el directorio primero: mkdir ${arg}`;
+        }
+        continue;
       }
-      if (dirOnly || node.type !== 'd') {
+      // Trailing slash sobre archivo (o sobre symlink colgante): ENOTDIR.
+      const kind = pathErrorKind(store, resolved, arg);
+      if (kind === 'ENOTDIR' || (kind !== null && arg.endsWith('/'))) {
+        errors.push(`ls: no se puede acceder a '${arg}': ${PATH_ERROR_MESSAGES[kind]}`);
+        continue;
+      }
+      const resolvedNode = store.getNodeResolved(resolved);
+      if (dirOnly || resolvedNode?.type !== 'd') {
         const label = args.length > 0 ? arg : resolved;
         let line = formatEntry(node, label);
         if (showInode) line = `${node.inode.toString()} ${line}`;
@@ -139,14 +155,20 @@ export const ls: CommandHandler = {
         firstSection = false;
         continue;
       }
-      if (!canRead(node.permissions)) {
-        return { stdout: output, stderr: `ls: no se puede abrir el directorio '${arg}': Permission denied`, exitCode: 1 };
+      if (!canRead(resolvedNode.permissions)) {
+        errors.push(`ls: no se puede abrir el directorio '${arg}': Permission denied`);
+        continue;
       }
       if (!firstSection) output += '\n';
       output += listOneDir(resolved, arg);
       firstSection = false;
     }
 
-    return { stdout: output, stderr: '', exitCode: 0 };
+    return {
+      stdout: output,
+      stderr: errors.join('\n'),
+      exitCode: errors.length > 0 ? 1 : 0,
+      ...(simulatedOutput ? { simulatedOutput } : {}),
+    };
   },
 };
