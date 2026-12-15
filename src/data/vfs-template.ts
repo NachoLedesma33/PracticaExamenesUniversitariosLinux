@@ -192,6 +192,19 @@ const BIN: VFSNode = d('bin', {
   'compress': f('compress', '[binario simulado]'),
   'uncompress': f('uncompress', '[binario simulado]'),
   'yes': f('yes', '[binario simulado]'),
+  'basename': f('basename', '[binario simulado]'),
+  'dirname': f('dirname', '[binario simulado]'),
+  'last': f('last', '[binario simulado]'),
+  'md5sum': f('md5sum', '[binario simulado]'),
+  'nl': f('nl', '[binario simulado]'),
+  'pgrep': f('pgrep', '[binario simulado]'),
+  'pkill': f('pkill', '[binario simulado]'),
+  'printenv': f('printenv', '[binario simulado]'),
+  'rev': f('rev', '[binario simulado]'),
+  'seq': f('seq', '[binario simulado]'),
+  'sha256sum': f('sha256sum', '[binario simulado]'),
+  'tac': f('tac', '[binario simulado]'),
+  'true': f('true', '[binario simulado]'),
 }, true);
 // En un Linux real los binarios de /bin son ejecutables por todos (rwxr-xr-x)
 for (const n of Object.values(BIN.children!)) n.permissions.mode = 'rwxr-xr-x';

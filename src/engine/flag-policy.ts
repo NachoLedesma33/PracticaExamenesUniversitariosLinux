@@ -20,6 +20,9 @@ import type { CommandOutput } from '../types';
  * el parser entrega `-i`, `-.`, `-b`... y el handler reconstruye el
  * sufijo) y xargs (wrapper: las flags posteriores al comando interno son
  * de ese comando, p. ej. `xargs ls -l`).
+ * Bundle extra: yes exento (todo es el texto a repetir, como echo);
+ * seq/nl/tac reconstruyen valores pegados partidos por el parser
+ * (`-s,`, `-f%g`, `-ba`) dentro del handler, con spec declarada.
  */
 export interface FlagSpec {
   /** Letras cortas válidas (sin el guión). */
@@ -169,6 +172,26 @@ export const FLAG_SPECS: Record<string, FlagSpec> = {
   unalias: { shorts: 'a' },
   read: { shorts: 'pr', longs: ['--raw-input'] },
   exit: {},
+
+  // bundle comandos chicos (placeholders + coreutils de examen)
+  true: {},
+  false: {},
+  // yes: sin spec a propósito (exento, ver nota del encabezado).
+  basename: { shorts: 'azs', longs: ['--multiple', '--zero', '--suffix'] },
+  dirname: { shorts: 'z', longs: ['--zero'] },
+  seq: { shorts: 'wfs', longs: ['--equal-width', '--format', '--separator'], patterns: [/^-\d+(\.\d+)?$/] },
+  printenv: { shorts: '0', longs: ['--null'] },
+  tac: { shorts: 's', longs: ['--separator'] },
+  rev: {},
+  nl: { shorts: 'bnwsv', longs: ['--body-numbering', '--number-format', '--number-width', '--number-separator', '--starting-line-number'], patterns: [/^-w\d+$/, /^-v\d+$/] },
+  hostname: { shorts: 'sfdAy', longs: ['--short', '--fqdn', '--domain', '--all', '--alias'] },
+  uname: { shorts: 'snrvmpioa', longs: ['--kernel-name', '--nodename', '--kernel-release', '--kernel-version', '--machine', '--processor', '--hardware-platform', '--operating-system', '--all'] },
+  lsblk: { shorts: 'fldbp', longs: ['--fs-usage', '--list', '--nodeps', '--bytes', '--paths'] },
+  last: { shorts: 'n', longs: ['--number'], patterns: [/^-n\d+$/, /^-\d+$/] },
+  md5sum: { shorts: 'bctz', longs: ['--binary', '--check', '--text', '--zero', '--tag'] },
+  sha256sum: { shorts: 'bctz', longs: ['--binary', '--check', '--text', '--zero', '--tag'] },
+  pgrep: { shorts: 'filnoxcau', longs: ['--full', '--ignore-case', '--list-name', '--newest', '--oldest', '--exact', '--count', '--list-args', '--euid', '--uid'], patterns: [/^-u.+/] },
+  pkill: { shorts: 'filnoxcau', longs: ['--full', '--ignore-case', '--list-name', '--newest', '--oldest', '--exact', '--count', '--list-args', '--euid', '--uid', '--signal'], patterns: [/^-u.+/, /^-\d+$/] },
 };
 
 function isAllowed(spec: FlagSpec, flag: string): boolean {

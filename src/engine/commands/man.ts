@@ -1300,6 +1300,200 @@ const manPages: Record<string, ManPage> = {
     examples: ['man', 'man ls', 'man grep'],
     seeAlso: ['whoami', 'help'],
   },
+  true: {
+    name: 'true', section: '1', synopsis: 'true',
+    description: 'No hace nada y devuelve éxito (0). Se usa como base de &&, if y while: while true; do ...; done',
+    options: [],
+    examples: ['true && echo ok', 'true'],
+    seeAlso: ['false', 'test'],
+  },
+  false: {
+    name: 'false', section: '1', synopsis: 'false',
+    description: 'No hace nada y devuelve fracaso (1). Útil para probar el else de un if o juntar con ||.',
+    options: [],
+    examples: ['false || echo falló', 'false'],
+    seeAlso: ['true', 'test'],
+  },
+  yes: {
+    name: 'yes', section: '1', synopsis: 'yes [TEXTO]',
+    description: 'Imprime TEXTO una y otra vez sin parar (muy usado en pipes: yes | head). En el simulador la salida está acotada a algunas líneas para no inundar la terminal.',
+    options: [],
+    examples: ['yes', 'yes hola | head -3'],
+    seeAlso: ['echo', 'seq'],
+  },
+  basename: {
+    name: 'basename', section: '1', synopsis: 'basename NOMBRE [SUFIJO]',
+    description: 'Muestra la última componente de una ruta, sin el directorio. Con SUFIJO, también lo quita del final si está presente. Es solo texto: no toca el sistema de archivos.',
+    options: [
+      { flag: '-a', desc: 'Procesa varios NOMBRE (uno por argumento)' },
+      { flag: '-s SUFIJO', desc: 'Quita SUFIJO del final si está presente' },
+      { flag: '-z', desc: 'Termina cada resultado con NUL en vez de salto de línea' },
+    ],
+    examples: ['basename /home/usuario/notas.txt', 'basename notas.txt .txt', 'basename -a /a/b.txt /c/d.txt'],
+    seeAlso: ['dirname', 'realpath'],
+  },
+  dirname: {
+    name: 'dirname', section: '1', synopsis: 'dirname NOMBRE...',
+    description: 'Muestra todas las componentes menos la última de cada ruta (el directorio contenedor). Sin barra devuelve ".". Es solo texto: no toca el sistema de archivos.',
+    options: [
+      { flag: '-z', desc: 'Termina cada resultado con NUL en vez de salto de línea' },
+    ],
+    examples: ['dirname /home/usuario/notas.txt', 'dirname notas.txt', 'dirname /'],
+    seeAlso: ['basename', 'realpath'],
+  },
+  seq: {
+    name: 'seq', section: '1', synopsis: 'seq [PRIMERO [INCREMENTO]] ÚLTIMO',
+    description: 'Imprime una secuencia de números, uno por línea. Sin INCREMENTO usa 1 (o -1 si PRIMERO > ÚLTIMO). Ideal para generar listas en for y pipes.',
+    options: [
+      { flag: '-w', desc: 'Rellena con ceros a la izquierda con el ancho del extremo más ancho' },
+      { flag: '-s SEP', desc: 'Separador entre números (por defecto salto de línea)' },
+      { flag: '-f FORMATO', desc: 'Formato printf de un número: %g, %e, %f, %d... (ej: -f %03g)' },
+    ],
+    examples: ['seq 5', 'seq 2 2 10', 'seq 10 -2 1', 'seq -w 8 10', 'seq -s " " 1 3'],
+    seeAlso: ['yes', 'printf'],
+  },
+  printenv: {
+    name: 'printenv', section: '1', synopsis: 'printenv [VAR...]',
+    description: 'Sin argumentos muestra todas las variables de entorno (equivalente a env). Con nombres de variables muestra solo sus valores; si alguna no existe, sale con error 1.',
+    options: [
+      { flag: '-0', desc: 'Termina cada entrada con NUL en vez de salto de línea' },
+    ],
+    examples: ['printenv HOME', 'printenv USER PATH', 'printenv'],
+    seeAlso: ['env', 'export'],
+  },
+  tac: {
+    name: 'tac', section: '1', synopsis: 'tac [OPCIONES] [ARCHIVO]...',
+    description: 'Concatena archivos e imprime las líneas en orden inverso (cat al revés). Sin archivo lee de stdin.',
+    options: [
+      { flag: '-s SEP', desc: 'Usa SEP como separador de registros en vez del salto de línea' },
+    ],
+    examples: ['tac archivo.txt', 'cat archivo | tac', 'tac -s , datos.csv'],
+    seeAlso: ['cat', 'rev', 'tail'],
+  },
+  rev: {
+    name: 'rev', section: '1', synopsis: 'rev [ARCHIVO]...',
+    description: 'Invierte los caracteres de cada línea (útil para archivos de texto con columnas a la derecha). Sin archivo lee de stdin.',
+    options: [],
+    examples: ['rev archivo.txt', 'echo hola | rev'],
+    seeAlso: ['tac', 'cat'],
+  },
+  nl: {
+    name: 'nl', section: '1', synopsis: 'nl [OPCIONES] [ARCHIVO]...',
+    description: 'Numera las líneas de la entrada. Por defecto numera solo las líneas no vacías, a la derecha, en un campo de 6 caracteres seguido de un tab.',
+    options: [
+      { flag: '-b TIPO', desc: 'a = todas, t = solo no vacías (default), n = ninguna' },
+      { flag: '-n FORMATO', desc: 'ln (izquierda), rn (derecha sin ceros, default), rz (derecha con ceros)' },
+      { flag: '-w N', desc: 'Ancho del campo numérico (default 6)' },
+      { flag: '-s SEP', desc: 'Separador tras el número (default tab)' },
+      { flag: '-v N', desc: 'Número de la primera línea (default 1)' },
+    ],
+    examples: ['nl archivo.txt', 'nl -b a archivo.txt', 'nl -w 3 -s ". " archivo.txt'],
+    seeAlso: ['cat', 'wc'],
+  },
+  hostname: {
+    name: 'hostname', section: '1', synopsis: 'hostname [-s|-f|-d] [NOMBRE]',
+    description: 'Muestra el nombre del host (sopractica). Con un NOMBRE lo cambia, pero solo root puede hacerlo (sudo hostname nuevo).',
+    options: [
+      { flag: '-s', desc: 'Nombre corto (sin dominio)' },
+      { flag: '-f', desc: 'Nombre completo (FQDN)' },
+      { flag: '-d', desc: 'Solo el dominio (vacío si el nombre no tiene puntos)' },
+    ],
+    examples: ['hostname', 'hostname -s', 'sudo hostname servidor1'],
+    seeAlso: ['uname', 'whoami'],
+  },
+  uname: {
+    name: 'uname', section: '1', synopsis: 'uname [OPCIONES]',
+    description: 'Muestra información del sistema. Sin opciones imprime solo el nombre del kernel (Linux). -a muestra todo: kernel, host, release, versión, máquina y sistema operativo.',
+    options: [
+      { flag: '-a', desc: 'Todo: -s -n -r -v -m -p -i -o' },
+      { flag: '-s', desc: 'Nombre del kernel (Linux)' },
+      { flag: '-n', desc: 'Nombre del host' },
+      { flag: '-r', desc: 'Release del kernel' },
+      { flag: '-v', desc: 'Versión del kernel' },
+      { flag: '-m / -p / -i', desc: 'Máquina / procesador / plataforma (x86_64)' },
+      { flag: '-o', desc: 'Sistema operativo (GNU/Linux)' },
+    ],
+    examples: ['uname', 'uname -a', 'uname -mn'],
+    seeAlso: ['hostname', 'lsblk'],
+  },
+  lsblk: {
+    name: 'lsblk', section: '1', synopsis: 'lsblk [OPCIONES] [DISPOSITIVO]',
+    description: 'Lista los dispositivos de bloque (discos y particiones) con tamaño, tipo y punto de montaje, derivado de los montajes actuales de la sesión.',
+    options: [
+      { flag: '-f', desc: 'Incluye FSTYPE, FSVER, etiqueta, UUID y espacio disponible' },
+      { flag: '-l', desc: 'Formato lista (sin el árbol de particiones)' },
+      { flag: '-d', desc: 'Solo discos, sin particiones' },
+      { flag: '-p', desc: 'Nombres completos (/dev/sda1)' },
+      { flag: '-b', desc: 'Tamaño en bytes' },
+    ],
+    examples: ['lsblk', 'lsblk -f', 'lsblk -p /dev/sdc'],
+    seeAlso: ['fdisk', 'df', 'mount'],
+  },
+  last: {
+    name: 'last', section: '1', synopsis: 'last [-n N] [USUARIO...]',
+    description: 'Muestra las sesiones recientes registradas en wtmp (usuario, terminal, host y horario). Las sesiones actuales figuran como todavía activas.',
+    options: [
+      { flag: '-n N', desc: 'Mostrar como máximo N entradas' },
+    ],
+    examples: ['last', 'last -n 1', 'last usuario'],
+    seeAlso: ['who', 'w', 'finger'],
+  },
+  md5sum: {
+    name: 'md5sum', section: '1', synopsis: 'md5sum [OPCIONES] [ARCHIVO]...',
+    description: 'Calcula la huella MD5 (32 hex) de archivos o de stdin (con - o sin archivo en un pipe). Sirve para verificar integridad: dos archivos iguales tienen el mismo hash. Con -c verifica sumas guardadas.',
+    options: [
+      { flag: '-b', desc: 'Modo binario: marca el archivo con * tras el hash' },
+      { flag: '-t', desc: 'Modo texto (es el default)' },
+      { flag: '--tag', desc: 'Formato BSD: MD5 (archivo) = hash' },
+      { flag: '-c ARCHIVO', desc: 'Verifica las sumas listadas en ARCHIVO (o stdin): OK / FAILED' },
+      { flag: '-z', desc: 'Termina cada línea con NUL' },
+    ],
+    examples: ['md5sum archivo.iso', 'md5sum -b archivo.iso', 'cat archivo | md5sum', 'md5sum -c sumas.txt'],
+    seeAlso: ['sha256sum', 'cmp', 'diff'],
+  },
+  sha256sum: {
+    name: 'sha256sum', section: '1', synopsis: 'sha256sum [OPCIONES] [ARCHIVO]...',
+    description: 'Igual que md5sum pero con SHA-256 (64 hex), el hash estándar actual para verificar descargas e integridad. Con -c verifica sumas guardadas.',
+    options: [
+      { flag: '-b', desc: 'Modo binario: marca el archivo con * tras el hash' },
+      { flag: '-t', desc: 'Modo texto (es el default)' },
+      { flag: '--tag', desc: 'Formato BSD: SHA256 (archivo) = hash' },
+      { flag: '-c ARCHIVO', desc: 'Verifica las sumas listadas en ARCHIVO (o stdin): OK / FAILED' },
+      { flag: '-z', desc: 'Termina cada línea con NUL' },
+    ],
+    examples: ['sha256sum archivo.iso', 'sha256sum -c sumas256.txt'],
+    seeAlso: ['md5sum', 'cmp', 'diff'],
+  },
+  pgrep: {
+    name: 'pgrep', section: '1', synopsis: 'pgrep [OPCIONES] [PATRÓN]',
+    description: 'Busca procesos por patrón (regex) contra el nombre del programa; con -f contra la línea de comando completa. Imprime los PID que coinciden; sale 1 si no hay ninguno.',
+    options: [
+      { flag: '-f', desc: 'Comparar contra la línea de comando completa' },
+      { flag: '-i', desc: 'Ignorar mayúsculas/minúsculas' },
+      { flag: '-x', desc: 'El patrón debe coincidir exactamente con todo el nombre' },
+      { flag: '-l', desc: 'Listar también el nombre (PID nombre)' },
+      { flag: '-a', desc: 'Listar también la línea de comando completa' },
+      { flag: '-n / -o', desc: 'Solo el PID más nuevo / más viejo' },
+      { flag: '-c', desc: 'Solo contar coincidencias' },
+      { flag: '-u USUARIO', desc: 'Solo procesos de ese usuario (UID o nombre)' },
+    ],
+    examples: ['pgrep sshd', 'pgrep -f "find /"', 'pgrep -u root', 'pgrep -c bash'],
+    seeAlso: ['pkill', 'ps', 'kill'],
+  },
+  pkill: {
+    name: 'pkill', section: '1', synopsis: 'pkill [-SEÑAL] [OPCIONES] PATRÓN',
+    description: 'Envía una señal a los procesos cuyo nombre coincide con el PATRÓN (regex; -f usa la línea completa). Sin señal usa SIGTERM (15). Sale 1 si no encuentra ninguno. No mata al PID 1.',
+    options: [
+      { flag: '-9 / -15 / --signal=N', desc: 'Señal a enviar (default 15 = SIGTERM)' },
+      { flag: '-f', desc: 'Comparar contra la línea de comando completa' },
+      { flag: '-i', desc: 'Ignorar mayúsculas/minúsculas' },
+      { flag: '-x', desc: 'Coincidencia exacta con todo el nombre' },
+      { flag: '-n / -o', desc: 'Solo el proceso más nuevo / más viejo' },
+      { flag: '-u USUARIO', desc: 'Solo procesos de ese usuario' },
+    ],
+    examples: ['pkill -9 sleep', 'pkill sshd', 'pkill -f "find /"'],
+    seeAlso: ['pgrep', 'kill', 'ps'],
+  },
   help: {
     name: 'help', section: '1', synopsis: 'help [COMANDO]',
     description: 'Muestra la misma ayuda que man: sin argumentos lista todos los comandos; con un comando muestra su manual.',
@@ -1319,13 +1513,14 @@ Navegación y listado:
   cd, pwd, ls, find, which
 
 Archivos, directorios y enlaces:
-  touch, mkdir, cp, mv, rm, rmdir, ln, realpath, stat, file, tree
+  touch, mkdir, cp, mv, rm, rmdir, ln, realpath, stat, file, tree, basename, dirname
 
 Visualización:
   cat, head, tail, less, more, wc
 
 Filtros y procesamiento:
   grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, printf, awk, sed, xargs, test, [
+  tac, rev, nl, seq, md5sum, sha256sum, cmp, diff
 
 Comparación de archivos:
   diff, cmp
@@ -1337,6 +1532,7 @@ Seguridad, permisos y usuarios:
 
 Sistema:
   whoami, date, cal, clear, history, uptime, w, dmesg, systemctl, journalctl
+  hostname, uname, lsblk, last, printenv, true, false, yes
 
 Compresión, empaquetado y división:
   tar, gzip, gunzip, zcat, compress, uncompress, zip, unzip, split
@@ -1346,7 +1542,7 @@ Discos, memoria e impresión:
   lpr, lpq, lprm, lpc, lpstat
 
 Procesos:
-  ps, kill, top, nice, renice, jobs, bg, fg, sleep, pstree, ss
+  ps, kill, top, nice, renice, jobs, bg, fg, sleep, pstree, ss, pgrep, pkill
 
 Planificación temporal:
   at, atq, atrm, batch, cron, crontab
