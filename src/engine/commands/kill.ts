@@ -1,4 +1,5 @@
 import type { CommandHandler } from '../../types';
+import { PROCESS_ROWS } from '../process-table';
 
 const SIGNALS: Record<number, string> = {
   1: 'SIGHUP',
@@ -49,15 +50,28 @@ export const kill: CommandHandler = {
       return { stdout: '', stderr: `kill: señal desconocida '${signal}'`, exitCode: 1 };
     }
 
-    const pid = operands.shift();
-    if (!pid || !/^\d+$/.test(pid) || Number(pid) <= 0) {
-      return { stdout: '', stderr: `kill: PID inválido '${pid ?? ''}'`, exitCode: 1 };
+    if (operands.length === 0) {
+      return { stdout: '', stderr: `kill: PID inválido ''`, exitCode: 1 };
+    }
+
+    const out: string[] = [];
+    const errs: string[] = [];
+    for (const pid of operands) {
+      if (!/^\d+$/.test(pid) || Number(pid) <= 0) {
+        errs.push(`kill: PID inválido '${pid}'`);
+        continue;
+      }
+      if (!PROCESS_ROWS.some((row) => row.pid === Number(pid))) {
+        errs.push(`kill: (${pid}) - No such process`);
+        continue;
+      }
+      out.push(`Se envía ${signalName} (${signal}) al proceso PID ${pid}.\nEl proceso ${pid} es ${EFFECTS[signal]}.\n`);
     }
 
     return {
-      stdout: `Se envía ${signalName} (${signal}) al proceso PID ${pid}.\nEl proceso ${pid} es ${EFFECTS[signal]}.\n`,
-      stderr: '',
-      exitCode: 0,
+      stdout: out.join(''),
+      stderr: errs.join('\n'),
+      exitCode: errs.length > 0 ? 1 : 0,
     };
   },
 };

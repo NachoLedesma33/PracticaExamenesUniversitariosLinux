@@ -100,6 +100,9 @@ export const cut: CommandHandler = {
     if (d.value !== undefined) delim = d.value;
 
     const charMode = c.value !== undefined || b.value !== undefined;
+    if (!charMode && f.value === undefined) {
+      return { stdout: '', stderr: 'cut: you must specify a list of columns', exitCode: 1 };
+    }
     const spec = c.value ?? b.value ?? f.value ?? '';
     const indices = spec ? parseRanges(spec) : [];
 

@@ -85,4 +85,17 @@ describe('cut', () => {
     const r = executeCommand(`echo "a b c" | cut -f 3 -d ' '`)
     expect(r.stdout).toBe('c\n')
   })
+
+  it('sin -f/-c/-b: exit 1, no vuelca el archivo entero (F2)', () => {
+    const r = executeCommand('cut datos.csv')
+    expect(r.exitCode).toBe(1)
+    expect(r.stdout).toBe('')
+    expect(r.stderr).toContain('must specify a list of columns')
+  })
+
+  it('solo -d sin -f: exit 1 (F2)', () => {
+    const r = executeCommand('cut -d , datos.csv')
+    expect(r.exitCode).toBe(1)
+    expect(r.stderr).toContain('must specify a list of columns')
+  })
 })

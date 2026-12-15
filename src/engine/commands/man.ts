@@ -364,10 +364,13 @@ const manPages: Record<string, ManPage> = {
     examples: ['diff a.txt b.txt'],
   },
   date: {
-    name: 'date', section: '1', synopsis: 'date',
-    description: 'Muestra la fecha y hora actual del sistema.',
-    options: [],
-    examples: ['date'],
+    name: 'date', section: '1', synopsis: 'date [+FORMATO] [-d FECHA]',
+    description: 'Muestra la fecha y hora actual del sistema. -d acepta fechas ISO (2024-01-15), today/tomorrow/yesterday y relativos (+1 day); una fecha inválida da error. +FORMATO usa tokens %Y %m %d %H %M %S %F %T.',
+    options: [
+      { flag: '-d FECHA', desc: 'Muestra la fecha indicada en vez de la actual' },
+      { flag: '+FORMATO', desc: 'Formato de salida (%Y%m%d, %F, %T...)' },
+    ],
+    examples: ['date', 'date +%Y%m%d', 'date -d 2024-01-15 +%F'],
   },
   cal: {
     name: 'cal', section: '1', synopsis: 'cal',

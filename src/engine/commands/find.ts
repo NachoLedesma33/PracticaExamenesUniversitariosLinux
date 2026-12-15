@@ -223,21 +223,37 @@ export const find: CommandHandler = {
       }
     }
 
-    let startDir = store.cwd;
-    for (const p of positional) {
-      const resolved = resolvePath(store.cwd, p);
-      const node = store.getNode(resolved);
-      if (node) { startDir = resolved; break; }
-      if (p.startsWith('/') || p.startsWith('.')) startDir = resolved;
+    // Puntos de partida explícitos (o cwd si no hay ninguno): un path
+    // inexistente es error exit 1 por stderr, nunca búsqueda silenciosa en cwd.
+    const startPoints = positional.length > 0
+      ? positional.map((p) => ({ display: p, resolved: resolvePath(store.cwd, p) }))
+      : [{ display: store.cwd, resolved: store.cwd }];
+    const startErrors: string[] = [];
+
+    const collect = (o: FindOpts): string[] => {
+      const found: string[] = [];
+      for (const sp of startPoints) {
+        const node = store.getNode(sp.resolved);
+        if (!node) continue;
+        const matches = findRecursive(sp.resolved, store, o.namePattern, o.typeFilters[0], o.permFilter, o.gidFilter, o.uidFilter, o.sizeFilter, o);
+        if (node.type !== 'd' && matches.length === 0) found.push(sp.resolved);
+        else found.push(...matches);
+      }
+      return found;
+    };
+
+    for (const sp of startPoints) {
+      if (!store.getNode(sp.resolved)) {
+        startErrors.push(`find: '${sp.display}': No existe el archivo o el directorio`);
+      }
     }
+    const stderrOut = startErrors.join('\n');
+    const exitCode = startErrors.length > 0 ? 1 : 0;
 
-    const runSearch = (o: FindOpts): string[] =>
-      findRecursive(startDir, store, o.namePattern, o.typeFilters[0], o.permFilter, o.gidFilter, o.uidFilter, o.sizeFilter, o);
-
-    const results = runSearch(opts);
+    const results = collect(opts);
     if (secondType) {
       const o2: FindOpts = { ...opts, typeFilters: [secondType] };
-      const extra = runSearch(o2);
+      const extra = collect(o2);
       const seen = new Set(results);
       for (const r of extra) if (!seen.has(r)) { results.push(r); seen.add(r); }
       results.sort();
@@ -252,23 +268,17 @@ export const find: CommandHandler = {
       }
       if (lsFlag) {
         const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f) : f; });
-        return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
+        return { stdout: lines.join('\n') + '\n', stderr: stderrOut, exitCode };
       }
       const execOut = outputs.join('');
-      return { stdout: execOut || results.join('\n') + '\n', stderr: '', exitCode: 0 };
+      return { stdout: execOut || results.join('\n') + '\n', stderr: stderrOut, exitCode };
     }
 
     if (lsFlag) {
       const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f) : f; });
-      return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
+      return { stdout: lines.join('\n') + '\n', stderr: stderrOut, exitCode };
     }
 
-    // include start dir itself when it matches a -maxdepth 0 style query? find prints it; keep entries-only for compat but add if explicit file
-    const startNode = store.getNode(startDir);
-    if (startNode && startNode.type !== 'd' && results.length === 0) {
-      return { stdout: startDir + '\n', stderr: '', exitCode: 0 };
-    }
-
-    return { stdout: results.join('\n') + (results.length ? '\n' : ''), stderr: '', exitCode: 0 };
+    return { stdout: results.join('\n') + (results.length ? '\n' : ''), stderr: stderrOut, exitCode };
   },
 };

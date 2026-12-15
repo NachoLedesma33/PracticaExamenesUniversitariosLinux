@@ -11,7 +11,7 @@ describe('kill', () => {
   });
 
   it('sends SIGTERM with -15', () => {
-    const r = executeCommand('kill -15 5678');
+    const r = executeCommand('kill -15 2401');
 
     expect(r.exitCode).toBe(0);
     expect(r.stdout).toContain('SIGTERM (15)');
@@ -19,8 +19,8 @@ describe('kill', () => {
   });
 
   it('supports SIGSTOP and SIGCONT', () => {
-    const stop = executeCommand('kill -19 5678');
-    const cont = executeCommand('kill -18 5678');
+    const stop = executeCommand('kill -19 2401');
+    const cont = executeCommand('kill -18 2401');
 
     expect(stop.exitCode).toBe(0);
     expect(stop.stdout).toContain('SIGSTOP (19)');
@@ -40,6 +40,16 @@ describe('kill', () => {
 
     expect(r.exitCode).toBe(1);
     expect(r.stderr).toContain('PID inválido');
+  });
+
+  it('PID inexistente: exit 1, sin texto de éxito (F2)', () => {
+    const r = executeCommand('kill 99999');
+
+    expect(r.exitCode).toBe(1);
+    expect(r.stdout).not.toContain('terminado');
+    expect(r.stdout).not.toContain('Se envía');
+    expect(r.stderr).toMatch(/No such process/i);
+    expect(r.stderr).toContain('99999');
   });
 
   it('rejects unknown signal', () => {
