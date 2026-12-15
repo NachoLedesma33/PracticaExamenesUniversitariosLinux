@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
-import { resolvePath } from '../../utils';
+import { resolvePath, dirname } from '../../utils';
+import { canWrite } from '../access';
 import { shiftConfirmAnswer } from '../expansion';
 
 export const rm: CommandHandler = {
@@ -29,7 +30,18 @@ export const rm: CommandHandler = {
       if (node.type === 'd' && !recursive && !flags.includes('-d')) {
         return { stdout: '', stderr: `rm: no se puede eliminar '${arg}': Es un directorio`, exitCode: 1 };
       }
-      store.removeNode(resolved);
+      const parent = store.getNode(dirname(resolved));
+      if (parent && !canWrite(parent.permissions)) {
+        return { stdout: '', stderr: `rm: no se puede eliminar '${arg}': Permission denied`, exitCode: 1 };
+      }
+      if (node.attributes?.includes('i') || node.attributes?.includes('a')) {
+        return { stdout: '', stderr: `rm: no se puede eliminar '${arg}': Operation not permitted`, exitCode: 1 };
+      }
+      const ok = store.removeNode(resolved);
+      if (!ok) {
+        if (force) continue;
+        return { stdout: '', stderr: `rm: no se puede eliminar '${arg}': Operation not permitted`, exitCode: 1 };
+      }
     }
 
     return { stdout: '', stderr: '', exitCode: 0 };

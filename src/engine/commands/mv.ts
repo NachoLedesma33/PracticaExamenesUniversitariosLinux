@@ -39,7 +39,7 @@ export const mv: CommandHandler = {
       }
 
       if (!store.moveNode(srcResolved, destPath)) {
-        return { stdout: '', stderr: `mv: no se pudo mover '${src}'`, exitCode: 1 };
+        return { stdout: '', stderr: `mv: no se puede mover '${src}': Permission denied`, exitCode: 1 };
       }
     }
 

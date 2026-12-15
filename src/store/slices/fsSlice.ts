@@ -1,7 +1,9 @@
 import type { StateCreator } from 'zustand';
 import type { VFS, VFSNode } from '../../types';
 import { createVFS, getNextInode, setGlobalInode } from '../../data/vfs-template';
-import { normalizePath, basename, applyUmask } from '../../utils';
+import { normalizePath, basename, dirname, applyUmask } from '../../utils';
+import { canWritePerms } from '../../utils/permissions';
+import type { AccessCtx } from '../../utils/permissions';
 
 // v3: template enriquecido (dirs del sistema poblados); el VFS guardado viejo ocultaria los nodos nuevos.
 const STORAGE_KEY_VFS = 'so-ejercitacion:vfs:v3';
@@ -138,6 +140,30 @@ function cloneNode(node: VFSNode): VFSNode {
   return cloned;
 }
 
+
+function getCtx(get: () => unknown): AccessCtx {
+  const st = get() as { user?: string; effectiveGroup?: string; readFile?: (p:string)=>string|null };
+  const user = st.user || 'usuario';
+  const group = st.effectiveGroup || 'usuarios';
+  const groups: string[] = [];
+  try {
+    const gf = st.readFile ? st.readFile('/etc/group') : null;
+    if (gf) {
+      for (const line of gf.split('\n')) {
+        if (!line || line.startsWith('#')) continue;
+        const parts = line.split(':');
+        const name = parts[0];
+        const members = (parts[3] ?? '').split(',').map(m=>m.trim()).filter(Boolean);
+        if (members.includes(user) || name === group) groups.push(name);
+      }
+    }
+  } catch { /* ignore */ }
+  if (!groups.includes(group)) groups.push(group);
+  return { user, group, groups };
+}
+
+function parentNodeOf(vfs: VFS, path: string): VFSNode | null { return findNode(vfs, dirname(path)); }
+function parentWritable(vfs: VFS, path: string, ctx: AccessCtx): boolean { const p = parentNodeOf(vfs, path); return !!p && canWritePerms(p.permissions, ctx); }
 function isImmutable(node: VFSNode | null): boolean {
   return !!node?.attributes?.includes('i');
 }
@@ -171,6 +197,8 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
     const vfs = get().vfs;
     const node = findNode(vfs, path);
     if (node?.attributes?.includes('i') || node?.attributes?.includes('a')) return false;
+    const ctx = getCtx(get);
+    if (!parentWritable(vfs, path, ctx)) return false;
     const ok = removeNodeFromTree(vfs, path);
     if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
     return ok;
@@ -178,6 +206,7 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
 
   createFile: (path: string, content = '') => {
     const vfs = get().vfs;
+    const ctx = getCtx(get);
     const existing = findNode(vfs, path);
     if (existing?.type === 'l' && existing.linkTarget) {
       return get().createFile(existing.linkTarget, content);
@@ -185,15 +214,17 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
     if (isImmutable(existing)) return false;
     const now = Date.now();
     if (existing && existing.type === '-') {
+      if (!canWritePerms(existing.permissions, ctx)) return false;
       const ok = setNodeInTree(vfs, path, { ...existing, content, mtime: now });
       if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
       return ok;
     }
+    if (!parentWritable(vfs, path, ctx)) return false;
     const umask = (get() as unknown as { umask?: string }).umask ?? '0022';
     const node: VFSNode = {
       name: basename(path),
       type: '-',
-      permissions: { owner: 'usuario', group: 'usuarios', mode: applyUmask(0o666, umask) },
+      permissions: { owner: ctx.user, group: ctx.group || 'usuarios', mode: applyUmask(0o666, umask) },
       inode: existing?.inode ?? getNextInode(),
       content,
       mtime: now, atime: now, ctime: now,
@@ -207,12 +238,14 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
     const store = get();
     if (findNode(store.vfs, path)) return true;
     const vfs = store.vfs;
+    const ctx = getCtx(get);
+    if (!parentWritable(vfs, path, ctx)) return false;
     const umask = (get() as unknown as { umask?: string }).umask ?? '0022';
     const now = Date.now();
     const node: VFSNode = {
       name: basename(path),
       type: 'd',
-      permissions: { owner: 'usuario', group: 'usuarios', mode: applyUmask(0o777, umask) },
+      permissions: { owner: ctx.user, group: ctx.group || 'usuarios', mode: applyUmask(0o777, umask) },
       inode: getNextInode(),
       children: {},
       mtime: now, atime: now, ctime: now,
@@ -224,10 +257,16 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
 
   copyNode: (src: string, dest: string) => {
     const vfs = get().vfs;
+    const ctx = getCtx(get);
     const source = findNode(vfs, src);
     if (!source) return false;
     const destExisting = findNode(vfs, dest);
     if (isImmutable(destExisting)) return false;
+    if (destExisting) {
+      if (!canWritePerms(destExisting.permissions, ctx)) return false;
+    } else {
+      if (!parentWritable(vfs, dest, ctx)) return false;
+    }
     const ok = setNodeInTree(vfs, dest, cloneNode(source));
     if (ok) { set({ vfs: { ...vfs } }); persistVFS(vfs); }
     return ok;
@@ -235,11 +274,18 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
 
   moveNode: (src: string, dest: string) => {
     const vfs = get().vfs;
+    const ctx = getCtx(get);
     const source = findNode(vfs, src);
     if (!source) return false;
     if (source.attributes?.includes('i') || source.attributes?.includes('a')) return false;
+    if (!parentWritable(vfs, src, ctx)) return false;
     const destExisting = findNode(vfs, dest);
     if (isImmutable(destExisting)) return false;
+    if (destExisting) {
+      if (!canWritePerms(destExisting.permissions, ctx)) return false;
+    } else {
+      if (!parentWritable(vfs, dest, ctx)) return false;
+    }
     const cloned = cloneNode(source);
     if (!setNodeInTree(vfs, dest, cloned)) return false;
     if (!removeNodeFromTree(vfs, src)) return false;

@@ -2,7 +2,9 @@ import type { CommandOutput } from '../types';
 import { parsePipeline, type ParsedCommand } from './parser';
 import { commandRegistry } from './commands';
 import { useTerminalStore } from '../store/useTerminalStore';
-import { resolvePath, canWrite, basename } from '../utils';
+import { resolvePath, basename, dirname } from '../utils';
+import { accessCtx } from './access';
+import { canWritePerms } from '../utils/permissions';
 import { expandText, defaultVars, expandGlobs, confirmQueue } from './expansion';
 import { runScriptText } from './script/interpreter';
 
@@ -420,14 +422,25 @@ function applyRedirect(cmd: ParsedCommand, result: CommandOutput): CommandOutput
   const store = useTerminalStore.getState();
   const resolved = resolvePath(store.cwd, cmd.redirect.target);
   const target = store.getNode(resolved);
+  const ctx = accessCtx();
 
   const blocked = targetBlockedForWrite(resolved, cmd.redirect.type);
   if (blocked) {
     return { ...result, stdout: '', stderr: blocked, exitCode: 1 };
   }
 
-  if (target && !canWrite(target.permissions, store.user)) {
-    return { ...result, stdout: '', stderr: `${cmd.redirect.target}: Permission denied`, exitCode: 1 };
+  if (target) {
+    if (!canWritePerms(target.permissions, ctx)) {
+      return { ...result, stdout: '', stderr: `${cmd.redirect.target}: Permission denied`, exitCode: 1 };
+    }
+  } else {
+    const parent = store.getNode(dirname(resolved));
+    if (!parent) {
+      return { ...result, stdout: '', stderr: `${cmd.redirect.target}: No such file or directory`, exitCode: 1 };
+    }
+    if (!canWritePerms(parent.permissions, ctx)) {
+      return { ...result, stdout: '', stderr: `${cmd.redirect.target}: Permission denied`, exitCode: 1 };
+    }
   }
 
   const ok = cmd.redirect.type === '>>'

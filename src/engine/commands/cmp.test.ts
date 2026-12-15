@@ -44,7 +44,7 @@ describe('cmp', () => {
 
   it('missing file fails', () => {
     const r = cmp.execute(['noexiste.txt', 'b.txt'], ['-l']);
-    expect(r.exitCode).toBe(1);
+    expect(r.exitCode).toBe(2);
     expect(r.stderr).toContain('no se puede abrir');
   });
 });

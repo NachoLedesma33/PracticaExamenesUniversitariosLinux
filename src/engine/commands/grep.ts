@@ -2,6 +2,7 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -83,11 +84,24 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
 
   const runTargets = (targets: string[], displayNames?: string[]): { stdout: string; stderr: string; exitCode: number } => {
     const out: string[] = [];
+    const errs: string[] = [];
     let total = 0;
     targets.forEach((file, ti) => {
       const display = displayNames?.[ti] ?? file;
-      const content = store.readFile(file);
-      if (content === null) return;
+      const node = store.getNode(file);
+      if (!node) {
+        errs.push(`grep: ${display}: No existe el archivo o el directorio`);
+        return;
+      }
+      if (node.type === 'd') {
+        errs.push(`grep: ${display}: Es un directorio`);
+        return;
+      }
+      if (!canRead(node.permissions)) {
+        errs.push(`grep: ${display}: Permission denied`);
+        return;
+      }
+      const content = node.content ?? '';
       const prefix = targets.length > 1 || recursive ? `${display}:` : opts.lineNumber && targets.length > 1 ? `${display}:` : '';
       const withLine = opts.lineNumber ? (targets.length > 1 ? `${display}:` : '') : prefix;
       void withLine;
@@ -101,13 +115,14 @@ function grepImpl(args: string[], flags: string[], stdin: string | undefined, pr
         out.push(...res.lines);
       }
     });
-    if (opts.quiet) return { stdout: '', stderr: '', exitCode: total > 0 ? 0 : 1 };
-    return { stdout: out.join('\n') + (out.length ? '\n' : ''), stderr: '', exitCode: total === 0 ? 1 : 0 };
+    if (opts.quiet) return { stdout: '', stderr: errs.join('\n'), exitCode: errs.length > 0 ? 2 : (total > 0 ? 0 : 1) };
+    return { stdout: out.join('\n') + (out.length ? '\n' : ''), stderr: errs.join('\n'), exitCode: errs.length > 0 ? 2 : (total === 0 ? 1 : 0) };
   };
 
   if (files.length === 0 && recursive) {
     const targets = findAllFiles(store.cwd, store);
-    return runTargets(targets);
+    const rel = (p: string) => p.startsWith(store.cwd + '/') ? p.slice(store.cwd.length + 1) : (p === store.cwd ? '.' : p);
+    return runTargets(targets, targets.map(rel));
   }
 
   if (files.length === 0) {

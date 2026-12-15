@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
 
 export const less: CommandHandler = {
   name: 'less',
@@ -12,10 +13,13 @@ export const less: CommandHandler = {
 
     const store = useTerminalStore.getState();
     const resolved = resolvePath(store.cwd, args[0]);
-    const content = store.readFile(resolved);
-    if (content === null) {
+    const node = store.getNode(resolved);
+    if (!node) {
       return { stdout: '', stderr: `less: ${args[0]}: No existe el archivo`, exitCode: 1 };
     }
+    if (node.type === 'd') return { stdout: '', stderr: `less: ${args[0]}: Es un directorio`, exitCode: 1 };
+    if (!canRead(node.permissions)) return { stdout: '', stderr: `less: ${args[0]}: Permission denied`, exitCode: 1 };
+    const content = node.content ?? '';
     return { stdout: content + '\n(END)\n', stderr: '', exitCode: 0 };
   },
 };

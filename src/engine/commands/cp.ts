@@ -42,7 +42,7 @@ export const cp: CommandHandler = {
       }
 
       if (!store.copyNode(srcResolved, destPath)) {
-        return { stdout: '', stderr: `cp: no se pudo copiar '${src}'`, exitCode: 1 };
+        return { stdout: '', stderr: `cp: no se puede copiar '${src}': Permission denied`, exitCode: 1 };
       }
     }
 

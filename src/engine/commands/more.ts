@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, missingFileOutput } from '../../utils';
+import { canRead } from '../access';
 
 const DEFAULT_LINES_PER_PAGE = 20;
 
@@ -35,8 +36,8 @@ export const more: CommandHandler = {
     } else if (parsedArgs.length > 0) {
       const store = useTerminalStore.getState();
       const resolved = resolvePath(store.cwd, parsedArgs[0]);
-      content = store.readFile(resolved);
-      if (content === null) {
+      const node = store.getNode(resolved);
+      if (!node) {
         return missingFileOutput('more',
           `more: no se puede abrir '${parsedArgs[0]}'`,
           `abcd\n` +
@@ -46,6 +47,9 @@ export const more: CommandHandler = {
           `qrst\n`,
           `Creá el archivo primero: echo "contenido" > ${parsedArgs[0]}`);
       }
+      if (node.type === 'd') return { stdout: '', stderr: `more: ${parsedArgs[0]}: Es un directorio`, exitCode: 1 };
+      if (!canRead(node.permissions)) return { stdout: '', stderr: `more: ${parsedArgs[0]}: Permission denied`, exitCode: 1 };
+      content = node.content ?? '';
     }
 
     if (content === null) {

@@ -25,28 +25,30 @@ export const mkdir: CommandHandler = {
       if (parent) {
         const parts = resolved.split('/').filter(Boolean);
         let currentPath = '';
-        let success = true;
         for (let i = 0; i < parts.length; i++) {
           currentPath += '/' + parts[i];
           if (!store.nodeExists(currentPath)) {
             if (!store.createDir(currentPath)) {
-              results.push(`mkdir: no se puede crear el directorio '${arg}'`);
-              success = false;
+              const pdir = currentPath.split('/').slice(0, -1).join('/') || '/';
+              const pnode = store.getNode(pdir);
+              results.push(pnode
+                ? `mkdir: no se puede crear el directorio '${arg}': Permission denied`
+                : `mkdir: no se puede crear el directorio '${arg}': No existe el archivo o el directorio`);
               break;
             }
           }
         }
-        if (success) results.push('');
       } else {
         const parentDir = dirname(resolved);
         if (!store.nodeExists(parentDir)) {
-          results.push(`mkdir: no se puede crear el directorio '${arg}': El directorio padre no existe`);
+          results.push(`mkdir: no se puede crear el directorio '${arg}': No existe el archivo o el directorio`);
           continue;
         }
-        if (store.createDir(resolved)) {
-          results.push('');
-        } else {
-          results.push(`mkdir: no se puede crear el directorio '${arg}'`);
+        if (!store.createDir(resolved)) {
+          const parentNode = store.getNode(parentDir);
+          results.push(parentNode
+            ? `mkdir: no se puede crear el directorio '${arg}': Permission denied`
+            : `mkdir: no se puede crear el directorio '${arg}': No existe el archivo o el directorio`);
         }
       }
     }

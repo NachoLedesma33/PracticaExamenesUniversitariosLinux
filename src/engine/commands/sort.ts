@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
 
 function parseKeySpec(s: string): { field: number; numeric: boolean; reverse: boolean; fold: boolean } {
   const match = s.match(/^(\d+)?([a-z]*)/);
@@ -63,10 +64,13 @@ export const sortCmd: CommandHandler = {
     let content: string | null = null;
     if (filePaths.length > 0) {
       const resolved = resolvePath(store.cwd, filePaths[0]);
-      content = store.readFile(resolved);
-      if (content === null) {
+      const node = store.getNode(resolved);
+      if (!node) {
         return { stdout: '', stderr: `sort: ${filePaths[0]}: No existe el archivo`, exitCode: 1 };
       }
+      if (node.type === 'd') return { stdout: '', stderr: `sort: read failed: ${filePaths[0]}: Es un directorio`, exitCode: 2 };
+      if (!canRead(node.permissions)) return { stdout: '', stderr: `sort: ${filePaths[0]}: Permission denied`, exitCode: 2 };
+      content = node.content ?? '';
     } else if (stdin !== undefined) {
       content = stdin;
     }

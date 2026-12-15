@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
 
 const VALUE_TESTS: Record<string, RegExp> = {
   '-f': /^[\d,\-]+$/,
@@ -121,9 +122,11 @@ export const cut: CommandHandler = {
       text = stdin;
     } else {
       const resolved = resolvePath(store.cwd, rest[0]);
-      const content = store.readFile(resolved);
-      if (content === null) return { stdout: '', stderr: `cut: ${rest[0]}: No existe el archivo`, exitCode: 1 };
-      text = content;
+      const node = store.getNode(resolved);
+      if (!node) return { stdout: '', stderr: `cut: ${rest[0]}: No existe el archivo`, exitCode: 1 };
+      if (node.type === 'd') return { stdout: '', stderr: `cut: ${rest[0]}: Es un directorio`, exitCode: 1 };
+      if (!canRead(node.permissions)) return { stdout: '', stderr: `cut: ${rest[0]}: Permission denied`, exitCode: 1 };
+      text = node.content ?? '';
     }
 
     const lines = text.split('\n');

@@ -40,43 +40,88 @@ export function parseMode(mode: string): string {
 }
 
 export function modeToOctal(mode: string): number {
-  const triples = [mode.slice(0, 3), mode.slice(3, 6), mode.slice(6, 9)];
-  return triples.reduce((acc, t) => {
-    const v = (t.includes('r') ? 4 : 0) + (t.includes('w') ? 2 : 0) + (t.includes('x') || t.includes('s') || t.includes('t') ? 1 : 0);
-    return (acc << 3) | v;
-  }, 0);
+  let octal = 0;
+  for (let i = 0; i < 3; i++) {
+    const triad = mode.slice(i * 3, i * 3 + 3);
+    let val = 0;
+    if (triad[0] !== '-') val += 4;
+    if (triad[1] !== '-') val += 2;
+    if (triad[2] !== '-' && triad[2] !== 'S' && triad[2] !== 'T') val += 1;
+    octal = octal * 8 + val;
+  }
+  return octal;
 }
 
-export function octalToMode(n: number): string {
-  return [n >> 6 & 7, n >> 3 & 7, n & 7].map(d => {
-    return (d & 4 ? 'r' : '-') + (d & 2 ? 'w' : '-') + (d & 1 ? 'x' : '-');
-  }).join('');
+export function octalToMode(octal: number): string {
+  const digits = octal.toString(8).padStart(3, '0').slice(-3);
+  return parseMode(digits);
 }
 
-/** Modo resultante de crear un archivo/dir con `base` (0o666/0o777) y la umask dada. */
-export function applyUmask(base: number, umask: string): string {
-  const mask = parseInt(umask.replace(/^0+/, '') || '0', 8);
-  const valid = Number.isFinite(mask) && mask >= 0 && mask <= 0o777 ? mask : 0o022;
-  return octalToMode(base & ~valid);
+export function formatModeLine(type: string, mode: string): string {
+  const chars = mode.split('');
+  if (mode[2] === 's') chars[2] = 'x';
+  if (mode[2] === 'S') chars[2] = '-';
+  if (mode[5] === 's') chars[5] = 'x';
+  if (mode[5] === 'S') chars[5] = '-';
+  if (mode[8] === 't') chars[8] = 'x';
+  if (mode[8] === 'T') chars[8] = '-';
+  return type + chars.join('');
 }
 
-export function formatModeLine(perms: VFSPermissions): string {
-  return `${perms.mode} ${perms.owner} ${perms.group}`;
+export function applyUmask(baseMode: number, umask: string): string {
+  const umaskNum = parseInt(umask, 8) || 0;
+  const result = baseMode & (~umaskNum & 0o777);
+  return octalToMode(result);
 }
 
+export interface AccessCtx {
+  user: string;
+  /** gid primario o efectivo (nombre). */
+  group: string;
+  /** Nombres de grupos a los que pertenece el usuario (incluye primario/efectivo). */
+  groups: string[];
+}
+
+function triadFor(perms: VFSPermissions, ctx: AccessCtx): string {
+  const m = perms.mode;
+  if (ctx.user === 'root') return m.slice(0, 3); // root usa bits de owner para decidir exec
+  if (perms.owner === ctx.user) return m.slice(0, 3);
+  const inGroup = perms.group === ctx.group || ctx.groups.includes(perms.group);
+  if (inGroup) return m.slice(3, 6);
+  return m.slice(6, 9);
+}
+
+export function canReadPerms(perms: VFSPermissions, ctx: AccessCtx): boolean {
+  if (ctx.user === 'root') return true;
+  const triad = triadFor(perms, ctx);
+  return triad[0] === 'r';
+}
+
+export function canWritePerms(perms: VFSPermissions, ctx: AccessCtx): boolean {
+  if (ctx.user === 'root') return true;
+  const triad = triadFor(perms, ctx);
+  return triad[1] === 'w';
+}
+
+export function canExecPerms(perms: VFSPermissions, ctx: AccessCtx): boolean {
+  const triad = triadFor(perms, ctx);
+  if (ctx.user === 'root') {
+    // root puede ejecutar si cualquier clase tiene bit de ejecucion
+    const m = perms.mode;
+    return /[xst]/.test(m);
+  }
+  return triad[2] === 'x' || triad[2] === 's' || triad[2] === 't' || triad[2] === 'S' || triad[2] === 'T';
+}
+
+/** Compat: owner-vs-other (sin grupos). Usado por tests/legacy; preferir *Perms. */
 export function canRead(perms: VFSPermissions, user: string): boolean {
-  if (user === perms.owner) return perms.mode[0] === 'r';
-  return perms.mode[3] === 'r' || perms.mode[6] === 'r';
+  return canReadPerms(perms, { user, group: '', groups: [] });
 }
 
 export function canWrite(perms: VFSPermissions, user: string): boolean {
-  if (user === perms.owner) return perms.mode[1] === 'w';
-  return perms.mode[4] === 'w' || perms.mode[7] === 'w';
+  return canWritePerms(perms, { user, group: '', groups: [] });
 }
 
 export function canExecute(perms: VFSPermissions, user: string): boolean {
-  // 's'/'S' (setuid/setgid) y 't'/'T' (sticky) ocupan el slot de ejecución.
-  const exec = (c: string | undefined) => c === 'x' || c === 's' || c === 't';
-  if (user === perms.owner) return exec(perms.mode[2]);
-  return exec(perms.mode[5]) || exec(perms.mode[8]);
+  return canExecPerms(perms, { user, group: '', groups: [] });
 }

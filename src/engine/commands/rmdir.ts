@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
-import { resolvePath } from '../../utils';
+import { resolvePath, dirname } from '../../utils';
+import { canWrite } from '../access';
 
 export const rmdir: CommandHandler = {
   name: 'rmdir',
@@ -22,7 +23,12 @@ export const rmdir: CommandHandler = {
       if (entries && entries.length > 0) {
         return { stdout: '', stderr: `rmdir: no se puede eliminar '${arg}': El directorio no está vacío`, exitCode: 1 };
       }
-      store.removeNode(resolved);
+      const parentNode = store.getNode(dirname(resolved));
+      if (parentNode && !canWrite(parentNode.permissions)) {
+        return { stdout: '', stderr: `rmdir: no se puede eliminar '${arg}': Permission denied`, exitCode: 1 };
+      }
+      const ok = store.removeNode(resolved);
+      if (!ok) return { stdout: '', stderr: `rmdir: no se puede eliminar '${arg}': Permission denied`, exitCode: 1 };
     }
     return { stdout: '', stderr: '', exitCode: 0 };
   },

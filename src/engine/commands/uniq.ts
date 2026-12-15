@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
 
 export const uniq: CommandHandler = {
   name: 'uniq',
@@ -16,11 +17,13 @@ export const uniq: CommandHandler = {
       text = stdin;
     } else {
       const resolved = resolvePath(store.cwd, args[0]);
-      const content = store.readFile(resolved);
-      if (content === null) {
+      const node = store.getNode(resolved);
+      if (!node) {
         return { stdout: '', stderr: `uniq: ${args[0]}: No existe el archivo`, exitCode: 1 };
       }
-      text = content;
+      if (node.type === 'd') return { stdout: '', stderr: `uniq: ${args[0]}: Es un directorio`, exitCode: 1 };
+      if (!canRead(node.permissions)) return { stdout: '', stderr: `uniq: ${args[0]}: Permission denied`, exitCode: 1 };
+      text = node.content ?? '';
     }
 
     const lines = text.split('\n');

@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
 
 export const cmp: CommandHandler = {
   name: 'cmp',
@@ -14,15 +15,16 @@ export const cmp: CommandHandler = {
     const file1 = resolvePath(store.cwd, args[0]);
     const file2 = resolvePath(store.cwd, args[1]);
 
-    const content1 = store.readFile(file1);
-    const content2 = store.readFile(file2);
-
-    if (content1 === null) {
-      return { stdout: '', stderr: `cmp: no se puede abrir '${args[0]}'`, exitCode: 1 };
-    }
-    if (content2 === null) {
-      return { stdout: '', stderr: `cmp: no se puede abrir '${args[1]}'`, exitCode: 1 };
-    }
+    const n1 = store.getNode(file1);
+    const n2 = store.getNode(file2);
+    if (!n1) return { stdout: '', stderr: `cmp: no se puede abrir '${args[0]}'`, exitCode: 2 };
+    if (!n2) return { stdout: '', stderr: `cmp: no se puede abrir '${args[1]}'`, exitCode: 2 };
+    if (n1.type === 'd') return { stdout: '', stderr: `cmp: ${args[0]}: Es un directorio`, exitCode: 2 };
+    if (n2.type === 'd') return { stdout: '', stderr: `cmp: ${args[1]}: Es un directorio`, exitCode: 2 };
+    if (!canRead(n1.permissions)) return { stdout: '', stderr: `cmp: ${args[0]}: Permission denied`, exitCode: 2 };
+    if (!canRead(n2.permissions)) return { stdout: '', stderr: `cmp: ${args[1]}: Permission denied`, exitCode: 2 };
+    const content1 = n1.content ?? '';
+    const content2 = n2.content ?? '';
 
     const minLen = Math.min(content1.length, content2.length);
     const diffs: number[] = [];

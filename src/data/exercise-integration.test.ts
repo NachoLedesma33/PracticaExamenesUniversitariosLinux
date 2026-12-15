@@ -18,6 +18,8 @@ function loadChallenge(id: string) {
   const ch = all.find(c => c.id === id);
   if (!ch) throw new Error(`Challenge ${id} not found`);
   const store = useTerminalStore.getState();
+  store.setUser('usuario');
+  store.setCwd('/home/usuario');
   store.importChallenges([ch]);
   store.setCurrentChallenge(ch.id);
   if (ch.initialState) {

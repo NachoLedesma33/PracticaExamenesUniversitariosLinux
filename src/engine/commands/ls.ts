@@ -1,6 +1,7 @@
 import type { CommandHandler, VFSNode } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, missingFileOutput } from '../../utils';
+import { canRead } from '../access';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -137,6 +138,9 @@ export const ls: CommandHandler = {
         output += line + '\n';
         firstSection = false;
         continue;
+      }
+      if (!canRead(node.permissions)) {
+        return { stdout: output, stderr: `ls: no se puede abrir el directorio '${arg}': Permission denied`, exitCode: 1 };
       }
       if (!firstSection) output += '\n';
       output += listOneDir(resolved, arg);
