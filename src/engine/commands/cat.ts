@@ -4,6 +4,13 @@ import { resolvePath } from '../../utils';
 import { canRead } from '../access';
 import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
+function numberLines(text: string): string {
+  const lines = text.split('\n');
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  const numbered = lines.map((line, i) => `${(i + 1).toString().padStart(6)}  ${line}`).join('\n');
+  return text.endsWith('\n') && lines.length > 0 ? numbered + '\n' : numbered;
+}
+
 export const cat: CommandHandler = {
   name: 'cat',
   execute: (args, flags, stdin) => {
@@ -11,7 +18,7 @@ export const cat: CommandHandler = {
       const showNumbers = flags.includes('-n');
       let result = stdin;
       if (showNumbers) {
-        result = result.split('\n').map((line, i) => `${(i + 1).toString().padStart(6)}  ${line}`).join('\n');
+        result = numberLines(stdin);
       }
       if (!result.endsWith('\n')) result += '\n';
       return { stdout: result, stderr: '', exitCode: 0 };
@@ -45,7 +52,7 @@ export const cat: CommandHandler = {
       }
       let result = node.content ?? '';
       if (showNumbers) {
-        result = result.split('\n').map((line, i) => `${(i + 1).toString().padStart(6)}  ${line}`).join('\n');
+        result = numberLines(result);
       }
       outputs.push(result);
     }
