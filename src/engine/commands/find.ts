@@ -1,7 +1,8 @@
 import type { CommandHandler, VFSNode } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import type { StoreType } from '../../store/useTerminalStore';
-import { resolvePath } from '../../utils';
+import { resolvePath, dirname } from '../../utils';
+import { canWrite } from '../access';
 import { executeCommand } from '../executor';
 import { globToRegExp } from '../expansion';
 
@@ -189,6 +190,8 @@ export const find: CommandHandler = {
     const positional: string[] = [];
     const opts: FindOpts = { typeFilters: [] };
     let lsFlag = false;
+    let deleteFlag = false;
+    let printFlag = false;
     let execCmd: string[] | undefined;
     let orMode = false;
     let secondType: string | undefined;
@@ -221,7 +224,9 @@ export const find: CommandHandler = {
         case '-empty': opts.emptyFilter = true; break;
         case '-o': case '-or': orMode = true; break;
         case '-ls': lsFlag = true; break;
-        case '-print': case '-print0': break;
+        case '-delete': deleteFlag = true; break;
+        case '-print': printFlag = true; break;
+        case '-print0': break;
         case '-exec': case '-execdir': {
           const parts: string[] = [];
           i++;
@@ -273,6 +278,48 @@ export const find: CommandHandler = {
       const seen = new Set(results);
       for (const r of extra) if (!seen.has(r)) { results.push(r); seen.add(r); }
       results.sort();
+    }
+
+    // Fase 5: -delete (implica -depth en GNU): elimina los resultados de
+    // adentro hacia afuera, sin imprimirlos (salvo -print explícito).
+    // Directorios solo si quedaron vacíos; permisos/inmutables como rm.
+    if (deleteFlag) {
+      const deleteErrors: string[] = [...startErrors];
+      const printed: string[] = [];
+      let delExit = exitCode;
+      for (const f of [...results].reverse()) {
+        const node = store.getNode(f);
+        if (!node) continue;
+        if (printFlag) printed.push(f);
+        if (node.type === 'd') {
+          const entries = store.listDir(f);
+          if (entries && entries.length > 0) {
+            deleteErrors.push(`find: no se puede eliminar '${f}': El directorio no está vacío`);
+            delExit = 1;
+            continue;
+          }
+        }
+        const parent = store.getNode(dirname(f));
+        if (node.attributes?.includes('i') || node.attributes?.includes('a')) {
+          deleteErrors.push(`find: no se puede eliminar '${f}': Operation not permitted`);
+          delExit = 1;
+          continue;
+        }
+        if (parent && !canWrite(parent.permissions)) {
+          deleteErrors.push(`find: no se puede eliminar '${f}': Permission denied`);
+          delExit = 1;
+          continue;
+        }
+        if (!store.removeNode(f)) {
+          deleteErrors.push(`find: no se puede eliminar '${f}': Operation not permitted`);
+          delExit = 1;
+        }
+      }
+      return {
+        stdout: printed.map((p) => p + '\n').join(''),
+        stderr: deleteErrors.join('\n'),
+        exitCode: delExit,
+      };
     }
 
     if (execCmd && results.length > 0) {

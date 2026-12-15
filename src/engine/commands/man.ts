@@ -269,8 +269,40 @@ const manPages: Record<string, ManPage> = {
       { flag: '-maxdepth/-mindepth N', desc: 'Limita la profundidad de búsqueda' },
       { flag: '-empty', desc: 'Archivos regulares vacíos o directorios sin entradas' },
       { flag: '-o', desc: 'Operador OR: segunda condición (ej: -type p -o -type s)' },
+      { flag: '-delete', desc: 'Elimina cada resultado encontrado (de adentro hacia afuera; los directorios solo si quedan vacíos) y no los lista' },
+      { flag: '-print', desc: 'Imprime cada resultado (con -delete, permite ver qué se borró)' },
     ],
-    examples: ['find . -name "*.txt"', 'find / -type f -perm 755', 'find . -exec ls -l {} \\;', 'find /dev -type c -name "tty*"', 'find /tmp -type p -o -type s', 'find /home -maxdepth 2 -type f -mtime -7'],
+    examples: ['find . -name "*.txt"', 'find / -type f -perm 755', 'find . -exec ls -l {} \\;', 'find /dev -type c -name "tty*"', 'find /tmp -type p -o -type s', 'find /home -maxdepth 2 -type f -mtime -7', 'find . -name "*.tmp" -delete'],
+    seeAlso: ['ls', 'sed', 'xargs'],
+  },
+  sed: {
+    name: 'sed', section: '1', synopsis: 'sed [OPCIONES] SCRIPT [ARCHIVO]...',
+    description: 'Editor de flujo línea a línea: lee el script y aplica sus comandos (sustituir, eliminar, imprimir...) a cada línea de la entrada o de los archivos. Sin archivo lee de stdin (útil en pipelines).',
+    options: [
+      { flag: '-i[.SUF]', desc: 'Edita el archivo en el lugar en vez de imprimir; con sufijo (ej: -i.bak) deja una copia de seguridad' },
+      { flag: '-n', desc: 'Suprime la impresión automática (útil con el comando p)' },
+      { flag: '-E / -r', desc: 'Expresión regular extendida: ( ) | + ? { } son operadores (en BRE van escapados \\( \\))' },
+      { flag: '-e SCRIPT', desc: 'Agrega un script (repetible; se concatenan)' },
+      { flag: '-f ARCHIVO', desc: 'Lee el script desde un archivo' },
+    ],
+    examples: ["sed 's/foo/bar/' archivo.txt", "sed -i 's/foo/bar/g' archivo.txt", "sed -i.bak 's/error/ok/' log.txt", "sed -n '/error/p' log.txt", "sed '2d' archivo.txt", "sed -E 's/[0-9]+/N/' datos.txt"],
+    seeAlso: ['grep', 'awk', 'xargs'],
+  },
+  xargs: {
+    name: 'xargs', section: '1', synopsis: 'xargs [OPCIONES] [COMANDO [ARGS]]',
+    description: 'Construye y ejecuta comandos desde la entrada estándar: lee ítems separados por espacios (o por el delimitador elegido) y los agrega como argumentos del comando indicado (por defecto, echo). Ideal para combinar con find: find . -name "*.txt" | xargs rm',
+    options: [
+      { flag: '-n N', desc: 'Ejecutar como máximo N argumentos por invocación' },
+      { flag: '-I STR', desc: 'Reemplazar STR en el comando por cada línea de entrada (ej: -I {} cp {} {}.bak)' },
+      { flag: '-0', desc: 'Ítems separados por NUL en vez de por espacios (seguro con nombres con espacios)' },
+      { flag: '-d DELIM', desc: 'Separar ítems por el carácter indicado (ej: -d "\\n" una línea por ítem)' },
+      { flag: '-r', desc: 'No ejecutar el comando si la entrada está vacía' },
+      { flag: '-t', desc: 'Mostrar el comando construido en stderr antes de ejecutarlo' },
+      { flag: '-L N / -s N', desc: 'Máximo N líneas / N caracteres por invocación' },
+      { flag: '-a ARCHIVO', desc: 'Leer los ítems desde un archivo en vez de stdin' },
+    ],
+    examples: ["find . -name '*.log' | xargs rm", "ls | xargs -n1 echo", "find . -name '*.txt' | xargs -I {} cp {} {}.bak"],
+    seeAlso: ['find', 'sed'],
   },
   which: {
     name: 'which', section: '1', synopsis: 'which COMANDO...',
@@ -1293,7 +1325,7 @@ Visualización:
   cat, head, tail, less, more, wc
 
 Filtros y procesamiento:
-  grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, printf, awk, test, [
+  grep, egrep, fgrep, sort, uniq, cut, tr, tee, echo, printf, awk, sed, xargs, test, [
 
 Comparación de archivos:
   diff, cmp

@@ -16,6 +16,10 @@ import type { CommandOutput } from '../types';
  * (texto), dd/awk/env/export/set (asignaciones/programa), bash/sh/source/.
  * (runners de scripts), editores/paginadores, mail/wall/write/mesg (mensaje),
  * man/help (tema), cd/umask (operando). Su semántica ya se valida adentro.
+ * Fase 5: sed (el script y `-i.sufijo` no se parten como flags normales:
+ * el parser entrega `-i`, `-.`, `-b`... y el handler reconstruye el
+ * sufijo) y xargs (wrapper: las flags posteriores al comando interno son
+ * de ese comando, p. ej. `xargs ls -l`).
  */
 export interface FlagSpec {
   /** Letras cortas válidas (sin el guión). */

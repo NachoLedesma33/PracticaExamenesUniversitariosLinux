@@ -166,6 +166,7 @@ const BIN: VFSNode = d('bin', {
   'uname': f('uname', '[binario simulado]'),
   'who': f('who', '[binario simulado]'),
   'whoami': f('whoami', '[binario simulado]'),
+  'xargs': f('xargs', '[binario simulado]'),
   'tr': f('tr', '[binario simulado]'),
   'egrep': f('egrep', '[binario simulado]'),
   'fgrep': f('fgrep', '[binario simulado]'),
