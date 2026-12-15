@@ -20,6 +20,15 @@ export const chsh: CommandHandler = {
     if (!shell && sFlag) shell = sFlag.slice(2);
     if (!shell) return { stdout: '', stderr: 'chsh: falta el shell (use -s shell)', exitCode: 1 };
 
+    // Una shell válida debe estar listada en /etc/shells (salvo root, como en GNU).
+    const shellsContent = store.readFile('/etc/shells');
+    if (shellsContent && store.user !== 'root') {
+      const shells = shellsContent.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (!shells.includes(shell)) {
+        return { stdout: '', stderr: `chsh: el shell '${shell}' no está en /etc/shells`, exitCode: 1 };
+      }
+    }
+
     const username = rest[0] ?? store.user;
     const node = store.getNode('/etc/passwd');
     if (!node) return { stdout: '', stderr: 'chsh: no se puede acceder a /etc/passwd', exitCode: 1 };

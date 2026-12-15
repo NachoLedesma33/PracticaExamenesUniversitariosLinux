@@ -72,7 +72,7 @@ export const FLAG_SPECS: Record<string, FlagSpec> = {
   chmod: { shorts: 'R', longs: ['--recursive'] },
   chown: { shorts: 'R', longs: ['--recursive'] },
   chgrp: { shorts: 'R', longs: ['--recursive'] },
-  chattr: { shorts: 'Rr' },
+  chattr: { shorts: 'Rria' },
   lsattr: { shorts: 'Rrd' },
 
   // procesos / sistema

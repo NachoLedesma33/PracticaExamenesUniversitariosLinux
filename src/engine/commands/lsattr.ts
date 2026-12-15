@@ -15,16 +15,27 @@ export const lsattr: CommandHandler = {
   name: 'lsattr',
   execute: (args, flags) => {
     const store = useTerminalStore.getState();
-    const targets = args.length > 0 ? args : [store.cwd];
     const recursive = flags.includes('-R') || flags.includes('-r');
     const lines: string[] = [];
 
-    const emit = (path: string, node: VFSNode) => {
-      lines.push(`${formatAttrs(node)} ${path}`);
+    // Sin argumentos lista las entradas del directorio actual (como GNU lsattr).
+    if (args.length === 0) {
+      for (const e of store.listDir(store.cwd) ?? []) {
+        const child = store.getNode(store.cwd === '/' ? `/${e}` : `${store.cwd}/${e}`);
+        if (child) lines.push(`${formatAttrs(child)} ${e}`);
+      }
+      return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: '', exitCode: 0 };
+    }
+
+    const targets = args;
+
+    const emit = (absPath: string, displayPath: string, node: VFSNode) => {
+      lines.push(`${formatAttrs(node)} ${displayPath}`);
       if (recursive && node.type === 'd') {
-        for (const e of store.listDir(path) ?? []) {
-          const child = store.getNode(`${path === '/' ? '' : path}/${e}`);
-          if (child) emit(`${path === '/' ? '' : path}/${e}`, child);
+        for (const e of store.listDir(absPath) ?? []) {
+          const childAbs = absPath === '/' ? `/${e}` : `${absPath}/${e}`;
+          const child = store.getNode(childAbs);
+          if (child) emit(childAbs, displayPath === '/' ? `/${e}` : `${displayPath}/${e}`, child);
         }
       }
     };
@@ -33,7 +44,7 @@ export const lsattr: CommandHandler = {
       const resolved = resolvePath(store.cwd, t);
       const node = store.getNode(resolved);
       if (!node) return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: `lsattr: ${t}: No existe el archivo o el directorio`, exitCode: 1 };
-      emit(t.startsWith('/') || t.startsWith('.') ? resolved : t, node);
+      emit(resolved, t.startsWith('/') || t.startsWith('.') ? resolved : t, node);
     }
     return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
   },
