@@ -105,6 +105,13 @@ import { id } from './id';
 import { passwd } from './passwd';
 import { sleep } from './sleep';
 import { realpath } from './realpath';
+import { statCmd } from './stat';
+import { fileCmd } from './file';
+import { treeCmd } from './tree';
+import { pstreeCmd } from './pstree';
+import { wCmd } from './w';
+import { ssCmd } from './ss';
+import { dmesgCmd } from './dmesg';
 
 export const commandRegistry: Record<string, CommandHandler> = {};
 
@@ -243,3 +250,10 @@ register(id);
 register(passwd);
 register(sleep);
 register(realpath);
+register(statCmd);
+register(fileCmd);
+register(treeCmd);
+register(pstreeCmd);
+register(wCmd);
+register(ssCmd);
+register(dmesgCmd);

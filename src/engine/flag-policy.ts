@@ -45,6 +45,9 @@ const COMPRESS_SPEC: FlagSpec = {
 export const FLAG_SPECS: Record<string, FlagSpec> = {
   // familia archivos / texto
   ls: { shorts: 'laARitSrdpF', longs: ['--all', '--directory', '--recursive', '--reverse', '--classify', '--color'] },
+  stat: { shorts: 'cL', longs: ['--format', '--dereference'] },
+  file: { shorts: 'bL', longs: ['--brief', '--dereference'] },
+  tree: { shorts: 'adL', patterns: [/^-L\d+$/] },
   cat: { shorts: 'n', longs: ['--number'] },
   cp: { shorts: 'rRif', longs: ['--recursive', '--interactive', '--force'] },
   mv: { shorts: 'if', longs: ['--interactive', '--force'] },
@@ -77,6 +80,8 @@ export const FLAG_SPECS: Record<string, FlagSpec> = {
 
   // procesos / sistema
   ps: { shorts: 'aefulxprt', longs: ['--no-headers'] },
+  pstree: {},
+  ss: { shorts: 'tulnpa' },
   top: { shorts: 'bnp', longs: ['--pid', '--iterations'] },
   kill: { shorts: 'l', patterns: [/^-\d+$/] },
   nice: { shorts: 'n', longs: ['--adjustment'], patterns: [/^-\d+$/, /^-\+\d+$/, /^-n[+-]?\d+$/] },
@@ -88,6 +93,8 @@ export const FLAG_SPECS: Record<string, FlagSpec> = {
   du: { shorts: 'hskmb', longs: ['--human-readable', '--summarize', '--bytes', '--max-depth'] },
   free: { shorts: 'mkgbhtws', longs: ['--bytes', '--giga', '--mega', '--total', '--wide'] },
   uptime: { shorts: 'p' },
+  w: {},
+  dmesg: {},
   mount: { shorts: 'aot' },
   umount: { shorts: 'ar', longs: ['--all', '--recursive'] },
   fdisk: { shorts: 'l', longs: ['--list'] },

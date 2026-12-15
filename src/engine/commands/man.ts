@@ -633,6 +633,76 @@ const manPages: Record<string, ManPage> = {
     ],
     examples: ['vmstat', 'vmstat 4 6', 'vmstat 5 3', 'vmstat 4 9 > infosis'],
   },
+  stat: {
+    name: 'stat', section: '1', synopsis: 'stat [OPCIONES] ARCHIVO...',
+    description: 'Muestra el estado (metadatos) de archivos: tamaño, inodo, permisos, dueño y tiempos. Sin -L, sobre un enlace simbólico muestra el enlace mismo.',
+    options: [
+      { flag: '-c FORMATO', desc: 'Formato a medida: %n nombre, %s tamaño, %F tipo, %a permisos octal, %A permisos, %U dueño, %G grupo, %i inodo' },
+      { flag: '-L', desc: 'Seguir enlaces simbólicos (mostrar el destino)' },
+    ],
+    examples: ['stat notas.txt', "stat -c '%s %n' *.txt", 'stat -L enlace'],
+    seeAlso: ['file', 'ls'],
+  },
+  file: {
+    name: 'file', section: '1', synopsis: 'file [OPCIONES] ARCHIVO...',
+    description: 'Determina el tipo de un archivo por su contenido (magic numbers): texto, script, ejecutable ELF, tar, gzip, zip, directorio o enlace.',
+    options: [
+      { flag: '-L', desc: 'Seguir enlaces simbólicos' },
+    ],
+    examples: ['file /bin/bash', 'file paquete.tar.gz', 'file script.sh'],
+    seeAlso: ['stat', 'ls'],
+  },
+  tree: {
+    name: 'tree', section: '1', synopsis: 'tree [OPCIONES] [DIRECTORIO]',
+    description: 'Muestra un directorio como árbol jerárquico con conectores, y un resumen final de directorios y archivos.',
+    options: [
+      { flag: '-a', desc: 'Mostrar también los archivos ocultos' },
+      { flag: '-d', desc: 'Mostrar solo directorios' },
+      { flag: '-L nivel', desc: 'Descender hasta el nivel indicado' },
+    ],
+    examples: ['tree', 'tree documentos', 'tree -L 2 /home/usuario'],
+    seeAlso: ['ls', 'find'],
+  },
+  pstree: {
+    name: 'pstree', section: '1', synopsis: 'pstree [PID]',
+    description: 'Muestra los procesos en forma de árbol según sus ppid. Con un PID, solo el subárbol de ese proceso.',
+    options: [
+      { flag: 'PID', desc: 'Mostrar el subárbol del proceso indicado' },
+    ],
+    examples: ['pstree', 'pstree 1234'],
+    seeAlso: ['ps', 'top'],
+  },
+  ss: {
+    name: 'ss', section: '8', synopsis: 'ss [OPCIONES]',
+    description: 'Muestra los sockets de red: estado, direcciones locales y remotas, y (con -p) el proceso dueño.',
+    options: [
+      { flag: '-t', desc: 'Solo sockets TCP' },
+      { flag: '-u', desc: 'Solo sockets UDP' },
+      { flag: '-l', desc: 'Solo sockets en escucha' },
+      { flag: '-n', desc: 'Mostrar puertos numéricos (sin resolver nombres de servicio)' },
+      { flag: '-p', desc: 'Mostrar el proceso dueño (como usuario común solo se ven los propios)' },
+    ],
+    examples: ['ss -tlnp', 'ss -n', 'sudo ss -tlnp'],
+    seeAlso: ['ps', 'pstree'],
+  },
+  w: {
+    name: 'w', section: '1', synopsis: 'w [USUARIO]',
+    description: 'Muestra quién está logueado en el sistema, desde cuándo, y qué está ejecutando en cada terminal.',
+    options: [
+      { flag: 'USUARIO', desc: 'Filtrar por usuario' },
+    ],
+    examples: ['w', 'w usuario'],
+    seeAlso: ['who', 'uptime', 'ps'],
+  },
+  dmesg: {
+    name: 'dmesg', section: '8', synopsis: 'dmesg [ARCHIVO]',
+    description: 'Imprime el buffer de mensajes del kernel (arranque, montajes de sistemas de archivos, servicios). Con un archivo, imprime su contenido.',
+    options: [
+      { flag: 'ARCHIVO', desc: 'Leer los mensajes desde un archivo en vez del buffer' },
+    ],
+    examples: ['dmesg', 'dmesg /var/log/dmesg'],
+    seeAlso: ['mount', 'df'],
+  },
   dd: {
     name: 'dd', section: '1', synopsis: 'dd if=ORIGEN of=DESTINO [bs=TAMAÑO] [count=N]',
     description: 'Copia un archivo con conversión y formateo. Se usa para crear archivos de tamaño específico, copias de seguridad, etc.',
@@ -1165,7 +1235,7 @@ Navegación y listado:
   cd, pwd, ls, find, which
 
 Archivos, directorios y enlaces:
-  touch, mkdir, cp, mv, rm, rmdir, ln, realpath
+  touch, mkdir, cp, mv, rm, rmdir, ln, realpath, stat, file, tree
 
 Visualización:
   cat, head, tail, less, more, wc
@@ -1182,7 +1252,7 @@ Seguridad, permisos y usuarios:
   groupadd, groupmod, groupdel, groups, newgrp, id
 
 Sistema:
-  whoami, date, cal, clear, history, uptime
+  whoami, date, cal, clear, history, uptime, w, dmesg
 
 Compresión, empaquetado y división:
   tar, gzip, gunzip, zcat, compress, uncompress, zip, unzip, split
@@ -1192,7 +1262,7 @@ Discos, memoria e impresión:
   lpr, lpq, lprm, lpc, lpstat
 
 Procesos:
-  ps, kill, top, nice, renice, jobs, bg, fg, sleep
+  ps, kill, top, nice, renice, jobs, bg, fg, sleep, pstree, ss
 
 Planificación temporal:
   at, atq, atrm, batch, cron, crontab
