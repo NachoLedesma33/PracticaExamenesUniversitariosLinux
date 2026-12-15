@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { executeCommand } from '../executor';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import { confirmQueue } from '../expansion';
 
 const HOME = '/home/usuario';
 
@@ -10,6 +11,7 @@ beforeEach(() => {
   store.setUser('usuario');
   store.setCwd(HOME);
   store.createFile(`${HOME}/borrable.txt`, 'x');
+  confirmQueue.length = 0;
 });
 
 describe('rm', () => {
@@ -53,5 +55,55 @@ describe('rm', () => {
     const r = executeCommand('rm');
     expect(r.exitCode).toBe(1);
     expect(r.stderr).toContain('rm: falta un operando');
+  });
+});
+
+describe('rm -i (confirmación interactiva)', () => {
+  it("pide confirmación y 's' elimina", () => {
+    const first = executeCommand('rm -i borrable.txt');
+    expect(first.exitCode).toBe(0);
+    expect(first.stdout).toContain("rm: eliminar 'borrable.txt'? ");
+    expect(useTerminalStore.getState().pendingConfirm).not.toBeNull();
+    const ans = executeCommand('s');
+    expect(ans.exitCode).toBe(0);
+    expect(ans.stderr).toBe('');
+    expect(useTerminalStore.getState().nodeExists(`${HOME}/borrable.txt`)).toBe(false);
+  });
+
+  it("'n' conserva el archivo en silencio", () => {
+    executeCommand('rm -i borrable.txt');
+    const ans = executeCommand('n');
+    expect(ans.exitCode).toBe(0);
+    expect(useTerminalStore.getState().nodeExists(`${HOME}/borrable.txt`)).toBe(true);
+  });
+
+  it('padre sin permiso de escritura: usuario denegado, sudo sí elimina', () => {
+    const store = useTerminalStore.getState();
+    store.createDir(`${HOME}/solo-lectura`);
+    store.createFile(`${HOME}/solo-lectura/practica.txt`, 'x');
+    const dir = store.getNode(`${HOME}/solo-lectura`);
+    store.setNode(`${HOME}/solo-lectura`, {
+      ...dir!,
+      permissions: { owner: 'root', group: 'root', mode: 'rwxr-xr-x' },
+    });
+    store.setCwd(`${HOME}/solo-lectura`);
+
+    executeCommand('rm -i practica.txt');
+    const denied = executeCommand('s');
+    expect(denied.exitCode).toBe(1);
+    expect(denied.stderr).toContain('Permission denied');
+    expect(store.nodeExists(`${HOME}/solo-lectura/practica.txt`)).toBe(true);
+
+    executeCommand('sudo rm -i practica.txt');
+    const elevated = executeCommand('y');
+    expect(elevated.exitCode).toBe(0);
+    expect(elevated.stderr).toBe('');
+    expect(store.nodeExists(`${HOME}/solo-lectura/practica.txt`)).toBe(false);
+  });
+
+  it('sudo eleva solo durante el comando: whoami=root y usuario restaurado', () => {
+    expect(executeCommand('sudo whoami').stdout).toBe('root\n');
+    expect(executeCommand('whoami').stdout).toBe('usuario\n');
+    expect(useTerminalStore.getState().user).toBe('usuario');
   });
 });

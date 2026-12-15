@@ -33,6 +33,8 @@ export interface AtJob {
 export interface ConfirmState {
   command: string;
   prompts: string[];
+  /** true si el comando se lanzó con sudo (elevar de nuevo al re-ejecutar). */
+  elevated?: boolean;
 }
 
 export interface SessionData {

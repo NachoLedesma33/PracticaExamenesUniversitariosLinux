@@ -249,8 +249,28 @@ function confirmPromptsFor(cmd: ParsedCommand): string[] | null {
 }
 
 export function executeCommand(input: string, opts: ExecuteOptions = {}): CommandOutput {
-  const depth = opts._depth ?? 0;
   let cmdInput = input.trim();
+  // sudo eleva el usuario efectivo a root SOLO durante este comando
+  // (antes solo se descartaba el token y los permisos seguían siendo del usuario).
+  let elevated = false;
+  while (/^sudo\s+/i.test(cmdInput)) {
+    cmdInput = cmdInput.replace(/^sudo\s+/i, '').trim();
+    elevated = true;
+  }
+  const prevUser = useTerminalStore.getState().user;
+  if (elevated && prevUser !== 'root') {
+    useTerminalStore.getState().setUser('root');
+    try {
+      return executeCommandBody(cmdInput, opts);
+    } finally {
+      useTerminalStore.getState().setUser(prevUser);
+    }
+  }
+  return executeCommandBody(cmdInput, opts);
+}
+
+function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutput {
+  const depth = opts._depth ?? 0;
   if (!cmdInput) {
     return { stdout: '', stderr: '', exitCode: 0 };
   }
@@ -259,16 +279,14 @@ export function executeCommand(input: string, opts: ExecuteOptions = {}): Comman
 
   // Respuesta a un prompt -i pendiente (rm/cp/mv interactivo)
   if (depth === 0 && store.pendingConfirm && !/\s/.test(cmdInput) && /^(s|y|n|sí|si|no|yes)(\.)?$/i.test(cmdInput)) {
-    const confirmation = store.pendingConfirm as { command: string; prompts: string[] };
+    const confirmation = store.pendingConfirm as { command: string; prompts: string[]; elevated?: boolean };
     const yes = /^(s|y|sí|si|yes)/i.test(cmdInput);
     for (let i = 0; i < confirmation.prompts.length; i++) confirmQueue.push(yes ? 's' : 'n');
     store.updateSession?.({ pendingConfirm: null });
-    const result = executeCommand(confirmation.command, { ...opts, _depth: depth + 1 });
+    const result = executeCommand(
+      confirmation.elevated ? `sudo ${confirmation.command}` : confirmation.command,
+      { ...opts, _depth: depth + 1 });
     return result;
-  }
-
-  while (/^sudo\s+/i.test(cmdInput)) {
-    cmdInput = cmdInput.replace(/^sudo\s+/i, '').trim();
   }
 
   if (depth < 8 && !opts.skipStringExpansion) {
@@ -368,7 +386,7 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
     const prompts = confirmPromptsFor(cmd);
     if (prompts && prompts.length > 0 && confirmQueue.length === 0) {
       const store = useTerminalStore.getState();
-      store.updateSession?.({ pendingConfirm: { command: segmentRaw, prompts } });
+      store.updateSession?.({ pendingConfirm: { command: segmentRaw, prompts, elevated: store.user === 'root' } });
       return { stdout: prompts.join('\n') + '\n', stderr: '', exitCode: 0 };
     }
 
