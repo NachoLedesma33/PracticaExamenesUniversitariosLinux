@@ -74,7 +74,10 @@ export const mount: CommandHandler = {
     if (positional.length === 1) {
       // mount /dev/sdc1 -> single-arg form: mount at conventional place handled as listing filter
       const only = mounts.filter((m) => m.source === positional[0] || m.target === resolvePath(store.cwd, positional[0]));
-      const lines = (only.length ? only : mounts).map((m) => `${m.source} on ${m.target} type ${m.type} (${m.options})`);
+      if (only.length === 0) {
+        return { stdout: '', stderr: `mount: ${positional[0]}: no está montado`, exitCode: 1 };
+      }
+      const lines = only.map((m) => `${m.source} on ${m.target} type ${m.type} (${m.options})`);
       return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
     }
 
