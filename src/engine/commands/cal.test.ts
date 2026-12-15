@@ -3,14 +3,14 @@ import { executeCommand } from '../executor';
 import { useTerminalStore } from '../../store/useTerminalStore';
 
 describe('cal', () => {
-  it('sin argumentos muestra junio 2026 (mes del reloj simulado)', () => {
+  it('sin argumentos muestra el mes actual (reloj real, igual que date)', () => {
     useTerminalStore.getState().resetFS();
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const now = new Date();
     const r = executeCommand('cal');
     expect(r.exitCode).toBe(0);
-    expect(r.stdout).toContain('June 2026');
+    expect(r.stdout).toContain(`${MONTHS[now.getMonth()]} ${now.getFullYear()}`);
     expect(r.stdout).toContain('Mo Tu We Th Fr Sa Su');
-    expect(r.stdout).toContain(' 1  2  3  4  5  6  7');
-    expect(r.stdout).toContain('29 30');
   });
 
   it('cal mes año respeta lo pedido (febrero 2024 bisiesto)', () => {

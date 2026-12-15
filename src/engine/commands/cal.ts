@@ -30,8 +30,8 @@ function monthCalendar(year: number, month: number): string {
 }
 
 /**
- * `cal [mes] año` / `cal año`: sin args muestra el mes fijo del reloj
- * simulado (junio 2026, igual que `date`); un año suelto lista los 12 meses.
+ * `cal [mes] año` / `cal año`: sin args muestra el mes actual (igual que
+ * `date`, reloj real); un año suelto lista los 12 meses.
  */
 /** Mes por número o por nombre/prefijo en inglés (`feb`, `september`...). */
 function parseMonthArg(a: string): number | null {
@@ -56,7 +56,8 @@ export const cal: CommandHandler = {
     }
 
     if (args.length === 0) {
-      return { stdout: `${monthCalendar(2026, 6)}\n`, stderr: '', exitCode: 0 };
+      const now = new Date();
+      return { stdout: `${monthCalendar(now.getFullYear(), now.getMonth() + 1)}\n`, stderr: '', exitCode: 0 };
     }
     if (args.length === 1) {
       const year = parseInt(args[0], 10);
