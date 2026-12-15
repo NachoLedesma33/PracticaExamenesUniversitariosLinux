@@ -3,8 +3,9 @@ import { parsePipeline, type ParsedCommand } from './parser';
 import { commandRegistry } from './commands';
 import { useTerminalStore } from '../store/useTerminalStore';
 import { resolvePath, basename, dirname } from '../utils';
-import { accessCtx } from './access';
+import { accessCtx, canExecute, canRead } from './access';
 import { canWritePerms } from '../utils/permissions';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from './path-error';
 import { expandText, defaultVars, expandGlobs, confirmQueue } from './expansion';
 import { runScriptText } from './script/interpreter';
 import { unknownFlagError } from './flag-policy';
@@ -98,6 +99,8 @@ export interface ScriptFileRef {
   content: string | null;
   viaShell: boolean;
   args: string[];
+  /** Nombre a usar como prefijo en errores (bash/sh/source/./bash para directo). */
+  shellName?: string;
 }
 
 /** Parsea `./script`, `bash|sh|source|. script`, `bash -x script`, `bash -c 'cmd'` (una línea, sin operadores). */
@@ -128,6 +131,7 @@ export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
           content: parts[i + 1] ?? '',
           viaShell: true,
           args: parts.slice(i + 2),
+          shellName: first,
         };
       }
       i++; // -e, -x, -u, --, combinadas...
@@ -135,9 +139,7 @@ export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
     if (i >= parts.length) return null;
     scriptPathArg = parts[i];
     args = parts.slice(i + 1);
-  } else if (
-    first.startsWith('./') || first.startsWith('../') || first.startsWith('/') || first.endsWith('.sh')
-  ) {
+  } else if (first.includes('/') || first.endsWith('.sh')) {
     scriptPathArg = first;
     args = parts.slice(1);
   } else {
@@ -151,6 +153,7 @@ export function parseScriptFileCommand(cmdInput: string): ScriptFileRef | null {
     content: store.readFile(resolved),
     viaShell,
     args,
+    shellName: viaShell ? first : 'bash',
   };
 }
 
@@ -160,18 +163,48 @@ export function getScriptFileForCommand(input: string): ScriptFileRef | null {
   return ref && ref.content !== null ? ref : null;
 }
 
-/** Error de ejecución directa (./script sin +x, shebang inválido) o null si puede correr. */
-export function directExecutionError(ref: ScriptFileRef): CommandOutput | null {
-  if (ref.viaShell || ref.content === null) return null;
+/** Nombre registrado si el path absoluto apunta a un comando de /bin|/usr/bin|/usr/local/bin. */
+function binCommandName(resolved: string): string | null {
+  if (!/^\/(bin|usr\/bin|usr\/local\/bin)\//.test(resolved)) return null;
+  const base = basename(resolved);
+  return commandRegistry[base] ? base : null;
+}
+
+/**
+ * Validación previa de un script (F7): existencia/tipo/permisos ANTES de correr.
+ * - Vía shell (bash/sh/source/.): solo exige lectura (no +x).
+ * - Directa (./script): exige +x y lectura (el intérprete lee el archivo).
+ * Grupo-aware vía canRead/canExecute; sigue symlinks finales.
+ */
+export function scriptFileError(ref: ScriptFileRef): CommandOutput | null {
+  const shell = ref.shellName ?? 'bash';
+  if (!ref.resolved) return null; // bash -c '...' inline: sin archivo que validar
   const store = useTerminalStore.getState();
   const node = store.getNodeResolved?.(ref.resolved) ?? store.getNode(ref.resolved);
-  const mode = node?.permissions?.mode;
-  const hasExec =
-    typeof mode === 'number' ? (mode & 0o111) !== 0 : typeof mode === 'string' ? mode.includes('x') : false;
-  if (node?.type === '-' && !hasExec) {
-    return { stdout: '', stderr: `bash: ${ref.scriptPathArg}: Permiso denegado`, exitCode: 126 };
+  if (!node) {
+    const kind = pathErrorKind(store, ref.resolved, ref.scriptPathArg) ?? 'ENOENT';
+    return {
+      stdout: '',
+      stderr: `${shell}: ${ref.scriptPathArg}: ${PATH_ERROR_MESSAGES[kind]}`,
+      exitCode: kind === 'ENOTDIR' ? 126 : 127,
+    };
   }
-  const firstLine = ref.content.split('\n')[0] ?? '';
+  if (node.type === 'd') {
+    return { stdout: '', stderr: `${shell}: ${ref.scriptPathArg}: Es un directorio`, exitCode: 126 };
+  }
+  if (node.type === '-') {
+    if (ref.viaShell) {
+      if (!canRead(node.permissions)) {
+        return { stdout: '', stderr: `${shell}: ${ref.scriptPathArg}: Permission denied`, exitCode: 126 };
+      }
+    } else if (!canExecute(node.permissions) || !canRead(node.permissions)) {
+      return { stdout: '', stderr: `${shell}: ${ref.scriptPathArg}: Permiso denegado`, exitCode: 126 };
+    }
+  } else if (ref.content === null) {
+    return { stdout: '', stderr: `${shell}: ${ref.scriptPathArg}: Permission denied`, exitCode: 126 };
+  }
+  if (ref.viaShell) return null;
+  const firstLine = (ref.content ?? '').split('\n')[0] ?? '';
   if (firstLine.startsWith('#!')) {
     const tokens = firstLine.slice(2).trim().split(/\s+/).filter(Boolean);
     const interpToken = tokens[0] ?? '';
@@ -188,6 +221,12 @@ export function directExecutionError(ref: ScriptFileRef): CommandOutput | null {
   return null;
 }
 
+/** Error de ejecución directa (./script sin +x o sin lectura, shebang inválido) o null si puede correr. */
+export function directExecutionError(ref: ScriptFileRef): CommandOutput | null {
+  if (ref.viaShell) return null;
+  return scriptFileError(ref);
+}
+
 function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput | null {
   const inputQueue = [...(opts.inputQueue ?? [])];
   const startsWithKeyword = /^(if|for|while|until|case|select)\b/.test(cmdInput.trimStart());
@@ -199,16 +238,18 @@ function tryRunAsScript(cmdInput: string, opts: ExecuteOptions): CommandOutput |
   }
   const ref = parseScriptFileCommand(cmdInput);
   if (!ref) return null;
+  // /bin/ls y similares: despacha el handler registrado (executePipeline), no es un script.
+  if (binCommandName(ref.resolved)) return null;
+  // F7: validar existencia/tipo/permisos y shebang antes de correr nada.
+  const scriptErr = scriptFileError(ref);
+  if (scriptErr) return scriptErr;
   if (ref.content === null) {
     return {
       stdout: '',
-      stderr: `bash: ${ref.scriptPathArg}: No existe el archivo o directorio`,
+      stderr: `${ref.shellName ?? 'bash'}: ${ref.scriptPathArg}: No existe el archivo o el directorio`,
       exitCode: 127,
     };
   }
-  // Ejecución directa (./script): requiere permiso +x y shebang válido.
-  const directErr = directExecutionError(ref);
-  if (directErr) return directErr;
   const r = runScriptText(ref.content, { scriptName: ref.scriptPathArg, args: ref.args, inputQueue });
   persistScriptVars(r.vars);
   return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
@@ -254,6 +295,11 @@ function confirmPromptsFor(cmd: ParsedCommand): string[] | null {
   const sources = cmd.args.slice(0, -1);
   const prompts: string[] = [];
   for (const src of sources) {
+    // F7: no preguntar por una copia/movimiento que ya se sabe inválido
+    // (fuente inexistente; ilegible en cp). El handler da el error sin prompt.
+    const srcNode = store.getNodeResolved?.(resolvePath(store.cwd, src)) ?? store.getNode(resolvePath(store.cwd, src));
+    if (!srcNode) continue;
+    if (cmd.name === 'cp' && srcNode.type === '-' && !canRead(srcNode.permissions)) continue;
     const target = destNode?.type === 'd' ? destResolved + '/' + basename(src) : destResolved;
     if (store.nodeExists(target)) {
       prompts.push(`${cmd.name}: sobrescribir '${basename(target)}'? `);
@@ -391,8 +437,52 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
 
   for (let i = 0; i < pipeline.length; i++) {
     const cmd = pipeline[i];
-    const handler = commandRegistry[cmd.name];
-    if (!handler) {
+    let effectiveCmd = cmd;
+    let handler = commandRegistry[cmd.name];
+    let scriptResult: CommandOutput | null = null;
+
+    // F7: nombre con path (`/bin/ls`, `./script`, `scripts/run` en un pipeline):
+    // - comandos de /bin|/usr/bin despachan a su handler registrado (exigen +x);
+    // - cualquier otro path se valida como script antes de correrlo.
+    if (!handler && cmd.name.includes('/')) {
+      const store = useTerminalStore.getState();
+      const resolved = resolvePath(store.cwd, cmd.name);
+      const base = binCommandName(resolved);
+      const nodeResolved = store.getNodeResolved?.(resolved) ?? store.getNode(resolved);
+      if (base && nodeResolved) {
+        if (nodeResolved.type === 'd') {
+          return { stdout: '', stderr: `${cmd.name}: Es un directorio`, exitCode: 126 };
+        }
+        if (nodeResolved.type === '-' && !canExecute(nodeResolved.permissions)) {
+          return { stdout: '', stderr: `${cmd.name}: Permission denied`, exitCode: 126 };
+        }
+        effectiveCmd = { ...cmd, name: base };
+        handler = commandRegistry[base];
+      } else {
+        const ref: ScriptFileRef = {
+          scriptPathArg: cmd.name,
+          resolved,
+          content: store.readFile(resolved),
+          viaShell: false,
+          args: cmd.args,
+          shellName: 'bash',
+        };
+        const pathErr = scriptFileError(ref);
+        if (pathErr) {
+          // Path inexistente sin handler: mensaje honesto de shell (127/126).
+          return pathErr;
+        }
+        if (nodeResolved?.type === '-') {
+          const queue = currentInput ? currentInput.split('\n') : [];
+          if (queue.length > 0 && queue[queue.length - 1] === '') queue.pop();
+          const r = runScriptText(ref.content ?? '', { scriptName: cmd.name, args: cmd.args, inputQueue: queue });
+          persistScriptVars(r.vars);
+          scriptResult = { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode };
+        }
+      }
+    }
+
+    if (!handler && !scriptResult) {
       return {
         stdout: '',
         stderr: `${cmd.name}: comando no encontrado`,
@@ -401,11 +491,13 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
     }
 
     // F4: flag no declarada para este comando -> error honesto, sin ejecutar.
-    const flagError = unknownFlagError(cmd.name, cmd.flags);
-    if (flagError) return flagError;
+    if (handler) {
+      const flagError = unknownFlagError(effectiveCmd.name, cmd.flags);
+      if (flagError) return flagError;
+    }
 
     // Confirmación interactiva -i
-    const prompts = confirmPromptsFor(cmd);
+    const prompts = confirmPromptsFor(effectiveCmd);
     if (prompts && prompts.length > 0 && confirmQueue.length === 0) {
       const store = useTerminalStore.getState();
       store.updateSession?.({ pendingConfirm: { command: segmentRaw, prompts, elevated: store.user === 'root' } });
@@ -416,7 +508,19 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
 
     if (cmd.inputRedirect !== undefined && currentInput === undefined) {
       const store = useTerminalStore.getState();
-      const content = store.readFile(resolvePath(store.cwd, cmd.inputRedirect));
+      const resolvedIn = resolvePath(store.cwd, cmd.inputRedirect);
+      const inNode = store.getNodeResolved?.(resolvedIn) ?? store.getNode(resolvedIn);
+      if (!inNode) {
+        const kind = pathErrorKind(store, resolvedIn, cmd.inputRedirect) ?? 'ENOENT';
+        return { stdout: '', stderr: `${cmd.inputRedirect}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+      }
+      if (inNode.type === 'd') {
+        return { stdout: '', stderr: `${cmd.inputRedirect}: Es un directorio`, exitCode: 1 };
+      }
+      if (inNode.type === '-' && !canRead(inNode.permissions)) {
+        return { stdout: '', stderr: `${cmd.inputRedirect}: Permission denied`, exitCode: 1 };
+      }
+      const content = store.readFile(resolvedIn);
       if (content === null) {
         return { stdout: '', stderr: `${cmd.inputRedirect}: No existe el archivo o el directorio`, exitCode: 1 };
       }
@@ -424,14 +528,18 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
     }
 
     let result: CommandOutput;
-    try {
-      result = handler.execute(cmd.args, cmd.flags, currentInput);
-    } catch (err) {
-      return {
-        stdout: '',
-        stderr: `${cmd.name}: error interno: ${err}`,
-        exitCode: 1,
-      };
+    if (scriptResult) {
+      result = scriptResult;
+    } else {
+      try {
+        result = handler!.execute(cmd.args, cmd.flags, currentInput);
+      } catch (err) {
+        return {
+          stdout: '',
+          stderr: `${cmd.name}: error interno: ${err}`,
+          exitCode: 1,
+        };
+      }
     }
 
     result = applyStderrRedirect(cmd, result);

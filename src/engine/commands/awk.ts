@@ -1,4 +1,8 @@
 import type { CommandHandler } from '../../types';
+import { useTerminalStore } from '../../store/useTerminalStore';
+import { resolvePath } from '../../utils';
+import { canRead } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 type Part =
   | { kind: 'literal'; value: string }
@@ -105,7 +109,7 @@ export const awk: CommandHandler = {
     if (flags.length > 0) {
       return { stdout: '', stderr: `awk: opción no soportada '${flags[0]}'`, exitCode: 1 };
     }
-    if (args.length !== 1 || !stdin) {
+    if (args.length === 0 || (args.length === 1 && !stdin)) {
       return { stdout: '', stderr: 'awk: se esperaba programa y entrada estándar', exitCode: 1 };
     }
 
@@ -114,6 +118,32 @@ export const awk: CommandHandler = {
       return { stdout: '', stderr: 'awk: programa inválido', exitCode: 1 };
     }
 
-    return { stdout: evaluate(expressions, stdin), stderr: '', exitCode: 0 };
+    const files = args.slice(1);
+    let input: string;
+    if (files.length > 0) {
+      // F7: archivos como operandos — existencia/tipo/lectura ANTES de procesar.
+      const store = useTerminalStore.getState();
+      const parts: string[] = [];
+      for (const file of files) {
+        const resolved = resolvePath(store.cwd, file);
+        const node = store.getNodeResolved(resolved);
+        if (!node) {
+          const kind = pathErrorKind(store, resolved, file) ?? 'ENOENT';
+          return { stdout: '', stderr: `awk: ${file}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 2 };
+        }
+        if (node.type === 'd') {
+          return { stdout: '', stderr: `awk: ${file}: Es un directorio`, exitCode: 2 };
+        }
+        if (node.type === '-' && !canRead(node.permissions)) {
+          return { stdout: '', stderr: `awk: ${file}: Permission denied`, exitCode: 2 };
+        }
+        parts.push(store.readFile(resolved) ?? '');
+      }
+      input = parts.map((p) => (p.endsWith('\n') || p === '' ? p : p + '\n')).join('');
+    } else {
+      input = stdin ?? '';
+    }
+
+    return { stdout: evaluate(expressions, input), stderr: '', exitCode: 0 };
   },
 };

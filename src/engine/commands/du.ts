@@ -2,6 +2,8 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import type { StoreType } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 function fileKB(len: number): number {
   return Math.max(1, Math.ceil(len / 1024));
@@ -52,11 +54,28 @@ export const du: CommandHandler = {
       return String(kb);
     };
 
+    const hasUnreadableDir = (absPath: string): boolean => {
+      const n = store.getNodeResolved(absPath);
+      if (!n || n.type !== 'd') return false;
+      if (!canRead(n.permissions)) return true;
+      for (const e of store.listDir(absPath) ?? []) {
+        if (hasUnreadableDir(absPath === '/' ? `/${e}` : `${absPath}/${e}`)) return true;
+      }
+      return false;
+    };
+
     const lines: string[] = [];
     for (const target of list) {
       const resolved = resolvePath(store.cwd, target);
       const node = store.getNode(resolved);
-      if (!node) return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: `du: ${target}: No existe el archivo o el directorio`, exitCode: 1 };
+      if (!node) {
+        const kind = pathErrorKind(store, resolved, target) ?? 'ENOENT';
+        return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: `du: ${target}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+      }
+      // F7: un directorio sin lectura no se puede recorrer -> error, no un 0 silencioso.
+      if (node.type === 'd' && hasUnreadableDir(resolved)) {
+        return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: `du: ${target}: Permission denied`, exitCode: 1 };
+      }
 
       if (summary || node.type !== 'd') {
         lines.push(`${fmt(sizeKB(store, resolved))}\t${target}`);

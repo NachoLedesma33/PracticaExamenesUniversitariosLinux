@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { detectEditorCommand, resolveEditorTarget } from './editor-mode';
+import { detectEditorCommand, resolveEditorTarget, editorTargetError } from './editor-mode';
 import { executeCommand, getScriptFileForCommand } from './executor';
 import { commandRegistry } from './commands/index';
 import { useTerminalStore } from '../store/useTerminalStore';
@@ -332,6 +332,35 @@ describe('variante 11 completa (script del usuario)', () => {
     expect(r.stdout).toContain('Buscando en /tmp archivos con i-nodo');
     expect(r.stdout).not.toContain('no es un archivo regular');
     expect(r.stdout).not.toContain('parámetro posicional');
+  });
+
+  it('F7 editorTargetError: nuevo OK; dir/ilegible/no-escribible/padre malo avisan antes de abrir', () => {
+    const s = useTerminalStore.getState();
+    const HOME = '/home/usuario';
+    const err = (t: string) => editorTargetError('nano', HOME, t);
+
+    expect(err('nuevo.txt')).toBeNull();
+
+    s.createFile(`${HOME}/ok.txt`, 'hola\n');
+    expect(err('ok.txt')).toBeNull();
+
+    s.createDir(`${HOME}/carpeta`);
+    expect(err('carpeta')).toContain('Es un directorio');
+
+    s.createFile(`${HOME}/sinlectura.txt`, 'x');
+    s.setNode(`${HOME}/sinlectura.txt`, { ...s.getNode(`${HOME}/sinlectura.txt`)!, permissions: { owner: 'usuario', group: 'usuarios', mode: '------' } });
+    expect(err('sinlectura.txt')).toContain('Permission denied');
+
+    s.createFile(`${HOME}/ajeno.txt`, 'x');
+    s.setNode(`${HOME}/ajeno.txt`, { ...s.getNode(`${HOME}/ajeno.txt`)!, permissions: { owner: 'root', group: 'root', mode: 'r--r--r--' } });
+    expect(err('ajeno.txt')).toContain('Permission denied');
+
+    s.createDir(`${HOME}/rodir`);
+    s.setNode(`${HOME}/rodir`, { ...s.getNode(`${HOME}/rodir`)!, permissions: { owner: 'root', group: 'root', mode: 'rwxr-xr-x' } });
+    expect(err('rodir/nuevo.txt')).toContain('Permission denied');
+
+    expect(err('/noexiste123/x.txt')).toContain('No existe el archivo o el directorio');
+    expect(err('ok.txt/hijo')).toContain('No es un directorio');
   });
 
   it('[ -z "" ] y [ -n "$v" ] conservan el operando vacio entrecomillado', () => {

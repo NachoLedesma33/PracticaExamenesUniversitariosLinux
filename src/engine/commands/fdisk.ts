@@ -13,6 +13,10 @@ export const fdisk: CommandHandler = {
     void store;
     if (!flags.includes('-l') && !flags.includes('--list')) {
       const dev = args[0] ?? '';
+      // F7: un disco inexistente se reporta como tal, no como "modo interactivo".
+      if (dev && !DISKS.some((d) => d.dev === dev || d.partitions.some((p) => p.name === dev))) {
+        return { stdout: '', stderr: `fdisk: ${dev}: No existe el dispositivo\n`, exitCode: 1 };
+      }
       return { stdout: '', stderr: `fdisk: uso interactivo no soportado; probá: fdisk -l ${dev}`.trim() + '\n', exitCode: 1 };
     }
     const filter = args[0];

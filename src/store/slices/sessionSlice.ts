@@ -37,6 +37,22 @@ export interface ConfirmState {
   elevated?: boolean;
 }
 
+export interface SwapEntry {
+  name: string;
+  display: string;
+  type: string;
+  sizeKiB: number;
+}
+
+export interface SwapSignature {
+  path: string;
+  sizeKiB: number;
+}
+
+export const DEFAULT_ACTIVE_SWAPS: SwapEntry[] = [
+  { name: '/dev/sda3', display: '/dev/sda3', type: 'partition', sizeKiB: 2 * 1024 * 1024 },
+];
+
 export interface SessionData {
   umask: string;
   shellVars: Record<string, string>;
@@ -46,6 +62,8 @@ export interface SessionData {
   sessions: SessionUser[];
   scheduledShutdown: string | null;
   mounts: MountEntry[];
+  swaps: SwapEntry[];
+  swapSignatures: SwapSignature[];
   processes: ProcRow[];
   printQueue: PrintJob[];
   mailboxes: Record<string, string>;
@@ -96,6 +114,8 @@ const initialData: SessionData = {
   sessions: createDefaultSessions(),
   scheduledShutdown: null,
   mounts: DEFAULT_MOUNTS,
+  swaps: DEFAULT_ACTIVE_SWAPS.map((s) => ({ ...s })),
+  swapSignatures: [],
   processes: createInitialProcesses(),
   printQueue: [],
   mailboxes: {},

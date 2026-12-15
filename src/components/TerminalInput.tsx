@@ -1,8 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useTerminalStore } from '../store/useTerminalStore';
-import { executeCommand, getScriptFileForCommand, directExecutionError } from '../engine/executor';
+import { executeCommand, getScriptFileForCommand, scriptFileError } from '../engine/executor';
 import { createInteractiveSession, interactiveStep, interactiveAbort, type InteractiveSession } from '../engine/interactive-session';
-import { detectEditorCommand, resolveEditorTarget } from '../engine/editor-mode';
+import { detectEditorCommand, resolveEditorTarget, editorTargetError } from '../engine/editor-mode';
 import { validateCommand } from '../engine/validation';
 import { detectCaptureCommand, resolveCaptureTarget, buildCaptureHistoryEntry, shouldValidateAfterCapture, buildCaptureValidationCommand } from '../engine/capture-mode';
 import { BookOpen } from 'lucide-react';
@@ -231,6 +231,13 @@ export function TerminalInput() {
         setInput('');
         return;
       }
+      // F7: validar el destino antes de abrir (directorio, sin lectura/escritura, padre inexistente).
+      const targetErr = editorTargetError(editorCmd.editor, cwd, editorCmd.target);
+      if (targetErr) {
+        addToHistory({ command: cmd, output: targetErr + '\n', timestamp: Date.now(), exitCode: 1 });
+        setInput('');
+        return;
+      }
       addToHistory({ command: cmd, output: '', timestamp: Date.now(), exitCode: 0 });
       openEditor({
         editor: editorCmd.editor,
@@ -243,7 +250,7 @@ export function TerminalInput() {
 
     const scriptFile = getScriptFileForCommand(cmd);
     if (scriptFile && /\bread\b/.test(scriptFile.content ?? '')) {
-      const directErr = directExecutionError(scriptFile);
+      const directErr = scriptFileError(scriptFile);
       if (directErr) {
         addToHistory({ command: cmd, output: directErr.stderr, timestamp: Date.now(), exitCode: directErr.exitCode });
         setInput('');

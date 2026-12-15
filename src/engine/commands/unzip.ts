@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, missingFileOutput } from '../../utils';
+import { canRead, canWrite } from '../access';
 
 export const unzip: CommandHandler = {
   name: 'unzip',
@@ -12,6 +13,15 @@ export const unzip: CommandHandler = {
     const store = useTerminalStore.getState();
     const target = args[0];
     const resolved = resolvePath(store.cwd, target);
+
+    // F7: tipo y lectura del archivo antes de pretender abrirlo.
+    const archiveNode = store.getNodeResolved(resolved);
+    if (archiveNode?.type === 'd') {
+      return { stdout: '', stderr: `unzip: ${target}: Es un directorio`, exitCode: 1 };
+    }
+    if (archiveNode?.type === '-' && !canRead(archiveNode.permissions)) {
+      return { stdout: '', stderr: `unzip: ${target}: Permission denied`, exitCode: 1 };
+    }
 
     const content = store.readFile(resolved);
     if (content === null) {
@@ -77,14 +87,22 @@ export const unzip: CommandHandler = {
       extractDir = resolvePath(store.cwd, args[1]);
     }
 
-    const dirNode = store.getNode(extractDir);
-    if (!dirNode || dirNode.type !== 'd') {
-      return { stdout: '', stderr: `unzip: ${extractDir}: No existe el directorio`, exitCode: 1 };
+    const dirNode = store.getNodeResolved(extractDir);
+    if (!dirNode) {
+      return { stdout: '', stderr: `unzip: ${args[1] ?? extractDir}: No existe el directorio`, exitCode: 1 };
+    }
+    if (dirNode.type !== 'd') {
+      return { stdout: '', stderr: `unzip: ${args[1] ?? extractDir}: No es un directorio`, exitCode: 1 };
+    }
+    if (!canWrite(dirNode.permissions)) {
+      return { stdout: '', stderr: `unzip: ${args[1] ?? extractDir}: Permission denied`, exitCode: 1 };
     }
 
     for (const f of fileList) {
       const filePath = resolvePath(extractDir, f);
-      store.createFile(filePath, `[contenido extraído de ${target}: ${f}]\n`);
+      if (!store.createFile(filePath, `[contenido extraído de ${target}: ${f}]\n`)) {
+        return { stdout: '', stderr: `unzip: ${f}: Permission denied`, exitCode: 1 };
+      }
     }
 
     return {

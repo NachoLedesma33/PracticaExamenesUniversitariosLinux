@@ -1,6 +1,9 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
+
+const PSEUDO_SOURCES = new Set(['tmpfs', 'proc', 'sysfs', 'devpts', 'devtmpfs', 'cgroup', 'cgroup2', 'overlay', 'none', 'mqueue', 'shm']);
 
 export const mount: CommandHandler = {
   name: 'mount',
@@ -42,9 +45,28 @@ export const mount: CommandHandler = {
       const type = typeFilter ?? (source === 'tmpfs' ? 'tmpfs' : 'ext4');
       const opts = options ?? 'rw';
       const resolvedTarget = resolvePath(store.cwd, target);
+
+      // F7: validar origen y destino ANTES de montar (nada de montajes fantasma).
+      const sourceIsPath = source.includes('/');
+      const sourceResolved = sourceIsPath ? resolvePath(store.cwd, source) : `/dev/${source}`;
+      const sourceNode = PSEUDO_SOURCES.has(source) ? true : store.getNodeResolved(sourceResolved);
+      if (!sourceNode) {
+        const kind = sourceIsPath ? (pathErrorKind(store, sourceResolved, source) ?? 'ENOENT') : 'ENOENT';
+        return { stdout: '', stderr: `mount: ${source}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+      }
+      const targetNode = store.getNodeResolved(resolvedTarget);
+      if (!targetNode) {
+        const kind = pathErrorKind(store, resolvedTarget, target) ?? 'ENOENT';
+        return { stdout: '', stderr: `mount: ${target}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+      }
+      if (targetNode.type !== 'd') {
+        return { stdout: '', stderr: `mount: ${target}: No es un directorio`, exitCode: 1 };
+      }
       const existing = mounts.find((m) => m.target === resolvedTarget);
-      if (existing) { existing.source = source; existing.type = type; existing.options = opts; }
-      else mounts.push({ source, target: resolvedTarget, type, options: opts });
+      if (existing) {
+        return { stdout: '', stderr: `mount: ${target}: ya está montado`, exitCode: 1 };
+      }
+      mounts.push({ source, target: resolvedTarget, type, options: opts });
       store.updateSession?.({ mounts });
       return { stdout: '', stderr: '', exitCode: 0 };
     }

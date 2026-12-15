@@ -1,5 +1,6 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import { resolvePath } from '../../utils';
 
 export const mke2fs: CommandHandler = {
   name: 'mke2fs',
@@ -9,8 +10,10 @@ export const mke2fs: CommandHandler = {
     const fstype = tIdx >= 0 ? args[0] : 'ext4';
     const dev = tIdx >= 0 ? (args[1] ?? '') : (args[0] ?? '');
     if (!dev) return { stdout: '', stderr: 'mke2fs: falta el dispositivo', exitCode: 1 };
-    const node = store.getNode(dev);
+    const node = store.getNodeResolved(resolvePath(store.cwd, dev));
     if (!node) return { stdout: '', stderr: `mke2fs: ${dev}: No existe el archivo o el directorio`, exitCode: 1 };
+    // F7: mke2fs solo formatea dispositivos de bloque.
+    if (node.type !== 'b') return { stdout: '', stderr: `mke2fs: ${dev}: No es un dispositivo de bloque`, exitCode: 1 };
 
     const mounts = [...(store.mounts ?? [])];
     const existing = mounts.find((m) => m.source === dev);

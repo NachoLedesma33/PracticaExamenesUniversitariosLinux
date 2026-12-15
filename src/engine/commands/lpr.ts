@@ -2,6 +2,8 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import type { PrintJob } from '../../store/slices/sessionSlice';
 import { resolvePath } from '../../utils';
+import { canRead } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 function nextId(queue: PrintJob[]): number {
   return queue.length > 0 ? Math.max(...queue.map((j) => j.id)) + 1 : 1;
@@ -19,8 +21,20 @@ export const lpr: CommandHandler = {
     }
     const file = rest[0] ?? (stdin !== undefined ? '(stdin)' : '');
     if (!file) return { stdout: '', stderr: 'lpr: falta un archivo', exitCode: 1 };
-    if (rest.length > 0 && stdin === undefined && !store.nodeExists(resolvePath(store.cwd, rest[0]))) {
-      return { stdout: '', stderr: `lpr: ${rest[0]}: No existe el archivo`, exitCode: 1 };
+    // F7: cada archivo a imprimir se valida antes de encolar el trabajo.
+    if (rest.length > 0 && stdin === undefined) {
+      for (const f of rest) {
+        const resolvedF = resolvePath(store.cwd, f);
+        const node = store.getNodeResolved(resolvedF);
+        if (!node) {
+          const kind = pathErrorKind(store, resolvedF, f) ?? 'ENOENT';
+          return { stdout: '', stderr: `lpr: ${f}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+        }
+        if (node.type === 'd') return { stdout: '', stderr: `lpr: ${f}: Es un directorio`, exitCode: 1 };
+        if (node.type === '-' && !canRead(node.permissions)) {
+          return { stdout: '', stderr: `lpr: ${f}: Permission denied`, exitCode: 1 };
+        }
+      }
     }
     const queue = [...(store.printQueue ?? [])];
     const id = nextId(queue);

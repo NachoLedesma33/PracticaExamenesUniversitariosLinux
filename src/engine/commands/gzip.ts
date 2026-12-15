@@ -1,6 +1,8 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, basename, dirname } from '../../utils';
+import { canRead, canWrite } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 function encode(text: string, marker: string): string {
   return marker + encodeURIComponent(text);
@@ -31,9 +33,28 @@ function gzipOne(args: string[], flags: string[], stdin: string | undefined, mar
     return { stdout: out + '\n', stderr: '', exitCode: 0 };
   }
 
+  const writeError = (targetDisplay: string, targetResolved: string): string => {
+    const existing = store.getNodeResolved(targetResolved);
+    if (existing?.type === 'd') return `${cmdName}: ${targetDisplay}: Es un directorio`;
+    if (existing?.type === '-' && !canWrite(existing.permissions)) return `${cmdName}: ${targetDisplay}: Permission denied`;
+    const kind = pathErrorKind(store, targetResolved, targetDisplay);
+    if (kind) return `${cmdName}: ${targetDisplay}: ${PATH_ERROR_MESSAGES[kind]}`;
+    return `${cmdName}: ${targetDisplay}: Permission denied`;
+  };
+
   let output = '';
   for (const file of args) {
     const resolved = resolvePath(store.cwd, file);
+    // F7: existencia/tipo/lectura antes de leer, comprimir o borrar el origen.
+    const node = store.getNodeResolved(resolved);
+    if (!node) {
+      const kind = pathErrorKind(store, resolved, file) ?? 'ENOENT';
+      return { stdout: output, stderr: `${cmdName}: ${file}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+    }
+    if (node.type === 'd') return { stdout: output, stderr: `${cmdName}: ${file}: Es un directorio`, exitCode: 1 };
+    if (node.type === '-' && !canRead(node.permissions)) {
+      return { stdout: output, stderr: `${cmdName}: ${file}: Permission denied`, exitCode: 1 };
+    }
     const content = store.readFile(resolved);
     if (content === null) {
       return { stdout: output, stderr: `${cmdName}: ${file}: No existe el archivo`, exitCode: 1 };
@@ -44,7 +65,7 @@ function gzipOne(args: string[], flags: string[], stdin: string | undefined, mar
       const targetName = stripExt(file, ext);
       const targetResolved = resolvePath(store.cwd, targetName);
       if (toStdout) output += text.endsWith('\n') || text === '' ? text : text + '\n';
-      else if (!store.createFile(targetResolved, text)) return { stdout: output, stderr: `${cmdName}: no se puede escribir '${targetName}'`, exitCode: 1 };
+      else if (!store.createFile(targetResolved, text)) return { stdout: output, stderr: writeError(targetName, targetResolved), exitCode: 1 };
       if (!keep && !toStdout) store.removeNode(resolved);
       if (!toStdout) output += `${targetName} descomprimido\n`;
     } else {
@@ -52,7 +73,7 @@ function gzipOne(args: string[], flags: string[], stdin: string | undefined, mar
       const targetResolved = resolvePath(store.cwd, targetName);
       const encoded = encode(content, marker);
       if (toStdout) output += encoded + '\n';
-      else if (!store.createFile(targetResolved, encoded)) return { stdout: output, stderr: `${cmdName}: no se puede escribir '${targetName}'`, exitCode: 1 };
+      else if (!store.createFile(targetResolved, encoded)) return { stdout: output, stderr: writeError(targetName, targetResolved), exitCode: 1 };
       if (!keep && !toStdout) store.removeNode(resolved);
       if (!toStdout) output += `${targetName} comprimido${level ? ` (nivel ${level})` : ''}\n`;
     }
@@ -83,6 +104,15 @@ export const zcat: CommandHandler = {
     let output = '';
     for (const file of args) {
       const resolved = resolvePath(store.cwd, file);
+      const node = store.getNodeResolved(resolved);
+      if (!node) {
+        const kind = pathErrorKind(store, resolved, file) ?? 'ENOENT';
+        return { stdout: output, stderr: `zcat: ${file}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+      }
+      if (node.type === 'd') return { stdout: output, stderr: `zcat: ${file}: Es un directorio`, exitCode: 1 };
+      if (node.type === '-' && !canRead(node.permissions)) {
+        return { stdout: output, stderr: `zcat: ${file}: Permission denied`, exitCode: 1 };
+      }
       const content = store.readFile(resolved);
       if (content === null) return { stdout: output, stderr: `zcat: ${file}: No existe el archivo`, exitCode: 1 };
       const text = decode(content, 'GZ1:') ?? decode(content, 'Z1:');

@@ -1,6 +1,7 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath, dirname } from '../../utils';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 export const mkdir: CommandHandler = {
   name: 'mkdir',
@@ -27,28 +28,42 @@ export const mkdir: CommandHandler = {
         let currentPath = '';
         for (let i = 0; i < parts.length; i++) {
           currentPath += '/' + parts[i];
-          if (!store.nodeExists(currentPath)) {
+          const currentNode = store.getNodeResolved(currentPath);
+          if (currentNode && currentNode.type !== 'd') {
+            // F7: un prefijo que no es directorio no es un simple "permiso denegado".
+            results.push(`mkdir: no se puede crear el directorio '${arg}': No es un directorio`);
+            break;
+          }
+          if (!currentNode) {
             if (!store.createDir(currentPath)) {
               const pdir = currentPath.split('/').slice(0, -1).join('/') || '/';
-              const pnode = store.getNode(pdir);
-              results.push(pnode
-                ? `mkdir: no se puede crear el directorio '${arg}': Permission denied`
-                : `mkdir: no se puede crear el directorio '${arg}': No existe el archivo o el directorio`);
+              const pnode = store.getNodeResolved(pdir);
+              if (!pnode) {
+                const kind = pathErrorKind(store, currentPath, arg) ?? 'ENOENT';
+                results.push(`mkdir: no se puede crear el directorio '${arg}': ${PATH_ERROR_MESSAGES[kind]}`);
+              } else if (pnode.type !== 'd') {
+                results.push(`mkdir: no se puede crear el directorio '${arg}': No es un directorio`);
+              } else {
+                results.push(`mkdir: no se puede crear el directorio '${arg}': Permission denied`);
+              }
               break;
             }
           }
         }
       } else {
         const parentDir = dirname(resolved);
-        if (!store.nodeExists(parentDir)) {
-          results.push(`mkdir: no se puede crear el directorio '${arg}': No existe el archivo o el directorio`);
+        const parentNode = store.getNodeResolved(parentDir);
+        if (!parentNode) {
+          const kind = pathErrorKind(store, resolved, arg) ?? 'ENOENT';
+          results.push(`mkdir: no se puede crear el directorio '${arg}': ${PATH_ERROR_MESSAGES[kind]}`);
+          continue;
+        }
+        if (parentNode.type !== 'd') {
+          results.push(`mkdir: no se puede crear el directorio '${arg}': No es un directorio`);
           continue;
         }
         if (!store.createDir(resolved)) {
-          const parentNode = store.getNode(parentDir);
-          results.push(parentNode
-            ? `mkdir: no se puede crear el directorio '${arg}': Permission denied`
-            : `mkdir: no se puede crear el directorio '${arg}': No existe el archivo o el directorio`);
+          results.push(`mkdir: no se puede crear el directorio '${arg}': Permission denied`);
         }
       }
     }

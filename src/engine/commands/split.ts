@@ -1,6 +1,8 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
-import { resolvePath } from '../../utils';
+import { resolvePath, dirname } from '../../utils';
+import { canRead, canWrite } from '../access';
+import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
 
 function suffix(n: number, len: number): string {
   let s = '';
@@ -76,7 +78,17 @@ export const split: CommandHandler = {
 
     let content: string;
     if (file) {
-      const read = store.readFile(resolvePath(store.cwd, file));
+      const resolvedFile = resolvePath(store.cwd, file);
+      const node = store.getNodeResolved(resolvedFile);
+      if (!node) {
+        const kind = pathErrorKind(store, resolvedFile, file) ?? 'ENOENT';
+        return { stdout: '', stderr: `split: ${file}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+      }
+      if (node.type === 'd') return { stdout: '', stderr: `split: ${file}: Es un directorio`, exitCode: 1 };
+      if (node.type === '-' && !canRead(node.permissions)) {
+        return { stdout: '', stderr: `split: ${file}: Permission denied`, exitCode: 1 };
+      }
+      const read = store.readFile(resolvedFile);
       if (read === null) return { stdout: '', stderr: `split: ${file}: No existe el archivo`, exitCode: 1 };
       content = read;
     } else if (stdin !== undefined) {
@@ -102,13 +114,24 @@ export const split: CommandHandler = {
       if (chunks.length === 0) chunks.push('');
     }
 
-    let output = '';
-    chunks.forEach((chunk, i) => {
+    for (let i = 0; i < chunks.length; i++) {
       const name = outPrefix + suffix(i, suffixLen);
-      const ok = store.createFile(resolvePath(store.cwd, name), chunk);
-      if (!ok) output += '';
-    });
+      const targetResolved = resolvePath(store.cwd, name);
+      const ok = store.createFile(targetResolved, chunks[i]);
+      if (!ok) {
+        const existing = store.getNodeResolved(targetResolved);
+        if (existing?.type === 'd') return { stdout: '', stderr: `split: ${name}: Es un directorio`, exitCode: 1 };
+        const parent = store.getNodeResolved(dirname(targetResolved));
+        if (!parent) {
+          const kind = pathErrorKind(store, targetResolved, name) ?? 'ENOENT';
+          return { stdout: '', stderr: `split: ${name}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+        }
+        if (parent.type !== 'd') return { stdout: '', stderr: `split: ${name}: No es un directorio`, exitCode: 1 };
+        if (!canWrite(parent.permissions)) return { stdout: '', stderr: `split: ${name}: Permission denied`, exitCode: 1 };
+        return { stdout: '', stderr: `split: ${name}: Permission denied`, exitCode: 1 };
+      }
+    }
 
-    return { stdout: output, stderr: '', exitCode: 0 };
+    return { stdout: '', stderr: '', exitCode: 0 };
   },
 };

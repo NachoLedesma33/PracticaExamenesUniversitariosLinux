@@ -40,9 +40,9 @@ describe('touch', () => {
     expect(r.stderr).toContain('touch: falta un operando');
   });
 
-  it('en directorio inexistente: exit 1 Permission denied', () => {
+  it('en directorio inexistente: exit 1 No existe el archivo o el directorio', () => {
     const r = executeCommand('touch /noexiste123/x.txt');
     expect(r.exitCode).toBe(1);
-    expect(r.stderr).toContain('Permission denied');
+    expect(r.stderr).toContain('No existe el archivo o el directorio');
   });
 });
