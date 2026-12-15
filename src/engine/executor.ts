@@ -7,6 +7,7 @@ import { accessCtx } from './access';
 import { canWritePerms } from '../utils/permissions';
 import { expandText, defaultVars, expandGlobs, confirmQueue } from './expansion';
 import { runScriptText } from './script/interpreter';
+import { unknownFlagError } from './flag-policy';
 
 export interface ExecuteOptions {
   inputQueue?: string[];
@@ -358,6 +359,10 @@ function executePipeline(pipeline: ParsedCommand[], segmentRaw: string, initialS
         exitCode: 127,
       };
     }
+
+    // F4: flag no declarada para este comando -> error honesto, sin ejecutar.
+    const flagError = unknownFlagError(cmd.name, cmd.flags);
+    if (flagError) return flagError;
 
     // Confirmación interactiva -i
     const prompts = confirmPromptsFor(cmd);
