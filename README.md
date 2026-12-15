@@ -12,7 +12,7 @@ Simulador de terminal Linux 100% local para practicar comandos, con ejercicios i
 | **Zustand** | 5.x | Estado global (5 slices) |
 | **Tailwind CSS** | 4.x | Estilos utilitarios |
 | **lucide-react** | 1.x | Iconos |
-| **Vitest** | 4.x | Tests (1291, incluye auditoría de totalidad de ejercicios y guardia anti-duplicados) |
+| **Vitest** | 4.x | Tests (1296, incluye auditoría de totalidad de ejercicios y guardia anti-duplicados) |
 
 ## Características
 
