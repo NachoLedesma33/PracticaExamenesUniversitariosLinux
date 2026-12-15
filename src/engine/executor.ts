@@ -289,6 +289,11 @@ function executeCommandBody(cmdInput: string, opts: ExecuteOptions): CommandOutp
     return result;
   }
 
+  // Cualquier otro comando reemplaza a la confirmación pendiente (queda cancelada).
+  if (depth === 0 && store.pendingConfirm) {
+    store.updateSession?.({ pendingConfirm: null });
+  }
+
   if (depth < 8 && !opts.skipStringExpansion) {
     const asScript = tryRunAsScript(cmdInput, opts);
     if (asScript) {

@@ -9,6 +9,26 @@ import { BookOpen } from 'lucide-react';
 import { helpTextFor } from '../engine/commands/man';
 import { findTabCompletion, getAllVfsPaths } from './tab-completion';
 
+export interface PendingConfirmLike {
+  prompts: string[];
+}
+
+/**
+ * Etiqueta a mostrar en lugar del prompt de shell (`user@host:cwd$`), o null
+ * si corresponde el prompt normal. Prioridad: confirmación -i > captura de
+ * script interactivo (interactivePrompt) > modo captura de archivo.
+ */
+export function inputPromptLabel(opts: {
+  pendingConfirm: PendingConfirmLike | null;
+  interactivePrompt: string | null;
+  captureMode: boolean;
+}): string | null {
+  if (opts.pendingConfirm) return opts.pendingConfirm.prompts.join(' ');
+  if (opts.interactivePrompt !== null) return opts.interactivePrompt || 'stdin>';
+  if (opts.captureMode) return 'captura>';
+  return null;
+}
+
 export function TerminalInput() {
   const [input, setInput] = useState('');
   const [captureMode, setCaptureMode] = useState(false);
@@ -34,6 +54,7 @@ export function TerminalInput() {
   const openEditor = useTerminalStore((s) => s.openEditor);
   const closeEditor = useTerminalStore((s) => s.closeEditor);
   const vfs = useTerminalStore((s) => s.vfs);
+  const pendingConfirm = useTerminalStore((s) => s.pendingConfirm);
   const pendingInput = useTerminalStore((s) => s.pendingInput);
   const setPendingInput = useTerminalStore((s) => s.setPendingInput);
   const currentChallengeId = useTerminalStore((s) => s.currentChallengeId);
@@ -113,6 +134,27 @@ export function TerminalInput() {
       setInput('');
       void applyInteractiveStep(false);
       return;
+    }
+
+    // Respuesta a un prompt -i (rm/cp/mv): se re-ejecuta el comando original
+    // vía la rama pendingConfirm del executor y la respuesta queda en el
+    // historial pegada a su prompt, sin pasar por la validación de comandos.
+    if (pendingConfirm) {
+      const answer = input.trim();
+      if (/^(s|y|n|sí|si|no|yes)(\.)?$/i.test(answer)) {
+        const result = executeCommand(answer);
+        const out = (result.stdout + result.stderr).trim();
+        addToHistory({
+          command: '',
+          output: out ? `${answer}\n${out}` : answer,
+          timestamp: Date.now(),
+          exitCode: result.exitCode,
+        });
+        setInput('');
+        setTabSuggestions(null);
+        return;
+      }
+      // No es una respuesta: sigue el flujo normal (el executor cancela el pending).
     }
 
     const cmd = input.trim();
@@ -272,7 +314,7 @@ export function TerminalInput() {
 
     setInput('');
     setTabSuggestions(null);
-  }, [input, captureMode, captureBuffer, captureTarget, applyInteractiveStep, cwd, openEditor, addToHistory, clearHistory, resetFS, createFile, setLastValidation, recordAttempt, markChallengeCompleted, getCurrentChallenge]);
+  }, [input, captureMode, captureBuffer, captureTarget, applyInteractiveStep, pendingConfirm, cwd, openEditor, addToHistory, clearHistory, resetFS, createFile, setLastValidation, recordAttempt, markChallengeCompleted, getCurrentChallenge]);
 
   const handleKeyDown = useCallback(async (e: React.KeyboardEvent) => {
     if (interactiveRef.current) {
@@ -384,6 +426,7 @@ export function TerminalInput() {
     }
   }, [getPrevious, getNext, captureMode, captureBuffer, captureTarget, applyInteractiveStep, cwd, createFile, addToHistory, input, vfs, getCurrentChallenge, setLastValidation, recordAttempt, markChallengeCompleted]);
 
+  const promptLabel = inputPromptLabel({ pendingConfirm, interactivePrompt, captureMode });
   const currentChallenge = useTerminalStore((s) => s.getCurrentChallenge());
   const challengeResults = useTerminalStore((s) => s.challengeResults);
   const isTextExercise = currentChallenge?.validationType === 'text' && !(currentChallenge.id ? challengeResults[currentChallenge.id]?.completed : false);
@@ -414,9 +457,9 @@ export function TerminalInput() {
         </div>
       )}
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
-        {captureMode || interactivePrompt !== null ? (
+        {promptLabel !== null ? (
           <>
-            <span className="text-[var(--color-terminal-yellow)] shrink-0 max-w-[45%] truncate text-sm font-mono font-bold">{interactivePrompt !== null ? (interactivePrompt || 'stdin>') : 'captura>'}</span>
+            <span className="text-[var(--color-terminal-yellow)] shrink-0 max-w-[45%] truncate text-sm font-mono font-bold">{promptLabel}</span>
             <input
               ref={inputRef}
               type="text"
@@ -424,12 +467,12 @@ export function TerminalInput() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               className="flex-1 min-w-0 bg-transparent border-none outline-none text-[var(--color-terminal-green)] font-mono text-sm caret-[var(--color-terminal-cyan)] placeholder:text-[var(--color-terminal-dim)]"
-              placeholder={interactivePrompt !== null ? 'Escribí la respuesta y Enter · Ctrl+D termina · Ctrl+C cancela' : 'Escribí el contenido... (Ctrl+D para guardar)'}
+              placeholder={pendingConfirm !== null ? 'Escribí s/y para confirmar · n para cancelar · Enter' : interactivePrompt !== null ? 'Escribí la respuesta y Enter · Ctrl+D termina · Ctrl+C cancela' : 'Escribí el contenido... (Ctrl+D para guardar)'}
               autoFocus
               spellCheck={false}
               autoComplete="off"
             />
-            <span className="text-[10px] text-[var(--color-terminal-dim)] font-mono shrink-0">{interactivePrompt !== null ? 'Ctrl+D → terminar · Ctrl+C → cancelar' : 'Ctrl+D → guardar'}</span>
+            <span className="text-[10px] text-[var(--color-terminal-dim)] font-mono shrink-0">{pendingConfirm !== null ? 'Enter → responder' : interactivePrompt !== null ? 'Ctrl+D → terminar · Ctrl+C → cancelar' : 'Ctrl+D → guardar'}</span>
           </>
         ) : (
           <>

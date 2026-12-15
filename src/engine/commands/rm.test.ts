@@ -70,6 +70,15 @@ describe('rm -i (confirmación interactiva)', () => {
     expect(useTerminalStore.getState().nodeExists(`${HOME}/borrable.txt`)).toBe(false);
   });
 
+  it('escribir otro comando cancela la confirmación pendiente', () => {
+    executeCommand('rm -i borrable.txt');
+    expect(useTerminalStore.getState().pendingConfirm).not.toBeNull();
+    const r = executeCommand('ls');
+    expect(r.exitCode).toBe(0);
+    expect(useTerminalStore.getState().pendingConfirm).toBeNull();
+    expect(useTerminalStore.getState().nodeExists(`${HOME}/borrable.txt`)).toBe(true);
+  });
+
   it("'n' conserva el archivo en silencio", () => {
     executeCommand('rm -i borrable.txt');
     const ans = executeCommand('n');
