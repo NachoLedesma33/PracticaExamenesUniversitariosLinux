@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 import { createInitialProcesses, type ProcRow } from '../../data/processes';
+import { bootTimeMs, formatAtTime, formatLoginAt, UPTIME_SECONDS } from '../../utils/sim-clock';
 
 export interface SessionUser {
   user: string;
@@ -85,18 +86,20 @@ export interface SessionData {
   shellInitDone: boolean;
   /** Fase 4: traza activa de la shell interactiva (`set -x`). */
   xtrace: boolean;
+  /** Reloj unificado: instante de boot del sistema (epoch ms, hora real). */
+  bootAt: number;
   mesgEnabled: boolean;
   atJobs: AtJob[];
   pendingConfirm: ConfirmState | null;
 }
 
-export const createDefaultSessions = (): SessionUser[] => [
-  { user: 'usuario', tty: 'pts/0', loginAt: '2026-06-09 09:00', host: 'sopractica' },
-  { user: 'alumno20', tty: 'pts/1', loginAt: '2026-06-09 09:05', host: 'sopractica' },
+export const createDefaultSessions = (bootMs: number = bootTimeMs()): SessionUser[] => [
+  { user: 'usuario', tty: 'pts/0', loginAt: formatLoginAt(bootMs), host: 'sopractica' },
+  { user: 'alumno20', tty: 'pts/1', loginAt: formatLoginAt(bootMs + 5 * 60000), host: 'sopractica' },
 ];
 
-export const createDefaultAtJobs = (): AtJob[] => [
-  { id: 1, time: 'Wed Jun 10 14:30:00 2026', cmd: 'ps', user: 'usuario' },
+export const createDefaultAtJobs = (bootMs: number = bootTimeMs()): AtJob[] => [
+  { id: 1, time: formatAtTime(new Date(bootMs + (UPTIME_SECONDS + 86400) * 1000)), cmd: 'ps', user: 'usuario' },
 ];
 
 export const DEFAULT_MOUNTS: MountEntry[] = [
@@ -122,19 +125,21 @@ export interface SessionSlice extends SessionData {
   setLastExitCode: (code: number) => void;
 }
 
+const INITIAL_BOOT = bootTimeMs();
+
 const initialData: SessionData = {
   umask: '0022',
   shellVars: {},
   lastExitCode: 0,
   lastSyncAt: null,
   effectiveGroup: 'usuarios',
-  sessions: createDefaultSessions(),
+  sessions: createDefaultSessions(INITIAL_BOOT),
   scheduledShutdown: null,
   mounts: DEFAULT_MOUNTS,
   swaps: DEFAULT_ACTIVE_SWAPS.map((s) => ({ ...s })),
   swapSignatures: [],
   formattedDevices: [],
-  processes: createInitialProcesses(),
+  processes: createInitialProcesses(INITIAL_BOOT),
   printQueue: [],
   mailboxes: {},
   messagesLog: [],
@@ -143,8 +148,9 @@ const initialData: SessionData = {
   shellAliases: {},
   shellInitDone: false,
   xtrace: false,
+  bootAt: INITIAL_BOOT,
   mesgEnabled: true,
-  atJobs: createDefaultAtJobs(),
+  atJobs: createDefaultAtJobs(INITIAL_BOOT),
   pendingConfirm: null,
 };
 

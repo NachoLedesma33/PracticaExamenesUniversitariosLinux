@@ -1,22 +1,26 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { SERVICES, normalizeUnit } from '../services';
+import { formatSyslogStamp } from '../../utils/sim-clock';
 
 /**
  * Fase 3 — journalctl: une las entradas de arranque del sistema, las
  * acciones de systemctl registradas en sesión (journalLog) y los mensajes
  * de wall/write (messagesLog), todo en formato de journal real.
  */
-const JOURNAL_SEED: string[] = [
-  'Jun 09 09:00:00 sopractica systemd[1]: systemd 255 running in system mode',
-  'Jun 09 09:00:01 sopractica systemd[1]: Started Daily apt download activities.',
-  'Jun 09 09:00:02 sopractica systemd[1]: Started OpenBSD Secure Shell server.',
-  'Jun 09 09:00:02 sopractica systemd[1]: Started Regular background program processing deferred jobs.',
-  'Jun 09 09:00:03 sopractica sshd[812]: Server listening on 0.0.0.0 port 22.',
-  'Jun 09 09:00:04 sopractica cron[900]: (CRON) INFO (pidfile fd = 3)',
-  'Jun 09 09:00:05 sopractica login[1234]: pam_unix(login:session): session opened for user usuario(uid=1000)',
-  'Jun 09 09:05:00 sopractica sshd[812]: Accepted publickey for usuario from 192.168.0.5 port 51234 ssh2',
-];
+function journalSeed(bootAt: number, host: string): string[] {
+  const at = (offsetSec: number) => formatSyslogStamp(bootAt + offsetSec * 1000);
+  return [
+    `${at(0)} ${host} systemd[1]: systemd 255 running in system mode`,
+    `${at(1)} ${host} systemd[1]: Started Daily apt download activities.`,
+    `${at(2)} ${host} systemd[1]: Started OpenBSD Secure Shell server.`,
+    `${at(2)} ${host} systemd[1]: Started Regular background program processing deferred jobs.`,
+    `${at(3)} ${host} sshd[812]: Server listening on 0.0.0.0 port 22.`,
+    `${at(4)} ${host} cron[900]: (CRON) INFO (pidfile fd = 3)`,
+    `${at(5)} ${host} login[1234]: pam_unix(login:session): session opened for user usuario(uid=1000)`,
+    `${at(300)} ${host} sshd[812]: Accepted publickey for usuario from 192.168.0.5 port 51234 ssh2`,
+  ];
+}
 
 function wallEntry(raw: string, currentUser: string): string {
   const sep = raw.indexOf(': ');
@@ -26,14 +30,15 @@ function wallEntry(raw: string, currentUser: string): string {
   const user = colon > 0 ? src.slice(0, colon) : currentUser;
   const dest = colon > 0 ? src.slice(colon + 1) : '';
   const cmd = dest ? `write:${dest}` : src;
-  return `Jun 09 09:06:00 sopractica ${cmd}: Broadcast message from ${user}${dest ? ` (${dest})` : ''}: ${msg}`;
+  const host = useTerminalStore.getState().hostname ?? 'sopractica';
+  return `${formatSyslogStamp(Date.now())} ${host} ${cmd}: Broadcast message from ${user}${dest ? ` (${dest})` : ''}: ${msg}`;
 }
 
 function allEntries(): string[] {
   const store = useTerminalStore.getState();
   const session = (store.journalLog ?? []).map((l) => l);
   const walls = (store.messagesLog ?? []).map((raw) => wallEntry(raw, store.user));
-  return [...JOURNAL_SEED, ...session, ...walls];
+  return [...journalSeed(store.bootAt ?? Date.now(), store.hostname ?? 'sopractica'), ...session, ...walls];
 }
 
 const LEVEL_WORDS: Record<string, string[]> = {

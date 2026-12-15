@@ -1,7 +1,6 @@
 import type { CommandHandler } from '../../types';
-
-const FULL = '10:30:45 up 1 day,  2:15,  1 user,  load average: 0.15, 0.10, 0.05\n';
-const PRETTY = 'up 1 day,  2:15\n';
+import { useTerminalStore } from '../../store/useTerminalStore';
+import { formatClock, formatUptimeShort, uptimeSeconds } from '../../utils/sim-clock';
 
 export const uptime: CommandHandler = {
   name: 'uptime',
@@ -15,6 +14,11 @@ export const uptime: CommandHandler = {
       return { stdout: '', stderr: `uptime: opción desconocida '${unknown}'`, exitCode: 1 };
     }
 
-    return { stdout: flags.includes('-p') ? PRETTY : FULL, stderr: '', exitCode: 0 };
+    const store = useTerminalStore.getState();
+    const dur = formatUptimeShort(uptimeSeconds(store.bootAt));
+    const stdout = flags.includes('-p')
+      ? `up ${dur}\n`
+      : `${formatClock(new Date())} up ${dur},  1 user,  load average: 0.15, 0.10, 0.05\n`;
+    return { stdout, stderr: '', exitCode: 0 };
   },
 };

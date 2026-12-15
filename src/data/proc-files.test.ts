@@ -53,6 +53,9 @@ describe('/proc (Fase 3)', () => {
     expect(stat).toMatch(/^cpu {2}/m);
     expect(stat).toMatch(/^cpu3 /m);
     expect(stat).toContain('processes');
+    // btime = boot de la sesión (hora real menos el uptime fijo).
+    const btime = Number(stat.match(/^btime (\d+)$/m)?.[1]);
+    expect(Math.abs(btime - Math.floor(useTerminalStore.getState().bootAt / 1000))).toBeLessThanOrEqual(2);
   });
 
   it('grep sobre /proc funciona como en un sistema real', () => {

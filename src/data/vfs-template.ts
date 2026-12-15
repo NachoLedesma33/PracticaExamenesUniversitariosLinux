@@ -1,5 +1,6 @@
 import type { VFS, VFSNode } from '../types';
 import { defaultPerms } from '../utils';
+import { bootTimeMs } from '../utils/sim-clock';
 
 let inodeCounter = 2;
 
@@ -341,16 +342,19 @@ const MEMINFO = [
   'Hugepagesize:       2048 kB',
 ].join('\n') + '\n';
 
-const PROC: VFSNode = d('proc', {
-  'cpuinfo': f('cpuinfo', CPUINFO),
-  'meminfo': f('meminfo', MEMINFO),
-  'version': f('version', 'Linux version 6.8.0-simulador (gcc-13) #1 SMP PREEMPT_DYNAMIC\n'),
-  // 94500 s = 1 día 2 h 15 min, como anuncia `uptime`.
-  'uptime': f('uptime', '94500.12 189000.34\n'),
-  // Load average idéntico al de `uptime`/`w`: 0.15, 0.10, 0.05.
-  'loadavg': f('loadavg', '0.15 0.10 0.05 1/123 4567\n'),
-  'stat': f('stat', 'cpu  1234567 89012 234567 89123456 12345 0 6789 0 0 0\ncpu0 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu1 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu2 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu3 308642 22253 58641 22280864 3086 0 1697 0 0 0\nintr 3456789 12 34 56\nctxt 45678901\nprocesses 2345\nprocs_running 1\nprocs_blocked 0\n'),
-}, true);
+function buildProc(bootMs: number): VFSNode {
+  const upSecs = Math.max(0, (Date.now() - bootMs) / 1000);
+  return d('proc', {
+    'cpuinfo': f('cpuinfo', CPUINFO),
+    'meminfo': f('meminfo', MEMINFO),
+    'version': f('version', 'Linux version 6.8.0-simulador (gcc-13) #1 SMP PREEMPT_DYNAMIC\n'),
+    // Segundos desde el boot de sesión, como anuncia `uptime` (idle ≈ 2× en 4 núcleos).
+    'uptime': f('uptime', `${upSecs.toFixed(2)} ${(upSecs * 2).toFixed(2)}\n`),
+    // Load average idéntico al de `uptime`/`w`: 0.15, 0.10, 0.05.
+    'loadavg': f('loadavg', '0.15 0.10 0.05 1/123 4567\n'),
+    'stat': f('stat', `cpu  1234567 89012 234567 89123456 12345 0 6789 0 0 0\ncpu0 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu1 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu2 308642 22253 58641 22280864 3086 0 1697 0 0 0\ncpu3 308642 22253 58641 22280864 3086 0 1697 0 0 0\nintr 3456789 12 34 56\nctxt 45678901\nbtime ${Math.floor(bootMs / 1000)}\nprocesses 2345\nprocs_running 1\nprocs_blocked 0\n`),
+  }, true);
+}
 
 const ROOT_HOME: VFSNode = d('root', {
   '.bashrc': f('.bashrc', 'export PS1="root@\\h:\\w# "\n'),
@@ -438,7 +442,7 @@ function deepCloneNode(node: VFSNode, inodeMap: Map<number, number> = new Map())
   return cloned;
 }
 
-export function createVFS(): VFS {
+export function createVFS(bootMs: number = bootTimeMs()): VFS {
   inodeCounter = 2;
   globalInode = 1000;
   stampCounter = 1;
@@ -460,7 +464,7 @@ export function createVFS(): VFS {
         'media': MEDIA,
         'opt': OPT,
         'sys': SYS,
-        'proc': PROC,
+        'proc': buildProc(bootMs),
         'root': ROOT_HOME,
         'usr': USR,
         'boot': BOOT,

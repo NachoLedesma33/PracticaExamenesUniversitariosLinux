@@ -156,7 +156,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     hint: 'at y batch son única vez; cron es periódico. at fija la hora, batch decide según carga.',
     solutionHint: 'at y batch planifican tareas por única vez en el futuro. cron planifica con periodicidad regular. La diferencia entre at y batch: con at el usuario decide el momento exacto; con batch el sistema ejecuta cuando la carga global sea baja.',
     executionCommand: 'echo "copia de seguridad" > respaldo.txt | at 14:30\n30 18 * * 3 ps -aef\nbatch',
-    expectedOutput: '--- at: ejecución única ---\n$ echo "copia de seguridad" > respaldo.txt | at 14:30\nwarning: commands will be executed using /bin/sh\njob 1 at Wed Jun 10 14:30:00 2026\n\n--- cron: ejecución periódica ---\n$ 30 18 * * 3 ps -aef\nSe ejecuta "ps -aef" todos los miércoles a las 18:30.\n\n--- batch: ejecución única cuando el sistema esté con baja carga ---\n$ batch\n> echo "tarea programada" >> tareas.log\n> Ctrl+D\n\nDiferencias:\n- at: programación única, el usuario fija la hora exacta.\n- batch: programación única, el sistema ejecuta cuando baja la carga.\n- cron: programación periódica (minutos, horas, días, meses).',
+    expectedOutput: '--- at: ejecución única ---\n$ echo "copia de seguridad" > respaldo.txt | at 14:30\nwarning: commands will be executed using /bin/sh\njob 1 at <dia> <mes> <dd> 14:30:00 <año>\n\n--- cron: ejecución periódica ---\n$ 30 18 * * 3 ps -aef\nSe ejecuta "ps -aef" todos los miércoles a las 18:30.\n\n--- batch: ejecución única cuando el sistema esté con baja carga ---\n$ batch\n> echo "tarea programada" >> tareas.log\n> Ctrl+D\n\nDiferencias:\n- at: programación única, el usuario fija la hora exacta.\n- batch: programación única, el sistema ejecuta cuando baja la carga.\n- cron: programación periódica (minutos, horas, días, meses).',
     initialState: goHome, validationType: 'text', expectedCommandRegex: /at.*única|cron.*periódic|batch.*carga.*baja/i, commands: ['at', 'cron', 'batch'], difficulty: 'medio',
   },
   {
@@ -213,7 +213,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     hint: 'at ejecuta solo una vez.',
     solutionHint: 'Falso. El comando at sirve para programar ejecución de comandos en un momento determinado del futuro por única vez. No tiene soporte nativo para repeticiones periódicas.',
     executionCommand: 'at 13:30',
-    expectedOutput: '$ at 13:30\nwarning: commands will be executed using /bin/sh\nat> echo "Hola" > mensaje.txt\nat> Ctrl+D\njob 2 at Wed Jun 10 13:30:00 2026\n\nLa tarea se ejecutará UNA SOLA VEZ hoy a las 13:30.\nSi la hora ya pasó, se ejecuta mañana a las 13:30.\nPara tareas periódicas (diarias, semanales) debe usarse cron, no at.',
+    expectedOutput: '$ at 13:30\nwarning: commands will be executed using /bin/sh\nat> echo "Hola" > mensaje.txt\nat> Ctrl+D\njob 2 at <dia> <mes> <dd> 13:30:00 <año>\n\nLa tarea se ejecutará UNA SOLA VEZ hoy a las 13:30.\nSi la hora ya pasó, se ejecuta mañana a las 13:30.\nPara tareas periódicas (diarias, semanales) debe usarse cron, no at.',
     initialState: goHome, validationType: 'text', expectedCommandRegex: /falso|false|única.*vez|no.*periódic/i, commands: ['at'], difficulty: 'fácil',
   },
   {
@@ -222,7 +222,7 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
     hint: 'at es de una sola vez.',
     solutionHint: 'Falso. La tarea se ejecutará una única vez a las 13:30 (del día de hoy si no pasó, o de mañana si ya pasó), ya que at planifica eventos únicos no recurrentes.',
     executionCommand: 'at 13:30',
-    expectedOutput: '$ at 13:30\nwarning: commands will be executed using /bin/sh\nat> echo "ejecutando tarea"\nat> Ctrl+D\njob 3 at Wed Jun 10 13:30:00 2026\n\nLa tarea se ejecuta UNA VEZ. Para repetir todos los días a las 13:30:\n  crontab -e\n  30 13 * * * echo "ejecutando tarea"\n\nCron permite periodicidad: minutos horas dias_mes meses dias_semana comando.\nat solo sirve para ejecución diferida única.',
+    expectedOutput: '$ at 13:30\nwarning: commands will be executed using /bin/sh\nat> echo "ejecutando tarea"\nat> Ctrl+D\njob 3 at <dia> <mes> <dd> 13:30:00 <año>\n\nLa tarea se ejecuta UNA VEZ. Para repetir todos los días a las 13:30:\n  crontab -e\n  30 13 * * * echo "ejecutando tarea"\n\nCron permite periodicidad: minutos horas dias_mes meses dias_semana comando.\nat solo sirve para ejecución diferida única.',
     initialState: goHome, validationType: 'text', expectedCommandRegex: /falso|false|única.*vez|no.*recurrente/i, commands: ['at'], difficulty: 'fácil',
   },
   {

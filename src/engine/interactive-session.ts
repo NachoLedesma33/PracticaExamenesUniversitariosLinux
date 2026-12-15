@@ -15,7 +15,7 @@ const SNAPSHOT_KEYS = [
   'umask', 'shellVars', 'lastExitCode', 'lastSyncAt', 'effectiveGroup',
   'sessions', 'scheduledShutdown', 'mounts', 'formattedDevices', 'printQueue', 'mailboxes',
   'messagesLog', 'mesgEnabled', 'atJobs', 'pendingConfirm', 'servicesEnabled', 'journalLog',
-  'shellAliases', 'shellInitDone', 'xtrace',
+  'shellAliases', 'shellInitDone', 'xtrace', 'bootAt',
 ] as const;
 
 export function snapshotStore(): Record<string, unknown> {

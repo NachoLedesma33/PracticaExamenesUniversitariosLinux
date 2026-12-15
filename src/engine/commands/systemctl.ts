@@ -5,6 +5,7 @@ import {
   SERVICES, TARGETS, appendJournal, findService, isServiceActive, isServiceEnabled,
   normalizeUnit, startServiceProcess, stopServiceProcess, type ServiceDef,
 } from '../services';
+import { formatAgo, formatSystemctlSince } from '../../utils/sim-clock';
 
 const VERBS = new Set([
   'status', 'start', 'stop', 'restart', 'reload', 'is-active', 'is-enabled',
@@ -27,7 +28,8 @@ function accessDenied(verb: string, unit: string, def?: ServiceDef | null) {
 
 function statusBlock(def: ServiceDef, enabled: boolean): string {
   const active = isServiceActive(def);
-  const since = 'Tue 2026-06-09 09:00:00 UTC; 1 day 1h 30min ago';
+  const bootAt = useTerminalStore.getState().bootAt ?? Date.now();
+  const since = `${formatSystemctlSince(bootAt)}; ${formatAgo(bootAt)}`;
   const lines = [
     `● ${def.unit} - ${def.description}`,
     `     Loaded: loaded (/lib/systemd/system/${def.unit}; ${enabled ? 'enabled' : 'disabled'}; vendor preset: enabled)`,

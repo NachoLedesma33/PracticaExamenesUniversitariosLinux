@@ -1,8 +1,13 @@
 import type { CommandHandler } from '../../types';
+import { useTerminalStore } from '../../store/useTerminalStore';
 import { currentProcesses, type ProcRow } from '../process-table';
 import { formatCells, measureWidths, type ColumnSpec } from '../table';
+import { formatClock, formatUptimeShort, uptimeSeconds } from '../../utils/sim-clock';
 
-const SUMMARY = 'top - 10:30:45 up 1 day,  2:15,  1 user,  load average: 0.15, 0.10, 0.05\nTareas:  98 total,   1 ejecutando,  97 durmiendo\n%Cpu(s):  2.3 us,  0.7 sy,  0.0 ni, 96.7 id,  0.3 wa\nMiB Mem:   15944.2 total,   8912.5 usada,   2144.3 libre\nMiB Swap:   2048.0 total,    456.0 usada,   1592.0 libre\n\n';
+function summaryLine(): string {
+  const bootAt = useTerminalStore.getState().bootAt;
+  return `top - ${formatClock(new Date())} up ${formatUptimeShort(uptimeSeconds(bootAt))},  1 user,  load average: 0.15, 0.10, 0.05\nTareas:  98 total,   1 ejecutando,  97 durmiendo\n%Cpu(s):  2.3 us,  0.7 sy,  0.0 ni, 96.7 id,  0.3 wa\nMiB Mem:   15944.2 total,   8912.5 usada,   2144.3 libre\nMiB Swap:   2048.0 total,    456.0 usada,   1592.0 libre\n\n`;
+}
 
 const COLUMNS: ColumnSpec[] = [
   { header: 'PID', align: 'right' },
@@ -98,6 +103,6 @@ export const top: CommandHandler = {
     const widths = measureWidths(COLUMNS, rows);
     const header = ' ' + formatCells(COLUMNS.map((c) => c.header), widths, COLUMNS);
     const body = rows.map((row) => ' ' + formatCells(row, widths, COLUMNS)).join('\n');
-    return { stdout: `${SUMMARY}${header}\n${body}\n`, stderr: '', exitCode: 0 };
+    return { stdout: `${summaryLine()}${header}\n${body}\n`, stderr: '', exitCode: 0 };
   },
 };

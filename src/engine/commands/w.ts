@@ -2,6 +2,7 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { currentProcesses } from '../process-table';
 import { formatTable } from '../table';
+import { formatClock, formatUptimeShort, uptimeSeconds } from '../../utils/sim-clock';
 
 export const wCmd: CommandHandler = {
   name: 'w',
@@ -13,7 +14,7 @@ export const wCmd: CommandHandler = {
 
     const userWord = sessions.length === 1 ? 'user' : 'users';
     const header =
-      ` 10:30:45 up 1 day,  2:15,  ${sessions.length} ${userWord},  load average: 0.15, 0.10, 0.05`;
+      ` ${formatClock(new Date())} up ${formatUptimeShort(uptimeSeconds(store.bootAt))},  ${sessions.length} ${userWord},  load average: 0.15, 0.10, 0.05`;
 
     const loginAt = (raw: string): string => {
       const m = raw.match(/T?(\d{2}:\d{2})/);

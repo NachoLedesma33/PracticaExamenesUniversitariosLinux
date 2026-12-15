@@ -3,6 +3,7 @@ import type { VFS, VFSNode } from '../../types';
 import { createVFS, getNextInode, setGlobalInode } from '../../data/vfs-template';
 import { normalizePath, basename, dirname, applyUmask, resolvePath } from '../../utils';
 import { canWritePerms } from '../../utils/permissions';
+import { bootTimeMs } from '../../utils/sim-clock';
 import type { AccessCtx } from '../../utils/permissions';
 import { createInitialProcesses } from '../../data/processes';
 import { DEFAULT_MOUNTS, DEFAULT_ACTIVE_SWAPS, createDefaultSessions, createDefaultAtJobs } from './sessionSlice';
@@ -178,7 +179,8 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
 
   resetFS: () => {
     clearPersistedVFS();
-    set({ vfs: createVFS() });
+    const boot = bootTimeMs();
+    set({ vfs: createVFS(boot) });
     const s = get() as unknown as { updateSession?: (p: Record<string, unknown>) => void };
     s.updateSession?.({
       umask: '0022', shellVars: {}, lastExitCode: 0, lastSyncAt: null,
@@ -186,15 +188,15 @@ export const createFSSlice: StateCreator<FSSlice> = (set, get) => ({
       printQueue: [], mailboxes: {}, messagesLog: [], mesgEnabled: true, pendingConfirm: null,
       servicesEnabled: { 'sshd.service': true, 'cron.service': true, 'systemd.service': true },
       journalLog: [],
-      shellAliases: {}, shellInitDone: false, xtrace: false,
+      shellAliases: {}, shellInitDone: false, xtrace: false, bootAt: boot,
       // F5: el reset también restaura montajes, procesos, sesiones y jobs at.
       mounts: DEFAULT_MOUNTS.map((m) => ({ ...m })),
       swaps: DEFAULT_ACTIVE_SWAPS.map((s) => ({ ...s })),
       swapSignatures: [],
       formattedDevices: [],
-      sessions: createDefaultSessions(),
-      atJobs: createDefaultAtJobs(),
-      processes: createInitialProcesses(),
+      sessions: createDefaultSessions(boot),
+      atJobs: createDefaultAtJobs(boot),
+      processes: createInitialProcesses(boot),
     });
   },
 

@@ -1,20 +1,11 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import { formatAtTime } from '../../utils/sim-clock';
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-export const SIM_NOW = new Date(2026, 5, 10, 14, 30, 0); // Wed Jun 10 2026 14:30
-
-export function formatAtTime(d: Date): string {
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  return `${DAYS[d.getDay()]} ${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, ' ')} ${hh}:${mm}:${ss} ${d.getFullYear()}`;
-}
+export { formatAtTime };
 
 export function parseAtTime(args: string[]): { when: Date; consumed: number } | { error: string } {
-  const now = new Date(SIM_NOW.getTime());
+  const now = new Date();
   const joined = args.join(' ').trim().toLowerCase();
   if (!joined) return { error: '' };
 

@@ -1,5 +1,6 @@
 import { currentProcesses, saveProcesses, type ProcRow } from './process-table';
 import { useTerminalStore, type StoreType } from '../store/useTerminalStore';
+import { formatClockHM, formatSyslogStamp } from '../utils/sim-clock';
 
 /**
  * Fase 3 — Servicios del simulador (systemd).
@@ -20,7 +21,8 @@ export interface ServiceDef {
 }
 
 const baseSpawn = (over: Partial<Omit<ProcRow, 'pid' | 'ppid' | 'cmd' | 'user' | 'uid'>> = {}): ServiceDef['spawn'] => ({
-  tty: '?', time: '00:00:00', stat: 'Ss', cpu: '0.0', mem: '0.1', stime: '09:05', nice: 0, ...over,
+  // stime vacío: `startServiceProcess` lo deriva de la hora real de arranque.
+  tty: '?', time: '00:00:00', stat: 'Ss', cpu: '0.0', mem: '0.1', stime: '', nice: 0, ...over,
 });
 
 export const SERVICES: ServiceDef[] = [
@@ -69,11 +71,10 @@ export function isServiceEnabled(store: StoreType, unit: string): boolean {
   return store.servicesEnabled?.[unit] ?? false;
 }
 
-/** Timestamp fijo del entorno simulado para las entradas nuevas del journal. */
+/** Timestamp (hora real) para las entradas nuevas del journal. */
 export function journalStamp(): string {
-  const n = useTerminalStore.getState().journalLog?.length ?? 0;
-  const sec = String(15 + (n % 40)).padStart(2, '0');
-  return `Jun 09 09:12:${sec} sopractica`;
+  const store = useTerminalStore.getState();
+  return `${formatSyslogStamp(Date.now())} ${store.hostname ?? 'sopractica'}`;
 }
 
 export function appendJournal(source: string, message: string): void {
@@ -88,6 +89,7 @@ export function startServiceProcess(def: ServiceDef): boolean {
   if (procs.some((p) => p.pid === def.pid)) return false;
   const row: ProcRow = {
     ...def.spawn, user: def.user, pid: def.pid, ppid: 1, cmd: def.procCmd,
+    stime: def.spawn.stime || formatClockHM(new Date()),
     uid: def.user === 'root' ? 0 : 1000,
   };
   saveProcesses([...procs, row].sort((a, b) => a.pid - b.pid));
