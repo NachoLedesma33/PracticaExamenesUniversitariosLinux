@@ -1,4 +1,5 @@
 import type { CommandHandler } from '../../types';
+import { formatCells, measureWidths, type ColumnSpec } from '../table';
 
 const KB = {
   memTotal: 16328248, memUsed: 9125888, memFree: 2195456, memShared: 1048576, memBuff: 5006904, memAvail: 5271552,
@@ -30,19 +31,25 @@ export const free: CommandHandler = {
       return kb;
     };
 
-    const header = wide
-      ? '               total        usada        libre      compartida   búfer/caché     disponible'
-      : '        total       usada      libre    compartida  búfer/caché   disponible';
-    const block = () => {
-      const mem = `Mem:    ${conv(KB.memTotal)}     ${conv(KB.memUsed)}     ${conv(KB.memFree)}        ${conv(KB.memShared)}       ${conv(KB.memBuff)}       ${conv(KB.memAvail)}`;
-      const swap = `Swap:    ${conv(KB.swapTotal)}        ${conv(KB.swapUsed)}       ${conv(KB.swapFree)}`;
-      return `${header}\n${mem}\n${swap}`;
-    };
+    void wide; // las etiquetas son las mismas; cambia solo el muestreo -s
+    const labels = ['total', 'usada', 'libre', 'compartida', 'búfer/caché', 'disponible'];
+    const columns: ColumnSpec[] = labels.map((header) => ({ header, align: 'right' }));
+    const memRow = [KB.memTotal, KB.memUsed, KB.memFree, KB.memShared, KB.memBuff, KB.memAvail].map(conv);
+    const swapRow = [conv(KB.swapTotal), conv(KB.swapUsed), conv(KB.swapFree), '', '', ''];
+    const totalRow = showTotal ? [conv(KB.memTotal + KB.swapTotal), '', '', '', '', ''] : null;
+    const allRows = totalRow ? [memRow, swapRow, totalRow] : [memRow, swapRow];
+    // Anchos según los valores ya convertidos: en -b las cifras son largas
+    // y el encabezado se corre con ellas en vez de quedar desalineado.
+    const widths = measureWidths(columns, allRows);
+    const labelW = Math.max('Mem:'.length, 'Swap:'.length, ...(totalRow ? ['Total:'.length] : []));
+    const line = (label: string, row: (string | number)[]) =>
+      `${label.padEnd(labelW)}  ${formatCells(row, widths, columns, ' ')}`.trimEnd();
+    const header = `${''.padEnd(labelW)}  ${formatCells(labels, widths, columns, ' ')}`.trimEnd();
 
     const blocks: string[] = [];
-    for (let i = 0; i < samples; i++) blocks.push(block());
+    for (let i = 0; i < samples; i++) blocks.push([header, line('Mem:', memRow), line('Swap:', swapRow)].join('\n'));
     let out = blocks.join('\n') + '\n';
-    if (showTotal) out += '\n' + `Total:            ${conv(KB.memTotal + KB.swapTotal)} los intendidos\n`.replace(' los intendidos', '');
+    if (totalRow) out += '\n' + line('Total:', totalRow) + '\n';
     return { stdout: out, stderr: '', exitCode: 0 };
   },
 };

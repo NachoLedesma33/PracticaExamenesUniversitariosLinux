@@ -23,6 +23,17 @@ describe('quota', () => {
     expect(r.stdout).toContain('user usuario');
   });
 
+  it('alinea columnas: blocks/files terminan bajo su etiqueta', () => {
+    const r = executeCommand('quota');
+    const [header, row] = r.stdout.trim().split('\n').slice(1);
+    expect(row.indexOf('120') + 3).toBe(header.indexOf('blocks') + 6);
+    expect(row.indexOf('1000') + 4).toBe(header.indexOf('quota') + 5);
+    expect(row.indexOf('1200') + 4).toBe(header.indexOf('limit') + 5);
+    // files es la segunda aparición de la etiqueta tras grace
+    const filesEnd = header.indexOf('files') + 5;
+    expect(row.indexOf('15', row.indexOf('1200')) + 2).toBe(filesEnd);
+  });
+
   it('usuario inexistente: exit 1 No existe', () => {
     const r = executeCommand('quota -u fantasma123');
     expect(r.exitCode).toBe(1);

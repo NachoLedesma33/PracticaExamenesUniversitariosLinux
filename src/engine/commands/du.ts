@@ -65,16 +65,24 @@ export const du: CommandHandler = {
     };
 
     const lines: string[] = [];
+    // Tamaños alineados a derecha con el ancho del mayor (se conserva el \t).
+    const render = (): string => {
+      const w = Math.max(1, ...lines.map((l) => l.split('\t')[0].length));
+      return lines.map((l) => {
+        const [size, ...rest] = l.split('\t');
+        return `${size.padStart(w)}\t${rest.join('\t')}`;
+      }).join('\n') + (lines.length ? '\n' : '');
+    };
     for (const target of list) {
       const resolved = resolvePath(store.cwd, target);
       const node = store.getNode(resolved);
       if (!node) {
         const kind = pathErrorKind(store, resolved, target) ?? 'ENOENT';
-        return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: `du: ${target}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
+        return { stdout: render(), stderr: `du: ${target}: ${PATH_ERROR_MESSAGES[kind]}`, exitCode: 1 };
       }
       // F7: un directorio sin lectura no se puede recorrer -> error, no un 0 silencioso.
       if (node.type === 'd' && hasUnreadableDir(resolved)) {
-        return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: `du: ${target}: Permission denied`, exitCode: 1 };
+        return { stdout: render(), stderr: `du: ${target}: Permission denied`, exitCode: 1 };
       }
 
       if (summary || node.type !== 'd') {
@@ -102,6 +110,6 @@ export const du: CommandHandler = {
       lines.push(`${fmt(sizeKB(store, resolved))}\t${target}`);
     }
 
-    return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: '', exitCode: 0 };
+    return { stdout: render(), stderr: '', exitCode: 0 };
   },
 };

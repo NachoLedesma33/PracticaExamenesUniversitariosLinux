@@ -3,17 +3,23 @@ import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { DEFAULT_ACTIVE_SWAPS, type SwapEntry } from '../../store/slices/sessionSlice';
 import { pathErrorKind, PATH_ERROR_MESSAGES } from '../path-error';
+import { formatTable, type ColumnSpec } from '../table';
+
+const COLUMNS: ColumnSpec[] = [
+  { header: 'NOMBRE' },
+  { header: 'TIPO' },
+  { header: 'TAMAÑO', align: 'right' },
+  { header: 'USED', align: 'right' },
+  { header: 'PRIO', align: 'right' },
+];
 
 function activeSwaps(store: ReturnType<typeof useTerminalStore.getState>): SwapEntry[] {
   return store.swaps ?? DEFAULT_ACTIVE_SWAPS.map((s) => ({ ...s }));
 }
 
 function summary(store: ReturnType<typeof useTerminalStore.getState>): string {
-  const header = 'NOMBRE      TIPO      TAMAÑO USED PRIO';
-  const lines = activeSwaps(store).map(
-    (s) => `${s.name} ${s.type} ${s.sizeKiB} 0 -2`,
-  );
-  return `${header}\n${lines.join('\n')}${lines.length ? '\n' : ''}`;
+  const rows = activeSwaps(store).map((s) => [s.name, s.type, s.sizeKiB, 0, -2]);
+  return formatTable(COLUMNS, rows, '  ') + '\n';
 }
 
 export const swapon: CommandHandler = {

@@ -1,5 +1,15 @@
 import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
+import { formatTable, type ColumnSpec } from '../table';
+
+const PARTITION_COLUMNS: ColumnSpec[] = [
+  { header: 'Disposit.' },
+  { header: 'Inicio', align: 'right' },
+  { header: 'Fin', align: 'right' },
+  { header: 'Sectores', align: 'right' },
+  { header: 'Tamaño', align: 'right' },
+  { header: 'Tipo' },
+];
 
 const DISKS: { dev: string; size: string; partitions: { name: string; type: string; size: string }[] }[] = [
   { dev: '/dev/sda', size: '100 GiB', partitions: [{ name: '/dev/sda1', type: 'Linux filesystem', size: '95 GiB' }, { name: '/dev/sda2', type: 'Linux filesystem', size: '5 GiB' }] },
@@ -28,8 +38,7 @@ export const fdisk: CommandHandler = {
       lines.push('Modelo: VBOX HARDDISK');
       lines.push('Sector size (logical/physical): 512 bytes / 512 bytes');
       lines.push('');
-      lines.push('Disposit.  Inicio   Fin Sectores Tamaño Tipo');
-      for (const p of d.partitions) lines.push(`${p.name}      2048  1000000  998000   ${p.size} ${p.type}`);
+      lines.push(...formatTable(PARTITION_COLUMNS, d.partitions.map((p) => [p.name, 2048, 1000000, 998000, p.size, p.type]), '  ').split('\n'));
       lines.push('');
     }
     return { stdout: lines.join('\n'), stderr: '', exitCode: 0 };

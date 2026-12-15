@@ -61,6 +61,19 @@ describe('du', () => {
     expect(r.stderr).toContain('Permission denied');
   });
 
+  it('alinea tamaños: el tab arranca en la misma columna en todas las filas', () => {
+    const store = useTerminalStore.getState();
+    store.createFile(`${HOME}/big.txt`, 'x'.repeat(150000));
+    store.createFile(`${HOME}/small.txt`, 'x');
+    const r = executeCommand('du big.txt small.txt');
+    expect(r.exitCode).toBe(0);
+    const lines = r.stdout.replace(/\n$/, '').split('\n');
+    expect(lines.length).toBe(2);
+    expect(lines[0].indexOf('\t')).toBe(lines[1].indexOf('\t'));
+    expect(lines[0]).toContain('\tbig.txt');
+    expect(lines[1]).toContain('\tsmall.txt');
+  });
+
   it('-h muestra tamaños humanos', () => {
     const store = useTerminalStore.getState();
     store.createFile(`${HOME}/grande.bin`, 'x'.repeat(1500 * 1024));

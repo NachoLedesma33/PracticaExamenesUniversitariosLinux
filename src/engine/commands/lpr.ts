@@ -54,7 +54,10 @@ export const lpq: CommandHandler = {
     if (queue.length === 0) {
       return { stdout: 'lpq: no hay trabajos en la cola\n', stderr: '', exitCode: 0 };
     }
-    const lines = queue.map((j) => `${j.id} ${j.printer} ${j.user} ${j.file}`);
+    const idW = Math.max(1, ...queue.map((j) => String(j.id).length));
+    const printerW = Math.max(1, ...queue.map((j) => j.printer.length));
+    const userW = Math.max(1, ...queue.map((j) => j.user.length));
+    const lines = queue.map((j) => `${String(j.id).padStart(idW)} ${j.printer.padEnd(printerW)} ${j.user.padEnd(userW)} ${j.file}`);
     return { stdout: lines.join('\n') + '\n', stderr: '', exitCode: 0 };
   },
 };

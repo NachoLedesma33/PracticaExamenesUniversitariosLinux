@@ -43,6 +43,23 @@ describe('df', () => {
     expect(r.stdout).toContain('tmpfs');
   });
 
+  it('alinea columnas: Uso% y Montado en arrancan en la misma posición en todas las filas', () => {
+    for (const cmd of ['df', 'df -h', 'df -i']) {
+      const r = executeCommand(cmd);
+      const [header, ...data] = r.stdout.trim().split('\n');
+      const pctLabel = cmd === 'df -i' ? 'IUs%' : 'Uso%';
+      const pctEnd = header.indexOf(pctLabel) + pctLabel.length;
+      const mountStart = header.indexOf('Montado en');
+      expect(data.length).toBeGreaterThan(1);
+      for (const line of data) {
+        const m = line.match(/(\d+)%/);
+        expect(m).not.toBeNull();
+        expect((m!.index ?? 0) + m![1]!.length + 1).toBe(pctEnd);
+        expect(line.indexOf('/', m!.index ?? 0)).toBe(mountStart);
+      }
+    }
+  });
+
   it('mezcla válidos e inválidos: tabla de los válidos, error por stderr, exit 1', () => {
     const r = executeCommand('df -h /usuario /tmp');
 

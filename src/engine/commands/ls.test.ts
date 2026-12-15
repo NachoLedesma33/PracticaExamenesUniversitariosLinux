@@ -37,6 +37,22 @@ describe('ls', () => {
     expect(result.stdout).toMatch(/1 usuario usuarios/)
   })
 
+  it('alinea -l: fecha y nombre arrancan igual aunque un tamaño sea grande', () => {
+    const store = useTerminalStore.getState()
+    store.createFile(`${HOME}/big.txt`, 'x'.repeat(150000))
+
+    const result = ls.execute([], ['-l'])
+
+    const all = result.stdout.trim().split('\n')
+    const big = all.find((l) => l.endsWith('big.txt'))!
+    const small = all.find((l) => l.endsWith('notas.txt'))!
+    expect(big).toBeTruthy()
+    expect(small).toBeTruthy()
+    const monthRe = /\b(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\b/
+    expect(big.search(monthRe)).toBe(small.search(monthRe))
+    expect(big.indexOf('big.txt')).toBe(small.indexOf('notas.txt'))
+  })
+
   it('lists subdirectories with -R', () => {
     const store = useTerminalStore.getState()
     store.createDir(`${HOME}/sub`)

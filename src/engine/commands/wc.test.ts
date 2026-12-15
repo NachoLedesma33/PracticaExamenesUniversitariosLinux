@@ -31,6 +31,17 @@ describe('wc', () => {
     expect(result.stdout.trim().split(/\s+/)).toEqual(['8']);
   });
 
+  it('alinea nombres: rutas y total arrancan en la misma columna', () => {
+    const store = useTerminalStore.getState();
+    store.createFile(`${HOME}/big.txt`, 'x'.repeat(150000));
+
+    const result = wc.execute(['datos.txt', 'big.txt'], []);
+
+    const [datos, big, total] = result.stdout.replace(/\n$/, '').split('\n');
+    expect(datos.indexOf('datos.txt')).toBe(big.indexOf('big.txt'));
+    expect(total.indexOf('total')).toBe(datos.indexOf('datos.txt'));
+  });
+
   it('keeps canonical column order with multiple flags', () => {
     const result = wc.execute(['datos.txt'], ['-w', '-l']);
 

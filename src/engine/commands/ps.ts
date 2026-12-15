@@ -1,5 +1,6 @@
 import type { CommandHandler } from '../../types';
 import { currentProcesses, type ProcRow } from '../process-table';
+import { formatCells, measureWidths, type ColumnSpec } from '../table';
 
 export const ps: CommandHandler = {
   name: 'ps',
@@ -35,23 +36,46 @@ export const ps: CommandHandler = {
     };
 
     const efFmt = flags.includes('-f');
-    let header: string;
-    let lines: string[];
+    // Cada formato define sus columnas una sola vez: el encabezado y las
+    // filas se arman con los mismos anchos (nunca espacios a mano).
+    let columns: ColumnSpec[];
+    let cells: (string | number)[][];
+    let prefix = '';
     if (efFmt) {
       // Formato real de `ps -ef`: UID PID PPID C STIME TTY TIME CMD
-      header = 'UID        PID  PPID  C STIME TTY          TIME CMD';
-      lines = rows.map((r) => `${r.user.padEnd(10)} ${String(r.pid).padStart(5)} ${String(r.ppid).padStart(4)}  0 ${r.stime} ${r.tty.padEnd(8)}   ${r.time} ${cmdShown(r, true)}`);
+      columns = [
+        { header: 'UID' }, { header: 'PID', align: 'right' }, { header: 'PPID', align: 'right' },
+        { header: 'C', align: 'right' }, { header: 'STIME' }, { header: 'TTY' },
+        { header: 'TIME' }, { header: 'CMD' },
+      ];
+      cells = rows.map((r) => [r.user, r.pid, r.ppid, 0, r.stime, r.tty, r.time, cmdShown(r, true)]);
     } else if (longFmt) {
-      header = 'F S   UID   PID  PPID  C PRI  NI  ADDR SZ  WCHAN  TTY          TIME CMD';
-      lines = rows.map((r) => `0 ${r.stat[0]}  ${r.uid}  ${r.pid}  ${r.ppid}  0  ${80 + r.nice}   ${r.nice}  -   512 -      ${r.tty.padEnd(12)} ${r.time} ${cmdShown(r, false)}`);
+      columns = [
+        { header: 'F', align: 'right' }, { header: 'S' }, { header: 'UID', align: 'right' },
+        { header: 'PID', align: 'right' }, { header: 'PPID', align: 'right' }, { header: 'C', align: 'right' },
+        { header: 'PRI', align: 'right' }, { header: 'NI', align: 'right' }, { header: 'ADDR' },
+        { header: 'SZ', align: 'right' }, { header: 'WCHAN' }, { header: 'TTY' },
+        { header: 'TIME' }, { header: 'CMD' },
+      ];
+      cells = rows.map((r) => [0, r.stat[0] ?? 'S', r.uid, r.pid, r.ppid, 0, 80 + r.nice, r.nice, '-', 512, '-', r.tty, r.time, cmdShown(r, false)]);
     } else if (auxLike || userFilter || pidFilter) {
       // Formato real de `ps aux`: USER PID %CPU %MEM VSZ RSS TTY STAT STIME TIME COMMAND
-      header = 'USER       PID %CPU %MEM    VSZ   RSS TTY      STAT STIME   TIME COMMAND';
-      lines = rows.map((r) => `${r.user.padEnd(10)} ${String(r.pid).padStart(5)} ${r.cpu}  ${r.mem}  51200  2048 ${r.tty.padEnd(8)} ${r.stat.padEnd(4)} ${r.stime} ${r.time} ${cmdShown(r, true)}`);
+      columns = [
+        { header: 'USER' }, { header: 'PID', align: 'right' }, { header: '%CPU', align: 'right' },
+        { header: '%MEM', align: 'right' }, { header: 'VSZ', align: 'right' }, { header: 'RSS', align: 'right' },
+        { header: 'TTY' }, { header: 'STAT' }, { header: 'STIME' }, { header: 'TIME' }, { header: 'COMMAND' },
+      ];
+      cells = rows.map((r) => [r.user, r.pid, r.cpu, r.mem, 51200, 2048, r.tty, r.stat, r.stime, r.time, cmdShown(r, true)]);
     } else {
-      header = '  PID TTY          TIME CMD';
-      lines = rows.map((r) => ` ${String(r.pid).padStart(4)} ${r.tty.padEnd(9)}${r.time} ${cmdShown(r, false)}`);
+      columns = [
+        { header: 'PID', align: 'right' }, { header: 'TTY' }, { header: 'TIME' }, { header: 'CMD' },
+      ];
+      cells = rows.map((r) => [r.pid, r.tty, r.time, cmdShown(r, false)]);
+      prefix = ' ';
     }
+    const widths = measureWidths(columns, cells);
+    const header = (prefix + formatCells(columns.map((c) => c.header), widths, columns)).trimEnd();
+    const lines = cells.map((row) => (prefix + formatCells(row, widths, columns)).trimEnd());
 
     const out = noHeaders ? lines.join('\n') + (lines.length ? '\n' : '') : [header, ...lines].join('\n') + '\n';
     // `ps -p <pid>` con pid inexistente: exit 1 (como procps)

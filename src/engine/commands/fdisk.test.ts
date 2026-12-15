@@ -18,6 +18,20 @@ describe('fdisk', () => {
     expect(r.stdout).toContain('/dev/sdb1');
   });
 
+  it('alinea particiones: Fin/Sectores terminan bajo su encabezado', () => {
+    const r = executeCommand('fdisk -l');
+    const all = r.stdout.split('\n');
+    const header = all.find((l) => l.includes('Disposit.')) ?? '';
+    const data = all.filter((l) => l.startsWith('/dev/sd'));
+    expect(data.length).toBeGreaterThan(0);
+    const finEnd = header.indexOf('Fin') + 3;
+    const secEnd = header.indexOf('Sectores') + 8;
+    for (const line of data) {
+      expect(line.indexOf('1000000') + 7).toBe(finEnd);
+      expect(line.indexOf('998000') + 6).toBe(secEnd);
+    }
+  });
+
   it('-l /dev/sdb filtra a ese disco', () => {
     const r = executeCommand('fdisk -l /dev/sdb');
     expect(r.exitCode).toBe(0);

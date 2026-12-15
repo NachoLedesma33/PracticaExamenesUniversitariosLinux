@@ -11,6 +11,20 @@ describe('top', () => {
     expect(r.stdout).toContain('2345 usuario');
   });
 
+  it('alinea las columnas: RES/VIRT terminan bajo su encabezado', () => {
+    const r = executeCommand('top');
+    const lines = r.stdout.split('\n').filter((l) => l.includes('usuario'));
+    const header = r.stdout.split('\n').find((l) => l.includes('COMANDO')) ?? '';
+    const resEnd = header.indexOf('RES') + 3;
+    const virtEnd = header.indexOf('VIRT') + 4;
+    for (const line of lines) {
+      if (line.includes('20348')) expect(line.indexOf('20348') + 5).toBe(virtEnd);
+      if (line.includes('10560')) expect(line.indexOf('10560') + 5).toBe(resEnd);
+      expect(line).toMatch(/\d:\d{2}\.\d{2} (bash|top|ps|find|vim)/);
+    }
+    expect(lines.length).toBeGreaterThan(0);
+  });
+
   it('accepts batch mode', () => {
     const r = executeCommand('top -b');
 

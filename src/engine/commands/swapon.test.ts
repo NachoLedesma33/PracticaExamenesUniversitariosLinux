@@ -19,6 +19,14 @@ describe('swapon', () => {
     expect(r.stdout).toContain('/dev/sda3');
   });
 
+  it('alinea columnas: TAMAÑO/PRIO terminan bajo su etiqueta', () => {
+    const r = executeCommand('swapon -s');
+    const [header, row] = r.stdout.trim().split('\n');
+    expect(row.indexOf('2097152') + 7).toBe(header.indexOf('TAMAÑO') + 6);
+    expect(row.indexOf('-2') + 2).toBe(header.indexOf('PRIO') + 4);
+    expect(row.indexOf('partition')).toBe(header.indexOf('TIPO'));
+  });
+
   it('sin mkswap previo rechaza el archivo (no es área de swap)', () => {
     executeCommand('touch sw.img');
     const r = executeCommand('swapon sw.img');

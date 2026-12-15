@@ -2,6 +2,7 @@ import type { CommandHandler } from '../../types';
 import { useTerminalStore } from '../../store/useTerminalStore';
 import { resolvePath } from '../../utils';
 import { DEFAULT_MOUNTS } from '../../store/slices/sessionSlice';
+import { formatTable, type ColumnSpec } from '../table';
 
 interface Row { fs: string; type: string; kb: number; used: number; avail: number; usePct: number; mount: string; inodes: number }
 
@@ -73,23 +74,31 @@ export const df: CommandHandler = {
     if (rows.length === 0) return { stdout: '', stderr, exitCode };
 
     if (inodes) {
-      const header = 'S.archivos    Tipo        Inodos  IUsados  IDispo   IUs%  Montado en';
-      const lines = rows.map((r) => {
+      const columns: ColumnSpec[] = [
+        { header: 'S.archivos' }, { header: 'Tipo' }, { header: 'Inodos', align: 'right' },
+        { header: 'IUsados', align: 'right' }, { header: 'IDispo', align: 'right' },
+        { header: 'IUs%', align: 'right' }, { header: 'Montado en' },
+      ];
+      const data = rows.map((r) => {
         const used = Math.round(r.inodes * (r.usePct / 100) * 0.1);
         const free = r.inodes - used;
-        return `${r.fs.padEnd(12)} ${r.type.padEnd(11)} ${String(r.inodes).padStart(8)} ${String(used).padStart(7)} ${String(free).padStart(7)} ${String(Math.round((used / r.inodes) * 100)).padStart(3)}%  ${r.mount}`;
+        const pct = r.inodes ? Math.round((used / r.inodes) * 100) : 0;
+        return [r.fs, r.type, r.inodes, used, free, `${pct}%`, r.mount];
       });
-      return { stdout: [header, ...lines].join('\n') + '\n', stderr, exitCode };
+      return { stdout: formatTable(columns, data) + '\n', stderr, exitCode };
     }
 
-    const header = 'S.archivos     Tipo      1K-bloques   Usados  Disponibles  Uso%  Montado en';
+    const columns: ColumnSpec[] = [
+      { header: 'S.archivos' }, { header: 'Tipo' }, { header: '1K-bloques', align: 'right' },
+      { header: 'Usados', align: 'right' }, { header: 'Disponibles', align: 'right' },
+      { header: 'Uso%', align: 'right' }, { header: 'Montado en' },
+    ];
     const conv = (kb: number): string => {
       if (mega) return String(Math.round(kb / 1024));
       if (human) return fmtHuman(kb);
       return String(kb);
     };
-    const lines = rows.map((r) =>
-      `${r.fs.padEnd(13)} ${r.type.padEnd(9)} ${conv(r.kb).padStart(10)} ${conv(r.used).padStart(8)} ${conv(r.avail).padStart(11)}   ${r.usePct}%  ${r.mount}`);
-    return { stdout: [header, ...lines].join('\n') + '\n', stderr, exitCode };
+    const data = rows.map((r) => [r.fs, r.type, conv(r.kb), conv(r.used), conv(r.avail), `${r.usePct}%`, r.mount]);
+    return { stdout: formatTable(columns, data) + '\n', stderr, exitCode };
   },
 };

@@ -53,18 +53,27 @@ export const ls: CommandHandler = {
     const targets = args.length > 0 ? args : [store.cwd];
     const multiple = targets.length > 1;
 
-    const formatLong = (node: VFSNode | null, name: string): string => {
-      if (!node) return `-rw-r--r-- 1 usuario usuarios    0 ${formatTime(undefined)} ${name}`;
+    interface LongWidths { owner: number; group: number; size: number }
+    const widthsOf = (nodes: (VFSNode | null)[]): LongWidths => ({
+      owner: Math.max(1, ...nodes.map((n) => (n?.permissions.owner ?? 'usuario').length)),
+      group: Math.max(1, ...nodes.map((n) => (n?.permissions.group ?? 'usuarios').length)),
+      // Mínimo 5 como el ls clásico, pero crece si algún tamaño es mayor.
+      size: Math.max(5, ...nodes.map((n) => String(sizeOf(n)).length)),
+    });
+
+    const formatLong = (node: VFSNode | null, name: string, w?: LongWidths): string => {
+      const widths = w ?? widthsOf([node]);
+      if (!node) return `-rw-r--r-- 1 ${'usuario'.padEnd(widths.owner)} ${'usuarios'.padEnd(widths.group)} ${'0'.padStart(widths.size)} ${formatTime(undefined)} ${name}`;
       const size = sizeOf(node);
-      let line = `${node.type}${node.permissions.mode} 1 ${node.permissions.owner} ${node.permissions.group} ${size.toString().padStart(5)} ${formatTime(node.mtime)} ${name}`;
+      let line = `${node.type}${node.permissions.mode} 1 ${node.permissions.owner.padEnd(widths.owner)} ${node.permissions.group.padEnd(widths.group)} ${size.toString().padStart(widths.size)} ${formatTime(node.mtime)} ${name}`;
       if (node.type === 'l' && node.linkTarget) line += ` -> ${node.linkTarget}`;
       else if (classify) line += indicator(node);
       return line;
     };
 
-    const formatEntry = (node: VFSNode | null, name: string): string => {
+    const formatEntry = (node: VFSNode | null, name: string, w?: LongWidths): string => {
       if (!node) return name;
-      if (longFormat) return formatLong(node, name);
+      if (longFormat) return formatLong(node, name, w);
       return name + (classify ? indicator(node) : '');
     };
 
@@ -92,15 +101,16 @@ export const ls: CommandHandler = {
       }
       // Ancho de la columna de i-nodos: el del mayor i-nodo listado (como ls real)
       const inodeWidth = display.reduce((w, n) => Math.max(w, String(childOf(n)?.inode ?? 0).length), 1);
+      // Anchos de owner/group/tamaño del listado completo: todas las filas
+      // comparten columnas aunque un archivo sea mucho más grande que otros.
+      const longWidths = widthsOf(display.map((n) => childOf(n)));
       const lines = display.map((name) => {
         const child = childOf(name);
-        const label = name + (classify && !longFormat ? '' : child?.type === 'd' && !longFormat && !classify ? '' : '');
         if (showInode) {
           const ino = (child?.inode?.toString().padStart(inodeWidth) ?? '0'.padStart(inodeWidth));
-          return longFormat ? `${ino} ${formatLong(child, name)}` : `${ino} ${formatEntry(child, name)}`;
+          return longFormat ? `${ino} ${formatLong(child, name, longWidths)}` : `${ino} ${formatEntry(child, name, longWidths)}`;
         }
-        void label;
-        return formatEntry(child, name);
+        return formatEntry(child, name, longWidths);
       });
       out += lines.join('\n') + (lines.length ? '\n' : '');
 

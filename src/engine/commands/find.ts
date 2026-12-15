@@ -35,16 +35,32 @@ function parsePasswdFile(store: StoreType): Record<number, string> {
   return users;
 }
 
-function formatLsLike(node: VFSNode, fullPath: string): string {
+interface LsWidths { owner: number; group: number; size: number }
+
+function sizeOf(node: VFSNode): number {
+  return node.type === 'l' ? (node.linkTarget?.length ?? 0) : (node.content ? node.content.length : 0);
+}
+
+function formatLsLike(node: VFSNode, fullPath: string, w?: LsWidths): string {
   const perms = node.permissions?.mode || 'rwxr-xr-x';
   const owner = node.permissions?.owner || 'root';
   const group = node.permissions?.group || 'root';
-  const size = node.type === 'l' ? (node.linkTarget?.length ?? 0) : (node.content ? node.content.length : 0);
+  const size = sizeOf(node);
+  const widths: LsWidths = w ?? { owner: owner.length, group: group.length, size: String(size).length };
   const d = new Date(node.mtime ?? Date.now());
   const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const dateStr = `${months[d.getMonth()]} ${String(d.getDate()).padStart(2, ' ')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const name = node.type === 'l' && node.linkTarget ? `${fullPath} -> ${node.linkTarget}` : fullPath;
-  return `${node.type}${perms}   1 ${owner} ${group} ${size} ${dateStr} ${name}`;
+  return `${node.type}${perms}   1 ${owner.padEnd(widths.owner)} ${group.padEnd(widths.group)} ${String(size).padStart(widths.size)} ${dateStr} ${name}`;
+}
+
+function lsWidths(nodes: (VFSNode | null | undefined)[]): LsWidths {
+  const present = nodes.filter((n): n is VFSNode => !!n);
+  return {
+    owner: Math.max(1, ...present.map((n) => (n.permissions?.owner || 'root').length)),
+    group: Math.max(1, ...present.map((n) => (n.permissions?.group || 'root').length)),
+    size: Math.max(1, ...present.map((n) => String(sizeOf(n)).length)),
+  };
 }
 
 function parseSizeSpec(spec: string): { min?: number; max?: number } | null {
@@ -267,7 +283,8 @@ export const find: CommandHandler = {
         if (r.stdout) outputs.push(r.stdout);
       }
       if (lsFlag) {
-        const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f) : f; });
+        const w = lsWidths(results.map((f) => store.getNode(f)));
+        const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f, w) : f; });
         return { stdout: lines.join('\n') + '\n', stderr: stderrOut, exitCode };
       }
       const execOut = outputs.join('');
@@ -275,7 +292,8 @@ export const find: CommandHandler = {
     }
 
     if (lsFlag) {
-      const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f) : f; });
+      const w = lsWidths(results.map((f) => store.getNode(f)));
+      const lines = results.map((f) => { const n = store.getNode(f); return n ? formatLsLike(n, f, w) : f; });
       return { stdout: lines.join('\n') + '\n', stderr: stderrOut, exitCode };
     }
 

@@ -1,7 +1,23 @@
 import type { CommandHandler } from '../../types';
 import { currentProcesses, type ProcRow } from '../process-table';
+import { formatCells, measureWidths, type ColumnSpec } from '../table';
 
-const HEADER = 'top - 10:30:45 up 1 day,  2:15,  1 user,  load average: 0.15, 0.10, 0.05\nTareas:  98 total,   1 ejecutando,  97 durmiendo\n%Cpu(s):  2.3 us,  0.7 sy,  0.0 ni, 96.7 id,  0.3 wa\nMiB Mem:   15944.2 total,   8912.5 usada,   2144.3 libre\nMiB Swap:   2048.0 total,    456.0 usada,   1592.0 libre\n\n  PID USUARIO   PR  NI    VIRT    RES    SHR S  %CPU %MEM    TIME+ COMANDO\n';
+const SUMMARY = 'top - 10:30:45 up 1 day,  2:15,  1 user,  load average: 0.15, 0.10, 0.05\nTareas:  98 total,   1 ejecutando,  97 durmiendo\n%Cpu(s):  2.3 us,  0.7 sy,  0.0 ni, 96.7 id,  0.3 wa\nMiB Mem:   15944.2 total,   8912.5 usada,   2144.3 libre\nMiB Swap:   2048.0 total,    456.0 usada,   1592.0 libre\n\n';
+
+const COLUMNS: ColumnSpec[] = [
+  { header: 'PID', align: 'right' },
+  { header: 'USUARIO', align: 'left' },
+  { header: 'PR', align: 'right' },
+  { header: 'NI', align: 'right' },
+  { header: 'VIRT', align: 'right' },
+  { header: 'RES', align: 'right' },
+  { header: 'SHR', align: 'right' },
+  { header: 'S', align: 'left' },
+  { header: '%CPU', align: 'right' },
+  { header: '%MEM', align: 'right' },
+  { header: 'TIME+', align: 'right' },
+  { header: 'COMANDO', align: 'left' },
+];
 
 const MEMMAP: Record<string, [number, number, number]> = {
   bash: [20348, 10560, 3840],
@@ -9,11 +25,17 @@ const MEMMAP: Record<string, [number, number, number]> = {
   find: [8000, 2000, 1000],
 };
 
-function topLine(r: ProcRow): string {
+// `00:01:05` (hh:mm:ss) -> TIME+ real de top: `1:05.00` (min:seg.centésimas)
+function timePlusOf(r: ProcRow): string {
+  const [hh = '0', mm = '0', ss = '0'] = r.time.split(':');
+  const minutes = parseInt(hh, 10) * 60 + parseInt(mm, 10);
+  return `${minutes}:${ss.padStart(2, '0')}.00`;
+}
+
+function topCells(r: ProcRow): (string | number)[] {
   const [virt, res, shr] = MEMMAP[r.cmd] ?? [10000, 3000, 1000];
   const cmdShown = r.cmd === 'ps' ? 'top' : r.cmd;
-  const timePlus = r.time.replace(/^00:/, '0:').replace(':', '.');
-  return ` ${String(r.pid).padStart(4)} ${r.user.padEnd(9)} 20 ${String(r.nice).padStart(3)}  ${virt}  ${res}   ${shr} ${r.stat[0]}   ${r.cpu}  ${r.mem}   ${timePlus} ${cmdShown}\n`;
+  return [r.pid, r.user, 20, r.nice, virt, res, shr, r.stat[0] ?? 'S', r.cpu, r.mem, timePlusOf(r), cmdShown];
 }
 
 export const top: CommandHandler = {
@@ -72,6 +94,10 @@ export const top: CommandHandler = {
       }
     }
 
-    return { stdout: HEADER + selected.map(topLine).join(''), stderr: '', exitCode: 0 };
+    const rows = selected.map(topCells);
+    const widths = measureWidths(COLUMNS, rows);
+    const header = ' ' + formatCells(COLUMNS.map((c) => c.header), widths, COLUMNS);
+    const body = rows.map((row) => ' ' + formatCells(row, widths, COLUMNS)).join('\n');
+    return { stdout: `${SUMMARY}${header}\n${body}\n`, stderr: '', exitCode: 0 };
   },
 };

@@ -195,7 +195,8 @@ export const tar: CommandHandler = {
       if (!entries) {
         return { stdout: '', stderr: `tar: ${archive}: no parece un archivo tar`, exitCode: 1 };
       }
-      const lines = entries.map((e) => (verbose ? `${e.type === 'd' ? 'drwxr-xr-x' : '-rw-r--r--'} usuario/usuarios ${e.content.length} ${e.path}${e.type === 'd' ? '/' : ''}` : `${e.path}${e.type === 'd' ? '/' : ''}`));
+      const sizeW = Math.max(1, ...entries.map((e) => String(e.content.length).length));
+      const lines = entries.map((e) => (verbose ? `${e.type === 'd' ? 'drwxr-xr-x' : '-rw-r--r--'} usuario/usuarios ${String(e.content.length).padStart(sizeW)} ${e.path}${e.type === 'd' ? '/' : ''}` : `${e.path}${e.type === 'd' ? '/' : ''}`));
       return { stdout: lines.join('\n') + (lines.length ? '\n' : ''), stderr: '', exitCode: 0 };
     }
 

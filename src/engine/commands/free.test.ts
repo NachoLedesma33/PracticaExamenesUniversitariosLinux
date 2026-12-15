@@ -42,7 +42,25 @@ describe('free', () => {
   it('-t agrega la línea Total (mem+swap)', () => {
     const r = executeCommand('free -t');
     expect(r.exitCode).toBe(0);
-    expect(r.stdout).toContain(`Total:            ${16328248 + 2097152}`);
+    expect(r.stdout).toMatch(new RegExp(`^Total:\\s+${16328248 + 2097152}$`, 'm'));
+  });
+
+  it('alinea columnas en todos los modos: cada valor termina bajo su etiqueta', () => {
+    for (const cmd of ['free', 'free -m', 'free -g', 'free -b', 'free -w']) {
+      const r = executeCommand(cmd);
+      const [header, mem, swap] = r.stdout.split('\n').filter((l) => l.length > 0);
+      const totalEnd = header.indexOf('total') + 5;
+      const memTotal = mem.trim().split(/\s+/)[1];
+      expect(mem.indexOf(memTotal, mem.indexOf('Mem:')) + memTotal.length).toBe(totalEnd);
+      const dispEnd = header.indexOf('disponible') + 10;
+      const memCells = mem.trim().split(/\s+/);
+      const last = memCells[memCells.length - 1];
+      expect(mem.lastIndexOf(last) + last.length).toBe(dispEnd);
+      const libreEnd = header.indexOf('libre') + 5;
+      const swapCells = swap.trim().split(/\s+/);
+      const swapFree = swapCells[3];
+      expect(swap.lastIndexOf(swapFree) + swapFree.length).toBe(libreEnd);
+    }
   });
 
   it('-s N repite el bloque N veces', () => {

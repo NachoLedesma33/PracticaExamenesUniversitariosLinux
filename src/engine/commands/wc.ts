@@ -11,10 +11,12 @@ export const wc: CommandHandler = {
     const showWords = flags.includes('-w') || flags.includes('--words');
     const showChars = flags.includes('-c') || flags.includes('--chars');
     const anyFlag = showLines || showWords || showChars;
-    const format = (l: number, w: number, c: number) => [
-      ...(!anyFlag || showLines ? [l.toString().padStart(7)] : []),
-      ...(!anyFlag || showWords ? [w.toString().padStart(7)] : []),
-      ...(!anyFlag || showChars ? [c.toString().padStart(7)] : []),
+    // Ancho común a todas las filas: mínimo 7 (clásico), pero crece si algún
+    // conteo (o el total) tiene más dígitos, para que los nombres alineen.
+    const format = (l: number, w: number, c: number, width = 7) => [
+      ...(!anyFlag || showLines ? [l.toString().padStart(width)] : []),
+      ...(!anyFlag || showWords ? [w.toString().padStart(width)] : []),
+      ...(!anyFlag || showChars ? [c.toString().padStart(width)] : []),
     ].join(' ');
 
     const files = args.filter(a => !a.startsWith('-'));
@@ -31,7 +33,7 @@ export const wc: CommandHandler = {
     }
 
     let totalLines = 0, totalWords = 0, totalChars = 0;
-    const out: string[] = [];
+    const rows: { l: number; w: number; c: number; label: string | null }[] = [];
     const err: string[] = [];
 
     for (const arg of files) {
@@ -49,7 +51,7 @@ export const wc: CommandHandler = {
       }
       if (node.type === 'd') {
         err.push(`wc: ${arg}: Es un directorio`);
-        out.push(`${format(0, 0, 0)} ${arg}`);
+        rows.push({ l: 0, w: 0, c: 0, label: arg });
         continue;
       }
       if (!canRead(node.permissions)) {
@@ -61,15 +63,26 @@ export const wc: CommandHandler = {
       const w = content.split(/\s+/).filter(Boolean).length;
       const c = content.length;
       totalLines += l; totalWords += w; totalChars += c;
-      if (args.length > 1) {
-        out.push(`${format(l, w, c)} ${arg}`);
-      } else {
-        out.push(format(l, w, c));
-      }
+      rows.push({ l, w, c, label: args.length > 1 ? arg : null });
     }
 
+    const shown = (r: { l: number; w: number; c: number }): number[] => [
+      ...(!anyFlag || showLines ? [r.l] : []),
+      ...(!anyFlag || showWords ? [r.w] : []),
+      ...(!anyFlag || showChars ? [r.c] : []),
+    ];
+    const width = Math.max(
+      7,
+      ...rows.flatMap((r) => shown(r).map((n) => String(n).length)),
+      ...(files.length > 1 ? shown({ l: totalLines, w: totalWords, c: totalChars }).map((n) => String(n).length) : []),
+    );
+    const out = rows.map((r) => {
+      const counts = format(r.l, r.w, r.c, width);
+      return r.label ? `${counts} ${r.label}` : counts;
+    });
+
     if (files.length > 1) {
-      out.push(`${format(totalLines, totalWords, totalChars)} total`);
+      out.push(`${format(totalLines, totalWords, totalChars, width)} total`);
     }
 
     return {
