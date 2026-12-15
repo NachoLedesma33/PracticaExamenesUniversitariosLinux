@@ -2,8 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { useTerminalStore } from '../store/useTerminalStore';
 import { revalidateCurrentChallenge } from '../engine/validation';
+import { bashCodeModeFor, tokenizeBashLine, type HighlightKind } from '../engine/highlight';
 
 type ViMode = 'normal' | 'insert' | 'command';
+
+const KIND_CLASS: Record<HighlightKind, string> = {
+  shebang: 'text-[var(--color-terminal-red)] font-bold',
+  comment: 'text-[var(--color-terminal-dim)] italic',
+  string: 'text-[var(--color-terminal-yellow)]',
+  variable: 'text-[var(--color-terminal-cyan)]',
+  keyword: 'text-[var(--color-terminal-green)] font-bold',
+  number: '',
+  plain: '',
+};
+
+const codeBadge = (
+  <span className="ml-2 px-1.5 py-px rounded bg-[var(--color-terminal-cyan)] text-[var(--color-terminal-bg)] font-bold">
+    bash
+  </span>
+);
 
 function initialContent(): string {
   const s = useTerminalStore.getState();
@@ -17,6 +34,15 @@ export function TextEditor() {
   useTerminalStore((s) => s.vfs); // re-render al guardar archivos
   const [buffer, setBuffer] = useState<string>(initialContent);
   const [savedContent, setSavedContent] = useState<string>(initialContent);
+  // Modo código (resaltado bash): arranca si el archivo abre con shebang o
+  // es .sh; si el usuario tipea `#!` en la primera línea se prende en vivo
+  // y queda prendido hasta cerrar el editor.
+  const [codeMode] = useState<boolean>(() => {
+    const st = useTerminalStore.getState();
+    const s = st.editorSession;
+    return s ? bashCodeModeFor(st.readFile(s.path) ?? '', s.path) : false;
+  });
+  const hlInnerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState('');
   const [confirmExit, setConfirmExit] = useState(false);
   const plainRef = useRef<HTMLTextAreaElement>(null);
@@ -31,6 +57,9 @@ export function TextEditor() {
   const pendingRef = useRef('');
 
   const dirty = buffer !== savedContent;
+  // Activo si abrió en modo código o si ahora mismo la línea 1 es un shebang
+  // tipeado en vivo (derivado en render: sin efecto ni estado extra).
+  const codeActive = codeMode || buffer.startsWith('#!');
   const isVi = session?.editor === 'vi' || session?.editor === 'vim';
 
   useEffect(() => {
@@ -315,7 +344,7 @@ export function TextEditor() {
       <div className="flex-1 min-h-0 flex flex-col bg-[var(--color-terminal-bg)]">
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--term-border)] font-mono text-xs shrink-0">
           <span className="text-[var(--color-terminal-dim)]">
-            {session.editor} {session.displayPath}{dirty ? ' [+]' : ''}
+            {session.editor} {session.displayPath}{dirty ? ' [+]' : ''}{codeActive && codeBadge}
           </span>
           {headerButtons}
         </div>
@@ -328,17 +357,46 @@ export function TextEditor() {
         >
           {lines.map((ln, i) => {
             const isCur = i === curLine;
-            const before = isCur ? ln.slice(0, curCol) : ln;
-            const at = isCur ? (ln[curCol] ?? ' ') : '';
-            const after = isCur ? ln.slice(curCol + 1) : '';
+            const cursorSpan = (at: string) => (
+              <span key="cursor" className="bg-[var(--color-terminal-cyan)] text-[var(--cursor-fg)]">{at === ' ' ? '\u00A0' : at}</span>
+            );
+            let content: React.ReactNode;
+            if (!codeActive) {
+              const before = isCur ? ln.slice(0, curCol) : ln;
+              const at = isCur ? (ln[curCol] ?? ' ') : '';
+              const after = isCur ? ln.slice(curCol + 1) : '';
+              content = (<>{before}{isCur && cursorSpan(at)}{after}</>);
+            } else if (!isCur) {
+              content = tokenizeBashLine(ln, i === 0).map((s, j) => (
+                <span key={j} className={KIND_CLASS[s.kind]}>{s.text}</span>
+              ));
+            } else {
+              // Cursor dentro de un segmento: partir ese segmento en tres.
+              const nodes: React.ReactNode[] = [];
+              let pos = 0;
+              let placed = false;
+              for (const [j, s] of tokenizeBashLine(ln, i === 0).entries()) {
+                const start = pos;
+                const end = pos + s.text.length;
+                if (!placed && curCol >= start && curCol < end) {
+                  const off = curCol - start;
+                  if (off > 0) nodes.push(<span key={j} className={KIND_CLASS[s.kind]}>{s.text.slice(0, off)}</span>);
+                  nodes.push(cursorSpan(s.text[off] ?? ' '));
+                  const rest = s.text.slice(off + 1);
+                  if (rest) nodes.push(<span key={`${j}-r`} className={KIND_CLASS[s.kind]}>{rest}</span>);
+                  placed = true;
+                } else {
+                  nodes.push(<span key={j} className={KIND_CLASS[s.kind]}>{s.text}</span>);
+                }
+                pos = end;
+              }
+              if (!placed) nodes.push(cursorSpan(' '));
+              content = nodes;
+            }
             return (
               <div key={i} className="flex whitespace-pre">
                 <span className="w-10 shrink-0 text-right pr-3 select-none text-[var(--color-terminal-dim)]">{i + 1}</span>
-                <span>
-                  {before}
-                  {isCur && <span className="bg-[var(--color-terminal-cyan)] text-[var(--cursor-fg)]">{at === ' ' ? '\u00A0' : at}</span>}
-                  {after}
-                </span>
+                <span>{content}</span>
               </div>
             );
           })}
@@ -370,26 +428,66 @@ export function TextEditor() {
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--term-border)] font-mono text-xs shrink-0">
         <span className="text-[var(--color-terminal-dim)]">
           {isNano ? `GNU nano 7.2\t${session.displayPath}` : `gedit — ${session.displayPath}`}
-          {dirty ? ' ●' : ''}
+          {dirty ? ' ●' : ''}{codeActive && codeBadge}
         </span>
         {headerButtons}
       </div>
-      <textarea
-        ref={plainRef}
-        value={buffer}
-        onChange={(e) => { setBuffer(e.target.value); setConfirmExit(false); }}
-        onKeyDown={handlePlainKey}
-        spellCheck={false}
-        autoComplete="off"
-        className="flex-1 min-h-0 w-full resize-none bg-transparent outline-none px-3 py-2 font-mono text-sm leading-5 text-[var(--color-terminal-fg)] caret-[var(--color-terminal-cyan)]"
-        placeholder={isNano ? '' : 'Escribí el contenido del archivo…'}
-      />
+      {codeActive ? (
+        // Capa resaltada detrás de un textarea transparente (mismas métricas
+        // de fuente/padding para que coincidan carácter a carácter); el
+        // scroll se sincroniza moviendo la capa con transform.
+        <div className="relative flex-1 min-h-0">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 overflow-hidden px-3 py-2 font-mono text-sm leading-5 whitespace-pre text-[var(--color-terminal-fg)] select-none pointer-events-none"
+          >
+            <div ref={hlInnerRef}>
+              {buffer.split('\n').map((ln, i) => (
+                <div key={i}>
+                  {ln === ''
+                    ? '\u00A0'
+                    : tokenizeBashLine(ln, i === 0).map((s, j) => (
+                        <span key={j} className={KIND_CLASS[s.kind]}>{s.text}</span>
+                      ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <textarea
+            ref={plainRef}
+            value={buffer}
+            onChange={(e) => { setBuffer(e.target.value); setConfirmExit(false); }}
+            onKeyDown={handlePlainKey}
+            onScroll={(e) => {
+              const inner = hlInnerRef.current;
+              if (inner) inner.style.transform = `translate(${-e.currentTarget.scrollLeft}px, ${-e.currentTarget.scrollTop}px)`;
+            }}
+            spellCheck={false}
+            autoComplete="off"
+            wrap="off"
+            className="absolute inset-0 w-full h-full resize-none bg-transparent outline-none px-3 py-2 font-mono text-sm leading-5 whitespace-pre overflow-auto text-transparent caret-[var(--color-terminal-cyan)]"
+            placeholder={isNano ? '' : 'Escribí el contenido del archivo…'}
+          />
+        </div>
+      ) : (
+        <textarea
+          ref={plainRef}
+          value={buffer}
+          onChange={(e) => { setBuffer(e.target.value); setConfirmExit(false); }}
+          onKeyDown={handlePlainKey}
+          spellCheck={false}
+          autoComplete="off"
+          className="flex-1 min-h-0 w-full resize-none bg-transparent outline-none px-3 py-2 font-mono text-sm leading-5 text-[var(--color-terminal-fg)] caret-[var(--color-terminal-cyan)]"
+          placeholder={isNano ? '' : 'Escribí el contenido del archivo…'}
+        />
+      )}
       <div className="shrink-0 border-t border-[var(--term-border)] px-3 py-1 font-mono text-[11px] text-[var(--color-terminal-dim)] flex items-center gap-3 flex-wrap">
         {isNano ? (
           <span>^G Ayuda · ^O Guardar · ^X Salir · ^K Cortar línea · ^U Pegar · ^A Inicio · ^E Fin</span>
         ) : (
           <span>Ctrl+S guardar · Ctrl+X salir</span>
         )}
+        {codeActive && <span className="text-[var(--color-terminal-cyan)] font-bold">bash</span>}
         <span>{buffer.split('\n').length} líneas · {buffer.length} bytes</span>
         {status && <span className="text-[var(--color-terminal-yellow)]">{status}</span>}
       </div>
