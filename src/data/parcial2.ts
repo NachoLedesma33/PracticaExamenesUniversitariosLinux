@@ -509,10 +509,24 @@ export const PARCIAL_2_CHALLENGES: Challenge[] = [
   },
   {
     id: 'p2-55', category: 'PARCIAL 2 - Shell Scripting',
-    instruction: 'Ejecutar el programa del punto anterior (54). Indicar los comandos para hacer ejecutable y correr el script.',
-    hint: 'chmod +x, ./, sh',
-    solutionHint: 'chmod +x ordenar.sh\n./ordenar.sh lista.txt resultado.txt',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /chmod.*\+x.*ordenar.*\.\/ordenar/i, commands: [], difficulty: 'fácil',
+    instruction: 'Ejecutar el programa del punto anterior (54). Deja el script `ordenar.sh` ejecutable y ejecutalo con `lista.txt resultado.txt`.',
+    hint: 'chmod +x, ./ordenar.sh',
+    solutionHint: 'chmod +x ordenar.sh && ./ordenar.sh lista.txt resultado.txt',
+    executionCommand: './ordenar.sh lista.txt resultado.txt',
+    initialState: (s) => {
+      goHome(s);
+      s.removeNode('/home/usuario/lista.txt');
+      s.createFile('/home/usuario/lista.txt', 'banana 2\napple 1\ncherry 3\n');
+      s.removeNode('/home/usuario/resultado.txt');
+      s.removeNode('/home/usuario/ordenar.sh');
+      s.createFile('/home/usuario/ordenar.sh', '#!/bin/bash\nif [ $# -eq 2 ]; then\n    if [ -f "$1" ]; then\n        sort -r -k2,2 "$1" > "$2"\n        echo "Archivo ordenado $2 generado."\n    else\n        echo "Error: $1 no es regular."\n    fi\nelse\n    echo "Uso: $0 <origen> <destino>"\nfi\n');
+      const f = s.getNode('/home/usuario/ordenar.sh');
+      if (f) s.setNode('/home/usuario/ordenar.sh', { ...f, permissions: { ...f.permissions, mode: 'rw-r--r--' } });
+    },
+    validationType: 'state',
+    validateState: allOf(fileMode('ordenar.sh', 'rwxr-xr-x'), fileContains('resultado.txt', 'cherry 3\nbanana 2\napple 1\n')),
+    commands: ['chmod'],
+    difficulty: 'fácil',
   },
   {
     id: 'p2-60', category: 'PARCIAL 2 - Shell Scripting',

@@ -529,39 +529,44 @@ export const PARCIAL_3_CHALLENGES: Challenge[] = [
 
   {
     id: 'p3-dirmenu', category: 'PARCIAL 3 - Shell Scripting',
-    instruction: `Se pide:
+    instruction: `Escribir un programa shell script que gestione un directorio recibido por parametro. El script debe:
 
-1) Crear un script Bash que reciba como único parámetro un directorio. El script debe validar que el parámetro fue proporcionado y que es un directorio válido. Si no se cumple, mostrar un mensaje de error y salir.
-
-El script debe presentar un menú con las siguientes opciones:
-
-A) Mostrar la cantidad de archivos regulares del directorio recibido.
-B) Mostrar la cantidad de archivos cuyos nombres comiencen con la letra "b" (case-insensitive).
-C) Copiar el contenido del directorio a un directorio destino solicitado al usuario. Si el directorio destino no existe, crearlo automáticamente.
-D) Comprimir y empaquetar el directorio recibido como parámetro, generando un archivo en formato .tgz con el nombre "<directorio>.tgz" en la ubicación actual.
-E) Salir.
-
-El menú debe repetirse hasta que el usuario elija la opción E.`,
-    hint: `Usá: if [ $# -eq 1 ], if [ -d "$1" ], find "$dir" -maxdepth 1 -type f | wc -l, find "$dir" -maxdepth 1 -type f -iname "b*" | wc -l, cp -r, tar czf. Creá el script con: cat > script.sh << 'EOF' ... EOF  |  Luego: chmod +x script.sh  |  Ejecutá con: ./script.sh`,
+1) Verificar que se recibio exactamente 1 parametro. Si no, mostrar error y salir.
+2) Verificar que el parametro sea un directorio valido. Si no, mostrar error y salir.
+3) Mostrar un menu con estas opciones (hasta que el usuario elija Salir):
+   A) Contar cuantos archivos regulares hay en el directorio
+   B) Listar los archivos que comienzan con la letra "b" (mayuscula o minuscula)
+   C) Copiar todo el contenido del directorio a otro destino (solicitar destino por teclado)
+   D) Comprimir el directorio en un archivo .tgz
+   E) Salir`,
+    hint: 'if [ $# -ne 1 ]; then ... fi / if [ ! -d "$1" ]; then ... fi / while true; do case $op in ... esac; done',
     solutionHint: `#!/bin/bash
+# dirmenu - Gestion de directorio por parametro
+
+# Verificar cantidad de parametros
 if [ $# -ne 1 ]; then
+  echo "Error: se debe indicar exactamente 1 parametro (directorio)."
   echo "Uso: $0 <directorio>"
   exit 1
 fi
-if [ ! -d "$1" ]; then
-  echo "Error: '$1' no es un directorio válido."
+
+DIR="$1"
+
+# Verificar que es un directorio valido
+if [ ! -d "$DIR" ]; then
+  echo "Error: '$DIR' no es un directorio valido."
   exit 1
 fi
-DIR="$1"
+
 while true; do
   echo ""
-  echo "=== GESTIÓN DE DIRECTORIOS ==="
+  echo "=== GESTION DE DIRECTORIOS ==="
   echo "A) Cantidad de archivos regulares"
   echo "B) Archivos que comienzan con 'b'"
   echo "C) Copiar contenido a directorio destino"
   echo "D) Comprimir en .tgz"
   echo "E) Salir"
-  echo -n "Seleccione una opción: "
+  echo -n "Seleccione una opcion: "
   read op
   case $op in
     a|A)
@@ -588,41 +593,24 @@ while true; do
       exit 0
       ;;
     *)
-      echo "Opción inválida."
+      echo "Opcion invalida."
       ;;
   esac
 done`,
-    expectedOutput: `$ bash dirmenu.sh /home/usuario/dire
-Error: falta el parámetro directorio.
-
-$ bash dirmenu.sh /home/usuario/noexiste
-Error: '/home/usuario/noexiste' no es un directorio válido.
-
-$ bash dirmenu.sh /home/usuario/dire
-
-=== GESTIÓN DE DIRECTORIOS ===
-A) Cantidad de archivos regulares
-B) Archivos que comienzan con 'b'
-C) Copiar contenido a directorio destino
-D) Comprimir en .tgz
-E) Salir
-Seleccione una opción: A
-El directorio '/home/usuario/dire' tiene 5 archivos regulares.
-
-Seleccione una opción: B
-Hay 1 archivos que comienzan con 'b' en '/home/usuario/dire'.
-
-Seleccione una opción: C
-Ingrese directorio destino: /home/usuario/backup
-Contenido copiado a '/home/usuario/backup'.
-
-Seleccione una opción: D
-Archivo 'dire.tgz' generado.
-
-Seleccione una opción: E
-Saliendo...`,
-    initialState: goHome, validationType: 'text',
-    expectedCommandRegex: /if\s+\[\s+\$#.*-ne\s+1\s+\]|if\s+\[\s+!.*-d|find.*-maxdepth.*-type\s+f.*wc\s+-l|find.*-iname.*wc\s+-l|cp\s+-r|mkdir\s+-p|tar\s+czf/i,
+    executionCommand: './dirmenu.sh datosdm',
+    expectedOutput: `=== GESTION DE DIRECTORIOS ===\nA) Cantidad de archivos regulares\n...\nSeleccione una opcion: A\nEl directorio 'datosdm' tiene 2 archivos regulares.\n...\nSeleccione una opcion: E\nSaliendo...`,
+    initialState: (s) => {
+      goHome(s);
+      s.removeNode('/home/usuario/datosdm');
+      s.createDir('/home/usuario/datosdm');
+      s.createFile('/home/usuario/datosdm/a.txt', 'a\n');
+      s.createFile('/home/usuario/datosdm/nota.txt', 'n\n');
+      s.createDir('/home/usuario/datosdm/subdm');
+    },
+    validationType: 'script',
+    scriptArgs: ['datosdm'],
+    scriptInput: ['A', 'E'],
+    expectedStdout: ["El directorio 'datosdm' tiene 2 archivos regulares.", 'Saliendo...'],
     commands: ['find', 'wc', 'cp', 'mkdir', 'tar'],
     difficulty: 'difícil',
   },
