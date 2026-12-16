@@ -156,7 +156,7 @@ export const PARCIAL_3_CHALLENGES: Challenge[] = [
     solutionHint: 'find / -uid 710 -type f -exec chown usu40 {} ;\nuserdel pepe',
     executionCommand: 'find / -uid 710 -type f -exec chown usu40 {} ;\nuserdel pepe',
     expectedOutput: 'Paso 1: Buscar todos los archivos de pepe (UID 710) y reasignarlos a usu40:\n$ find / -uid 710 -type f -exec chown usu40 {} \\;\n(No hay salida si es exitoso)\n\nPaso 2: Eliminar al usuario pepe:\n$ userdel pepe\n(pepe es eliminado de /etc/passwd)\n\nVerificación:\n$ id pepe\nid: pepe: no such user\n\nPor qué este orden:\n1. Si se elimina el usuario primero, sus archivos quedan huérfanos (UID sin nombre).\n2. Es buena práctica reasignar los archivos a otro usuario antes de borrar.',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /find.*-uid.*chown.*userdel|chown.*usu40.*userdel.*pepe/i, commands: ['find', 'chown', 'userdel'], difficulty: 'difícil',
+    initialState: (s) => { goHome(s); const pw = s.getNode('/etc/passwd'); if (pw?.content && !/^pepe:/m.test(pw.content)) s.setNode('/etc/passwd', { ...pw, content: pw.content.replace(/\n?$/, '\n') + 'pepe:x:710:710::/home/pepe:/bin/bash\nusu40:x:740:740::/home/usu40:/bin/bash\n' }); if (!s.getNode('/home/usuario/archivo_pepe.txt')) s.createFile('/home/usuario/archivo_pepe.txt', 'archivo de pepe\n'); const f = s.getNode('/home/usuario/archivo_pepe.txt'); if (f) s.setNode('/home/usuario/archivo_pepe.txt', { ...f, permissions: { ...f.permissions, owner: 'pepe' } }); }, validationType: 'state', validateState: (s) => { const pw = s.readFile('/etc/passwd') ?? ''; if (/^pepe:/m.test(pw)) return 'El usuario pepe aún existe en /etc/passwd.'; const f = s.getNode('/home/usuario/archivo_pepe.txt'); if (!f) return 'Falta el archivo de pepe (/home/usuario/archivo_pepe.txt).'; if (f.permissions?.owner !== 'usu40') return `El archivo de pepe no fue reasignado a usu40 (propietario: ${f.permissions?.owner}).`; return null; }, commands: ['find', 'chown', 'userdel'], difficulty: 'difícil',
   },
   {
     id: 'p3-20', category: 'PARCIAL 3 - Usuarios y Grupos',
@@ -255,7 +255,7 @@ export const PARCIAL_3_CHALLENGES: Challenge[] = [
     solutionHint: 'b=/rhome/alumnox/dire10/dire20/dire30 && export b',
     executionCommand: 'b=/rhome/alumnox/dire10/dire20/dire30 && export b',
     expectedOutput: 'Paso 1: crear variable LOCAL con la ruta:\n$ b=/rhome/alumnox/dire10/dire20/dire30\n\nPaso 2: exportarla para que sea variable de ENTORNO:\n$ export b\n\nVerificación:\n$ echo $b\n/rhome/alumnox/dire10/dire20/dire30\n\n$ env | grep ^b\nb=/rhome/alumnox/dire10/dire20/dire30\n\nEn un solo paso: b=/rhome/alumnox/dire10/dire20/dire30 && export b\n&& asegura que export solo se ejecute si la asignación fue exitosa.',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /b=.*export b/i, commands: ['export'], difficulty: 'medio',
+    initialState: goHome, validationType: 'state', validateState: (s) => ((s.shellVars ?? {}).b === '/rhome/alumnox/dire10/dire20/dire30' ? null : 'La variable b no contiene la ruta esperada. Creala y exportala (b=/rhome/alumnox/dire10/dire20/dire30 && export b).'), commands: ['export'], difficulty: 'medio',
   },
   {
     id: 'p3-33', category: 'PARCIAL 3 - Sistemas de Archivos',
@@ -278,7 +278,7 @@ export const PARCIAL_3_CHALLENGES: Challenge[] = [
     solutionHint: '#!/bin/bash\necho -n "Ingrese el nombre del archivo: "\nread nuevo\nvmstat 4 6 > "$nuevo"\necho "El contenido del archivo $nuevo es el siguiente:"\nmore "$nuevo"',
     executionCommand: './script.sh',
     expectedOutput: 'Ingrese el nombre del archivo: informe.txt\nEl contenido del archivo informe.txt es el siguiente:\nprocs ---------memory---------- ---swap-- -----io---- -system-- ----cpu----\n r  b  swpd  free  buff  cache  si  so  bi  bo  in  cs us sy id wa\n 0  0  0  12345  6789   ...',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /vmstat\s+4\s+6/i, commands: ['vmstat'], difficulty: 'medio',
+    initialState: (s) => { goHome(s); s.removeNode('/home/usuario/informe.txt'); }, validationType: 'script', scriptInput: ['informe.txt'], expectedStdout: ['El contenido del archivo informe.txt es el siguiente:'], validateState: (s) => { const c = s.readFile('/home/usuario/informe.txt') ?? ''; return c.includes('procs') ? null : 'informe.txt no contiene la salida de los informes de vmstat.'; }, commands: ['vmstat', 'more'], difficulty: 'medio',
   },
   {
     id: 'p3-36', category: 'PARCIAL 3 - Shell Scripting',
@@ -362,7 +362,8 @@ export const PARCIAL_3_CHALLENGES: Challenge[] = [
     instruction: 'Escribir un programa que permita mostrar los atributos de los archivos ordinarios que hay en un directorio. Utilizar parámetros posicionales.',
     hint: 'ls -l con parámetro posicional $1, controlar $# -eq 1',
     solutionHint: '#!/bin/bash\nif [ $# -eq 1 ]\nthen\n    if [ -d "$1" ]\n    then\n        ls -l "$1" | grep \'^-\'\n    else\n        echo "$1 no es un directorio válido."\n    fi\nelse\n    echo "Uso: $0 <directorio>"\nfi',
-    initialState: goHome, validationType: 'text', expectedCommandRegex: /ls.*-l.*grep.*\^-|\$#.*-eq.*1.*ls.*-l/i, commands: ['ls'], difficulty: 'medio',
+    executionCommand: './script.sh directorio45',
+    initialState: (s) => { goHome(s); s.removeNode('/home/usuario/directorio45'); s.createDir('/home/usuario/directorio45'); s.createFile('/home/usuario/directorio45/reg45.txt', 'regular\n'); s.createDir('/home/usuario/directorio45/sub45'); }, validationType: 'script', scriptArgs: ['directorio45'], expectedStdout: ['reg45.txt'], commands: ['ls', 'grep'], difficulty: 'medio',
   },
   {
     id: 'p3-46', category: 'PARCIAL 3 - Swap',

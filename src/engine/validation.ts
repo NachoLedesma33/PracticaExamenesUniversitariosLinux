@@ -222,9 +222,16 @@ export async function validateCommand(input: string, exitCode?: number): Promise
     }
 
     if (challenge.validationType === 'state' && challenge.commands.length > 0) {
-      const cmdName = cmd.split(/\s/)[0];
-      if (!challenge.commands.includes(cmdName)) {
-        result.reason = `El comando "${cmdName}" no está relacionado con este ejercicio. Probá con: ${challenge.commands.join(', ')}.`;
+      // La entrada puede ser compuesta (`b=... && export b`, `find ... ; userdel x`):
+      // alcanza con que algún segmento ejecute un comando del ejercicio.
+      const names = cmd.split(/&&|\|\||;/).map((seg) => {
+        let s = seg.trim();
+        while (/^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/.test(s)) s = s.replace(/^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/, '');
+        if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(s)) return '';
+        return s.split(/\s+/)[0] ?? '';
+      }).filter(Boolean);
+      if (!names.some((n) => challenge.commands.includes(n))) {
+        result.reason = `El comando "${names[0] ?? cmd.split(/\s/)[0]}" no está relacionado con este ejercicio. Probá con: ${challenge.commands.join(', ')}.`;
         return result;
       }
     }
